@@ -23,7 +23,8 @@ docker compose run --rm cli npm run cli -- person bootstrap --name "Admin"
 docker compose up -d console
 ```
 
-## Hinweise zur Sicherheit
+## Hinweise zur Sicherheit & Zwei-Zonen-Trennung
 
 - Der Web-Container (`console`) erhält **nur** `APP_DATABASE_URL` (`wartung_app`) und liest das Anker-Volume `console-anchor` **read-only**.
 - `MIGRATION_DATABASE_URL` (`wartung_owner`) und PostgreSQL-Superuser-Zugangsdaten existieren ausschließlich im `cli`-Service bei Migrationen/Wartung.
+- Browser-UI (`CONSOLE_HOST`) und Geräte-APIs (`DEVICE_API_HOST` für `kunden`, optional `DEVICE_API_HOST_INTERN` für `intern`) sind in `proxy.ts` strikt getrennt (`DEVICE_ZONES=...=kunden,...=intern`).

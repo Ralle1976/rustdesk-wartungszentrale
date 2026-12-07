@@ -131,6 +131,8 @@ std::string serialize_config_json(const OneClickConfig& cfg) {
       << "  \"mode\": \"" << escape_json(cfg.mode) << "\",\n"
       << "  \"profile\": \"" << escape_json(cfg.profile) << "\",\n"
       << "  \"server\": \"" << escape_json(cfg.server) << "\",\n"
+      << "  \"relay_server\": \"" << escape_json(cfg.relay_server) << "\",\n"
+      << "  \"api_server\": \"" << escape_json(cfg.api_server) << "\",\n"
       << "  \"key\": \"" << escape_json(cfg.key) << "\",\n"
       << "  \"operator_name\": \"" << escape_json(cfg.operator_name) << "\",\n"
       << "  \"enrollment_url\": \"" << escape_json(cfg.enrollment_url) << "\",\n"
@@ -187,6 +189,8 @@ bool parse_config_json(const std::string& json_text, OneClickConfig& out_cfg, st
     if (k == "mode") cfg.mode = v;
     else if (k == "profile") cfg.profile = v;
     else if (k == "server") cfg.server = v;
+    else if (k == "relay_server") cfg.relay_server = v;
+    else if (k == "api_server") cfg.api_server = v;
     else if (k == "key") cfg.key = v;
     else if (k == "operator_name") cfg.operator_name = v;
     else if (k == "enrollment_url") cfg.enrollment_url = v;
@@ -232,6 +236,21 @@ bool validate_config(const OneClickConfig& cfg, std::string& out_error) {
       cfg.server.find('\\') != std::string::npos) {
     out_error = "Serveradresse enthaelt unzulaessige Zeichen.";
     return false;
+  }
+  if (!cfg.relay_server.empty()) {
+    if (contains_whitespace_or_comma(cfg.relay_server) ||
+        cfg.relay_server.find('/') != std::string::npos ||
+        cfg.relay_server.find('\\') != std::string::npos) {
+      out_error = "Relay-Adresse enthaelt unzulaessige Zeichen.";
+      return false;
+    }
+  }
+  if (!cfg.api_server.empty()) {
+    if (cfg.api_server.rfind("https://", 0) != 0 ||
+        contains_whitespace_or_comma(cfg.api_server)) {
+      out_error = "API-Server-URL muss mit https:// beginnen und darf keine Leerzeichen enthalten.";
+      return false;
+    }
   }
   if (cfg.key.empty() || cfg.key.find("__RUSTDESK_") != std::string::npos) {
     out_error = "Oeffentlicher Schluessel fehlt oder enthaelt Platzhalter.";

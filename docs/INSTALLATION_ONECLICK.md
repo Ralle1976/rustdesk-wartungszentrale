@@ -70,11 +70,22 @@ Invoke-WebRequest -Uri "https://github.com/rustdesk/rustdesk/releases/download/1
 (Get-FileHash "downloads\rustdesk-1.5.3-x86_64.exe" -Algorithm SHA256).Hash.ToLower()
 # Erwartet: 523ba0efbf62a21739961b62c7daaffb44d3da86139c546b364fd4e1333ed249
 
-# 4. Alle 3 vorkonfigurierten 1-Klick-EXEs + SHA256SUMS.txt bauen
+# 4. Alle 3 vorkonfigurierten 1-Klick-EXEs + SHA256SUMS.txt bauen (Zone kunden)
 node deploy/one-click-builder/build-oneclick.mjs `
   --server "wartung.example.com" `
+  --api-server "https://wartung-api.example.com" `
   --key "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" `
   --operator "Beispiel IT GmbH" `
+  --embed-binary "downloads\rustdesk-1.5.3-x86_64.exe"
+
+# Optional: Eigenes Paket für Zone intern (Ports 21126/21127 + intern-api)
+node deploy/one-click-builder/build-oneclick.mjs `
+  --server "wartung.example.com:21126" `
+  --relay "wartung.example.com:21127" `
+  --api-server "https://intern-api.example.com" `
+  --key "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=" `
+  --operator "Intern-IT" `
+  --out-dir "dist\one-click-intern" `
   --embed-binary "downloads\rustdesk-1.5.3-x86_64.exe"
 ```
 

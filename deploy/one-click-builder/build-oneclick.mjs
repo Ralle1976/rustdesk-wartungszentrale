@@ -26,10 +26,14 @@ export const RUSTDESK_DOWNLOAD_URL =
 export function validateOperatorInputs({
   server,
   key,
+  relay = '',
+  apiServer = '',
   operator = 'IT-Support',
   enrollmentUrl = '',
 }) {
   const s = String(server ?? '').trim();
+  const r = String(relay ?? '').trim();
+  const api = String(apiServer ?? '').trim();
   const k = String(key ?? '').trim();
   const op = String(operator ?? 'IT-Support').trim() || 'IT-Support';
   const url = String(enrollmentUrl ?? '').trim();
@@ -40,13 +44,19 @@ export function validateOperatorInputs({
   if (/[\s,"'<>|/\\]/.test(s)) {
     throw new Error('Server address contains invalid characters.');
   }
+  if (r && /[\s,"'<>|/\\]/.test(r)) {
+    throw new Error('Relay address (--relay) contains invalid characters.');
+  }
+  if (api && (!api.startsWith('https://') || /[\s,"'<>|\\]/.test(api))) {
+    throw new Error('API server (--api-server) must start with https:// and contain no whitespace.');
+  }
   if (!k || k.includes('__RUSTDESK_') || !/^[A-Za-z0-9+/]{43}=$/.test(k)) {
     throw new Error('Public key (--key or RUSTDESK_KEY) must be a valid 44-char Base64 Ed25519 key.');
   }
   if (url && (!url.startsWith('https://') || /\s/.test(url))) {
     throw new Error('Enrollment URL must start with https:// and contain no whitespace.');
   }
-  return { server: s, key: k, operator: op, enrollmentUrl: url };
+  return { server: s, relay: r, apiServer: api, key: k, operator: op, enrollmentUrl: url };
 }
 
 export function sha256File(filePath) {
@@ -73,6 +83,8 @@ export function findPackagedBinaries(buildDir) {
 export function buildOneClickSuite({
   server,
   key,
+  relay = '',
+  apiServer = '',
   operator = 'IT-Support',
   enrollmentUrl = '',
   enrollmentToken = '',
@@ -81,7 +93,7 @@ export function buildOneClickSuite({
   embedBinary = '',
   dryRun = false,
 }) {
-  const clean = validateOperatorInputs({ server, key, operator, enrollmentUrl });
+  const clean = validateOperatorInputs({ server, key, relay, apiServer, operator, enrollmentUrl });
 
   let embedPath = '';
   if (embedBinary) {
@@ -106,6 +118,8 @@ export function buildOneClickSuite({
         mode: 'spontan',
         profile: 'workstation',
         server: clean.server,
+        relay_server: clean.relay,
+        api_server: clean.apiServer,
         key: clean.key,
         operator_name: clean.operator,
         enrollment_url: '',
@@ -122,6 +136,8 @@ export function buildOneClickSuite({
         mode: 'festzugang',
         profile: 'workstation',
         server: clean.server,
+        relay_server: clean.relay,
+        api_server: clean.apiServer,
         key: clean.key,
         operator_name: clean.operator,
         enrollment_url: clean.enrollmentUrl,
@@ -138,6 +154,8 @@ export function buildOneClickSuite({
         mode: 'festzugang',
         profile: 'server',
         server: clean.server,
+        relay_server: clean.relay,
+        api_server: clean.apiServer,
         key: clean.key,
         operator_name: clean.operator,
         enrollment_url: clean.enrollmentUrl,
@@ -210,6 +228,8 @@ function main() {
   const { values } = parseArgs({
     options: {
       server: { type: 'string' },
+      relay: { type: 'string', default: '' },
+      'api-server': { type: 'string', default: '' },
       key: { type: 'string' },
       operator: { type: 'string', default: 'IT-Support' },
       'enrollment-url': { type: 'string', default: '' },
@@ -223,6 +243,8 @@ function main() {
 
   const summary = buildOneClickSuite({
     server: values.server ?? process.env.RUSTDESK_SERVER,
+    relay: values.relay,
+    apiServer: values['api-server'],
     key: values.key ?? process.env.RUSTDESK_KEY,
     operator: values.operator,
     enrollmentUrl: values['enrollment-url'],

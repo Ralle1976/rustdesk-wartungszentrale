@@ -69,7 +69,9 @@ int main(int argc, char** argv) {
     wartung::OneClickConfig cfg;
     cfg.mode = "festzugang";
     cfg.profile = "server";
-    cfg.server = "wartung.example.com";
+    cfg.server = "wartung.example.com:21126";
+    cfg.relay_server = "wartung.example.com:21127";
+    cfg.api_server = "https://intern-api.example.com";
     cfg.key = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
     cfg.operator_name = "Test GmbH";
     cfg.enrollment_url = "https://console.example.com/api/enroll";
@@ -82,7 +84,8 @@ int main(int argc, char** argv) {
     wartung::OneClickConfig parsed;
     check(wartung::parse_config_json(json, parsed, err), "json roundtrip parse");
     check(parsed.mode == cfg.mode && parsed.profile == cfg.profile &&
-              parsed.server == cfg.server && parsed.key == cfg.key &&
+              parsed.server == cfg.server && parsed.relay_server == cfg.relay_server &&
+              parsed.api_server == cfg.api_server && parsed.key == cfg.key &&
               parsed.operator_name == cfg.operator_name &&
               parsed.enrollment_url == cfg.enrollment_url,
           "json roundtrip preserves fields");
@@ -104,6 +107,14 @@ int main(int argc, char** argv) {
     check(!wartung::validate_config(bad, err), "rejects non-HTTPS enrollment URL");
 
     bad = cfg;
+    bad.api_server = "http://insecure.example.com";
+    check(!wartung::validate_config(bad, err), "rejects non-HTTPS api_server");
+
+    bad = cfg;
+    bad.relay_server = "bad relay,host";
+    check(!wartung::validate_config(bad, err), "rejects invalid relay_server");
+
+    bad = cfg;
     bad.mode = "unknown";
     check(!wartung::validate_config(bad, err), "rejects unknown mode");
   }
@@ -111,7 +122,8 @@ int main(int argc, char** argv) {
   // 4. Spontan filename encoding matches RustDesk URL_SAFE base64 contract even when key has '/' and '+'
   {
     const std::string key_with_slash = "AB+CD/EF0123456789+/abcdefghijklmnopqrstuvw=";
-    const std::string fname = wartung::encode_spontan_filename("wartung.example.com", key_with_slash);
+    const std::string fname = wartung::encode_spontan_filename(
+        "wartung.example.com:21126", key_with_slash, "wartung.example.com:21127", "https://api.example.com");
     check(fname.rfind("rustdesk--", 0) == 0, "spontan filename starts with rustdesk--");
     check(fname.find(".exe") == fname.size() - 4, "spontan filename ends with .exe");
     check(fname.find('/') == std::string::npos && fname.find('+') == std::string::npos,

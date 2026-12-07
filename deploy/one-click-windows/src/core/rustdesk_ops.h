@@ -39,7 +39,10 @@ std::string wide_to_utf8(const std::wstring& w);
 
 std::wstring quote_win32_arg(const std::wstring& arg);
 bool is_rustdesk_error_output(const std::string& text);
-std::string encode_spontan_filename(const std::string& server, const std::string& key);
+std::string encode_spontan_filename(const std::string& server,
+                                    const std::string& key,
+                                    const std::string& relay_server = "",
+                                    const std::string& api_server = "");
 
 ProcessResult run_process_hidden(const std::filesystem::path& exe,
                                  const std::vector<std::string>& args);

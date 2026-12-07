@@ -282,14 +282,17 @@ bool is_rustdesk_error_output(const std::string& text) {
          text.find("Cannot ") != std::string::npos;
 }
 
-std::string encode_spontan_filename(const std::string& server, const std::string& key) {
+std::string encode_spontan_filename(const std::string& server,
+                                    const std::string& key,
+                                    const std::string& relay_server,
+                                    const std::string& api_server) {
   // Mirrors RustDesk upstream custom_server.rs:
   // rustdesk--<reversed_URL_SAFE_base64(json)>.exe
   // URL_SAFE base64 uses '-' and '_' instead of '+' and '/', keeping 100% NTFS path safety.
   std::ostringstream json;
   json << "{\"host\":\"" << json_escape(server) << "\","
-       << "\"relay\":\"\","
-       << "\"api\":\"\","
+       << "\"relay\":\"" << json_escape(relay_server) << "\","
+       << "\"api\":\"" << json_escape(api_server) << "\","
        << "\"key\":\"" << json_escape(key) << "\"}";
   std::string b64 = base64_url_encode(json.str());
   std::reverse(b64.begin(), b64.end());
@@ -561,7 +564,8 @@ SpontanResult run_spontan_workflow(const OneClickConfig& cfg,
   }
 
   std::filesystem::path temp_dir = std::filesystem::temp_directory_path() / L"wartung-spontan";
-  std::string exe_name = encode_spontan_filename(normalized.server, normalized.key);
+  std::string exe_name = encode_spontan_filename(
+      normalized.server, normalized.key, normalized.relay_server, normalized.api_server);
   res.staged_exe = temp_dir / utf8_to_wide(exe_name);
 
   if (!stage_verified_rustdesk_binary(normalized, res.staged_exe, dry_run, progress, err)) {
@@ -657,7 +661,7 @@ FestzugangResult run_festzugang_workflow(const OneClickConfig& cfg,
   }
 
   if (progress) progress(78, "Setze Zustimmungs-Modus und Haertung...");
-  const std::vector<std::pair<std::string, std::string>> opts = {
+  std::vector<std::pair<std::string, std::string>> opts = {
       {"approve-mode", approve_mode},
       {"verification-method", "use-permanent-password"},
       {"enable-lan-discovery", "N"},
@@ -665,6 +669,12 @@ FestzugangResult run_festzugang_workflow(const OneClickConfig& cfg,
       {"allow-remote-config-modification", "N"},
       {"allow-auto-disconnect", "Y"},
   };
+  if (!normalized.relay_server.empty()) {
+    opts.emplace_back("relay-server", normalized.relay_server);
+  }
+  if (!normalized.api_server.empty()) {
+    opts.emplace_back("api-server", normalized.api_server);
+  }
   for (const auto& kv : opts) {
     invoke_rustdesk_cli(exe, {"--option", kv.first, kv.second}, err);
     if (!err.empty()) {
@@ -688,7 +698,7 @@ FestzugangResult run_festzugang_workflow(const OneClickConfig& cfg,
   res.permanent_password = pw;
 
   if (progress) progress(92, "Pruefe alle Einstellungen am Dienst gegen...");
-  const std::vector<std::pair<std::string, std::string>> verify_checks = {
+  std::vector<std::pair<std::string, std::string>> verify_checks = {
       {"custom-rendezvous-server", normalized.server},
       {"key", normalized.key},
       {"approve-mode", approve_mode},
@@ -698,6 +708,12 @@ FestzugangResult run_festzugang_workflow(const OneClickConfig& cfg,
       {"allow-remote-config-modification", "N"},
       {"allow-auto-disconnect", "Y"},
   };
+  if (!normalized.relay_server.empty()) {
+    verify_checks.emplace_back("relay-server", normalized.relay_server);
+  }
+  if (!normalized.api_server.empty()) {
+    verify_checks.emplace_back("api-server", normalized.api_server);
+  }
   for (const auto& kv : verify_checks) {
     ProcessResult chk = invoke_rustdesk_cli(exe, {"--option", kv.first}, err);
     if (!err.empty()) {
