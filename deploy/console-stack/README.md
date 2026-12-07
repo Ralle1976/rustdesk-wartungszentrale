@@ -28,3 +28,4 @@ docker compose up -d console
 - Der Web-Container (`console`) erhält **nur** `APP_DATABASE_URL` (`wartung_app`) und liest das Anker-Volume `console-anchor` **read-only**.
 - `MIGRATION_DATABASE_URL` (`wartung_owner`) und PostgreSQL-Superuser-Zugangsdaten existieren ausschließlich im `cli`-Service bei Migrationen/Wartung.
 - Browser-UI (`CONSOLE_HOST`) und Geräte-APIs (`DEVICE_API_HOST` für `kunden`, optional `DEVICE_API_HOST_INTERN` für `intern`) sind in `proxy.ts` strikt getrennt (`DEVICE_ZONES=...=kunden,...=intern`).
+- **Owner-Recovery standardmäßig geschlossen (`ALLOW_WEB_RECOVERY=0`):** Die Login-Seite `/anmeldung` zeigt keine öffentlichen Setup-/Recovery-Links. Im Notfall per SSH kurzzeitig `ALLOW_WEB_RECOVERY=1` setzen → `docker compose up -d console` → über `/wiederherstellung` Passkey erneuern → wieder auf `ALLOW_WEB_RECOVERY=0` zurückstellen und `docker compose up -d console`. Einladungen / Ersteinrichtung laufen direkt über `<CONSOLE_ORIGIN>/einrichtung`.

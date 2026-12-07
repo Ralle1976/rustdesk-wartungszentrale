@@ -25,8 +25,14 @@ export function proxy(request: NextRequest) {
   if (zoneHost && !devicePath) {
     return new NextResponse(null, { status: 404, headers: securityHeaders(newNonce()) });
   }
+  const consoleConfig = readConsole();
+  const recoveryPath =
+    request.nextUrl.pathname === '/wiederherstellung' || request.nextUrl.pathname.startsWith('/wiederherstellung/');
+  if (!zoneHost && recoveryPath && !consoleConfig.allowWebRecovery) {
+    return new NextResponse(null, { status: 404, headers: securityHeaders(newNonce()) });
+  }
   const deviceInterface = zoneHost && devicePath;
-  if (!deviceInterface && !originAllowed(request.method, request.headers.get('origin'), readConsole().origin)) return refused();
+  if (!deviceInterface && !originAllowed(request.method, request.headers.get('origin'), consoleConfig.origin)) return refused();
   // A nonce per request. Next.js takes it from the policy of the request and adds it to its own scripts; every page
   // is rendered per request since.
   const nonce = newNonce();

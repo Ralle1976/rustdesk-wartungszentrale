@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { Public } from '../../components/shell';
 import { SignIn } from '../../components/sign-in';
 import { getSsoPublicStatus } from '../../features/sso/config';
@@ -32,10 +31,6 @@ export default async function Page({ searchParams }: Props) {
         ssoProviderName={sso.providerName}
         ssoErrorMessage={ssoErrorMessage}
       />
-      <div className="auth-links">
-        <Link href="/einrichtung">Passkey anlegen</Link>
-        <Link href="/wiederherstellung">Zugang des Eigentümers wiederherstellen</Link>
-      </div>
     </Public>
   );
 }

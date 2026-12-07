@@ -94,4 +94,19 @@ describe('proxy', () => {
     // On the console host name, even a device path must pass the origin check.
     expect(post('/api/heartbeat').status).toBe(403);
   });
+
+  it('proxy_closesWebRecoveryByDefaultAndOpensOnlyWithOne', () => {
+    expect(get('/wiederherstellung').status).toBe(404);
+    expect(get('/wiederherstellung').headers.get('x-content-type-options')).toBe('nosniff');
+    expect(post('/wiederherstellung/options', { origin: ORIGIN }).status).toBe(404);
+    expect(post('/wiederherstellung/verify', { origin: ORIGIN }).status).toBe(404);
+
+    vi.stubEnv('ALLOW_WEB_RECOVERY', '0');
+    expect(get('/wiederherstellung').status).toBe(404);
+    expect(post('/wiederherstellung/options', { origin: ORIGIN }).status).toBe(404);
+
+    vi.stubEnv('ALLOW_WEB_RECOVERY', '1');
+    expect(get('/wiederherstellung').status).toBe(200);
+    expect(post('/wiederherstellung/options', { origin: ORIGIN }).status).toBe(200);
+  });
 });

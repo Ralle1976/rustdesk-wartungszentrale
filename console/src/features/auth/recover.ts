@@ -5,13 +5,22 @@ import type { Context } from './context';
 import { envelope, noteException, selfCarrier, takeFlow } from './flow';
 import { isBoundKey, keyVerdict } from './keyrule';
 import { hashSecret } from './secrets';
-import { CODE_UNUSABLE, HARDWARE_KEY_NEEDED, REGISTRATION_FAILED, Refused, readJson, textField } from './route';
+import {
+  CODE_UNUSABLE,
+  HARDWARE_KEY_NEEDED,
+  RECOVERY_DISABLED,
+  REGISTRATION_FAILED,
+  Refused,
+  readJson,
+  textField,
+} from './route';
 import { openSession, sessionCookie } from './sessions';
 import { verifyRegistration } from './webauthn';
 import { registrationStarted } from './setup';
 
 // The owner's access back with a code: the code first, then a new key under the rule for every key of the owner.
 export async function beginRecovery(request: Request, ctx: Context): Promise<Response> {
+  if (!ctx.console.allowWebRecovery) throw new Refused(RECOVERY_DISABLED, 404);
   await ctx.limits.admitRecovery(clientAddress(request));
   const code = textField(await readJson(request), 'code', 64);
   const row = await ctx.prisma.recovery_code.findUnique({ where: { code_hash: hashSecret(code) }, include: { person: true } });
@@ -23,6 +32,7 @@ export async function beginRecovery(request: Request, ctx: Context): Promise<Res
 }
 
 export async function finishRecovery(request: Request, ctx: Context, now = new Date()): Promise<Response> {
+  if (!ctx.console.allowWebRecovery) throw new Refused(RECOVERY_DISABLED, 404);
   await ctx.limits.admitRecovery(clientAddress(request));
   const flow = takeFlow(request, ctx, ['recovery']);
   if (flow.personId === null || flow.recoveryCodeId === null) throw new Refused(CODE_UNUSABLE);

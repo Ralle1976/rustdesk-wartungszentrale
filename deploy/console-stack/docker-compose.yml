@@ -31,6 +31,7 @@ services:
       ANCHOR_FILE: /var/lib/wartung-anchor/ankers.jsonl
       CONSOLE_ORIGIN: https://${CONSOLE_HOST:?set CONSOLE_HOST in .env}
       REQUIRE_HARDWARE_KEY: ${REQUIRE_HARDWARE_KEY:-0}
+      ALLOW_WEB_RECOVERY: ${ALLOW_WEB_RECOVERY:-0}
       RUSTDESK_GATEWAY_URL: ${RUSTDESK_GATEWAY_URL:-}
       TZ: Europe/Berlin
     volumes:
@@ -66,6 +67,7 @@ services:
       ANCHOR_FILE: /var/lib/wartung-anchor/ankers.jsonl
       CONSOLE_ORIGIN: https://${CONSOLE_HOST}
       REQUIRE_HARDWARE_KEY: ${REQUIRE_HARDWARE_KEY:-0}
+      ALLOW_WEB_RECOVERY: ${ALLOW_WEB_RECOVERY:-0}
       TZ: Europe/Berlin
     volumes:
       - console-anchor:/var/lib/wartung-anchor

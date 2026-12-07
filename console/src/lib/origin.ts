@@ -1,6 +1,12 @@
 // The console's own address. It is fixed in the environment and never read from a request: a Host header names
 // whatever a caller sends, and the passkeys of a person belong to exactly one host name.
-export type ConsoleConfig = { origin: string; rpId: string; rpName: string; requireHardwareKey: boolean };
+export type ConsoleConfig = {
+  origin: string;
+  rpId: string;
+  rpName: string;
+  requireHardwareKey: boolean;
+  allowWebRecovery: boolean;
+};
 
 export const RP_NAME = 'Wartungszentrale';
 
@@ -24,5 +30,14 @@ export function readConsole(source: Partial<NodeJS.ProcessEnv> = process.env): C
   const hardware = source.REQUIRE_HARDWARE_KEY;
   // Off means that owner and admin may sign in without a hardware key on this server, until the owner has one.
   if (hardware !== undefined && hardware !== '0' && hardware !== '1') throw new Error('REQUIRE_HARDWARE_KEY must be 0 or 1');
-  return { origin: url.origin, rpId: url.hostname, rpName: RP_NAME, requireHardwareKey: hardware !== '0' };
+  const recovery = source.ALLOW_WEB_RECOVERY;
+  // Default closed: the owner recovery route is only opened temporarily via SSH/env when a recovery code is needed.
+  if (recovery !== undefined && recovery !== '0' && recovery !== '1') throw new Error('ALLOW_WEB_RECOVERY must be 0 or 1');
+  return {
+    origin: url.origin,
+    rpId: url.hostname,
+    rpName: RP_NAME,
+    requireHardwareKey: hardware !== '0',
+    allowWebRecovery: recovery === '1',
+  };
 }

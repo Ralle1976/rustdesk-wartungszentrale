@@ -28,7 +28,13 @@ let anchors!: Anchors;
 
 const ISSUER = 'https://idp.corp.test/v2.0';
 const CLIENT_ID = 'wartung-enterprise';
-const CONSOLE = { origin: 'http://localhost:3100', rpId: 'localhost', rpName: 'Wartungszentrale', requireHardwareKey: true };
+const CONSOLE = {
+  origin: 'http://localhost:3100',
+  rpId: 'localhost',
+  rpName: 'Wartungszentrale',
+  requireHardwareKey: true,
+  allowWebRecovery: true,
+};
 
 beforeAll(async () => {
   db = await startTestDb();
