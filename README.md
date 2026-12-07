@@ -1,21 +1,41 @@
 # RustDesk Wartungszentrale
 
-> **Eigenentwicklung von [@Ralle1976](https://github.com/Ralle1976)** (Apache-2.0) — auf Basis des **unveränderten** Open-Source-Clients und -Servers von [RustDesk](https://github.com/rustdesk/rustdesk) (AGPL-3.0).
-
-Selbstgehostete Fernwartungs-Suite rund um **RustDesk OSS (`hbbs`/`hbbr`)**:
-- **Native Windows 1-Klick-Installer ohne PowerShell-Skripte** (**Variante 1: Spontan-Support** ohne Adminrechte & **Variante 2: Festzugang** für BSI-Arbeitsplätze oder unbeaufsichtigte Server mit 1× UAC)
-- **Linux 1-Klick-Installer** (`.deb` / `.rpm` / `.pkg.tar.zst` inkl. SHA-256-Prüfung)
-- **Mobile 1-Scan-Setup** (Offline-QR-Code für Android & iOS mit automatischer Server-/Key-Übernahme)
-- **Wartungszentrale-Konsole** (Geräteverwaltung, Freigabefluss, Audit-Logs & Deployment-Status)
-- **Self-Hosted Server-Stack** (`hbbs`/`hbbr` 1.1.16 mit verschlüsselter Relay-Pflicht und Firewall-Vorlagen)
+> **Eigenentwicklung von [@Ralle1976](https://github.com/Ralle1976)** (Apache-2.0) — selbstgehostete Open-Source-Alternative zu RustDesk Server Pro inkl. nativer 1-Klick-Ausrollung, BSI-Härtung, Audit-Ledger und QR-Setup auf Basis der **unveränderten** AGPL-3.0-Kerne von [RustDesk](https://github.com/rustdesk/rustdesk) und [RustDesk Server](https://github.com/rustdesk/rustdesk-server).
 
 ---
 
-## Eigenentwicklung & Lizenzabgrenzung (AGPL-3.0 / Apache-2.0)
+## Hintergrund & Warum alle Teile zusammengehören
 
-Dieses Repository ist eine **Eigenentwicklung von Ralf (`@Ralle1976`)**. Alle eigenen Komponenten (native C++17-Windows-Installer, Builder, Hardening-Profile, Konsole, QR-/Linux-Setup, Server-Wrapper und Dokumentation) stehen unter der **Apache License 2.0** (`LICENSE`).
+Der quelloffene **RustDesk-Server (`hbbs`/`hbbr`, AGPL-3.0)** liefert im Original nur ID-Vermittlung und Relay — Mandantentrennung, Audit-Protokoll, Geräteverwaltung, Passkey-/SSO-Anmeldung und vorkonfigurierte Kundenpakete sind dort der kostenpflichtigen Pro-Edition vorbehalten.
 
-Der eingebundene bzw. heruntergeladene **RustDesk-Client (`v1.5.3`)** sowie **RustDesk Server (`v1.1.16`)** stammen **unverändert** aus den offiziellen Upstream-Projekten und stehen unter der **GNU AGPL-3.0** (`NOTICE`, `THIRD_PARTY_LICENSES.md`, `THIRD_PARTY_LICENSES/RustDesk-AGPL-3.0.txt`). In Git werden keine RustDesk-Binaries eingecheckt; zur Laufzeit bzw. beim Bauen prüft das System den exakten SHA-256-Hash (`523ba0efbf62a21739961b62c7daaffb44d3da86139c546b364fd4e1333ed249`).
+Dieses Repository liefert die **vollständige, selbstgehostete Verwaltungsschicht („eigene Pro-Alternative“) plus Ausrollungswerkzeuge aus einem Guss**:
+
+1. **Eigene „Pro“-Konsole & Geräte-API ([console/](console/) & [deploy/console-stack/](deploy/console-stack/)):**
+   - Implementiert die HTTP-Geräteschnittstellen des RustDesk-Clients (`/api/heartbeat`, `/api/sysinfo`, `/api/audit/conn`, `/api/audit/file`, `/api/audit/alarm`, `/api/herkunft`).
+   - **Passkey-Anmeldung (WebAuthn) & OIDC Domain-SSO**, Mandantentrennung (`kunden` / `intern`), Rollenmodell (`owner`, `admin`, `technician`, `observer`).
+   - **Manipulationssicher hash-verkettetes PostgreSQL-Audit-Ledger** (`ledger_entry`) mit externem Anker-Volume.
+   - **WebXR-3D-VR-Steuerpult (`/steuerpult`)** mit deutscher QWERTZ-Tastatur, Trackpad und RustDesk-Protokoll-Transport.
+2. **Gehärteter Self-Hosted Server-Stack ([deploy/rustdesk-server/](deploy/rustdesk-server/)):**
+   - Baut `hbbs` / `hbbr` (`v1.1.16`) **aus dem öffentlichen Quellcode ohne Build-Time-Secret-Patches** (gegen das offizielle Docker-Hub-Image, das bei Build ein nicht einsehbares `COMMON_PATCH`-Secret einspielt), ergänzt um Zwei-Zonen-Trennung, automatisierte Key-Backups/Restore-Tests und Relay-Missbrauchs-Alarme.
+3. **Native Windows 1-Klick-Installer ohne PowerShell ([deploy/one-click-windows/](deploy/one-click-windows/) & [deploy/one-click-builder/](deploy/one-click-builder/)):**
+   - Kapseln Server-Host, Ed25519-Key, Profil und optional den Client selbst in PE-Ressourcen (`RT_RCDATA`), sodass Endkunden **keine Skripte ausführen und keine Server-Keys oder Zugangsdaten im Klartext abtippen** müssen.
+   - **Variante 1 (`Wartung-Spontan.exe`)** und **Variante 2 (`Wartung-Festzugang-Arbeitsplatz.exe` / `-Server.exe`)** inkl. BSI-OPS.1.2.5-Härtung, 20-stelligem CNG-Passwort und Readback-Prüfung.
+4. **QR-Provisioning ohne Klartext-Übergabe ([deploy/client-setup/](deploy/client-setup/)) & Linux-1-Klick ([deploy/customer-package/](deploy/customer-package/)):**
+   - Unser QR-Generator (`make-setup-qr.mjs`) wurde exakt gegen den internen QR-Scanner des offiziellen Clients/Mobile-Clients (`config=<reversed URL-safe base64 JSON>` mit Padding) abgestimmt und getestet, damit Android & iOS per **1 Scan** auf den eigenen Server + die eigene Wartungszentrale-API gebogen werden — ganz ohne Klartext-Eingabe.
+
+---
+
+## Klare Abgrenzung: Eigenentwicklung vs. Original vs. Konzept
+
+| Bestandteil | Status & Herkunft | Lizenz |
+| --- | --- | --- |
+| Konsole (`/geraete`, `/audit`, `/benutzer`, `/server`, `/steuerpult`), Geräte-API, Hash-Ledger, Passkey/OIDC-SSO | **Eigenentwicklung (`@Ralle1976`)** | Apache-2.0 (`LICENSE`) |
+| Native Windows C++17 1-Klick-EXEs (`Wartung-Spontan.exe`, `Wartung-Festzugang-Setup.exe`, `wartung-pack.exe`) & Builder | **Eigenentwicklung (`@Ralle1976`)** | Apache-2.0 (`LICENSE`) |
+| Server-Wrapper (`build/`, `alerts/`, `backup-keys.sh`), Linux 1-Click, Mobile QR-Contract (`make-setup-qr.mjs`) | **Eigenentwicklung (`@Ralle1976`)** | Apache-2.0 (`LICENSE`) |
+| RustDesk Client (`v1.5.3` Desktop & Mobile) | **Unverändertes Upstream-Original** (kein Client-Code-Fork; Ansteuerung über offizielle Protokolle, CLI, Quick-Support-Schema & QR-Contract), SHA-256 geprüft | AGPL-3.0 (`THIRD_PARTY_LICENSES/`) |
+| RustDesk Server Core (`hbbs`/`hbbr` `v1.1.16`, inkl. Public Mirror `Ralle1976/rustdesk-server`) | **Unverändertes Upstream-Original** (0 Code-Patches, from source nach `pins.txt` gebaut) | AGPL-3.0 (`THIRD_PARTY_LICENSES/`) |
+
+*(Hinweis: Das frühere Gedankenexperiment `rustdesk-vr-konzept` zu nativen Headset-Clients ist eine separate, unumgesetzte Studie; die tatsächlich entwickelte VR-Fernsteuerung ist das WebXR-Steuerpult `/steuerpult` innerhalb von `console/`.)*
 
 ---
 
@@ -23,54 +43,36 @@ Der eingebundene bzw. heruntergeladene **RustDesk-Client (`v1.5.3`)** sowie **Ru
 
 | Variante | Zielsystem | Admin / UAC | Technik | Verhalten & Härtung |
 | --- | --- | --- | --- | --- |
-| **Variante 1: `Wartung-Spontan.exe`** | Windows 10/11 | **Keine Adminrechte** | Native C++17 Win32 GUI + `rustdesk--<cfg>.exe` | Kein PowerShell, keine Installation; Kunde muss eingehende Sitzung aktiv bestätigen; entfernt temporäre Laufzeit-EXE beim Beenden |
-| **Variante 2a: `Wartung-Festzugang-Arbeitsplatz.exe`** | Windows 10/11 | **1× UAC** (manifestiert) | Native C++17 Win32 GUI + MSI/EXE-Install & Service | Kein PowerShell; Systemdienst + **BSI-Arbeitsplatz-Härtung** (Bestätigung am Bildschirm erforderlich, kein unbeaufsichtigtes Dauerpasswort, Direct-IP aus, LAN-Discovery aus, Whitelist auf eigenen Server) |
-| **Variante 2b: `Wartung-Festzugang-Server.exe`** | Windows Server / Headless | **1× UAC** (manifestiert) | Native C++17 Win32 GUI + Service + 20-Char-CNG-Passwort | Unbeaufsichtigter Festzugang mit 20-stelligem Zufallspasswort (`BCryptGenRandom`), schreibgeschützter `new-device.txt` (SDDL `SYSTEM` + `Administrators`), optionalem HTTPS-Enrollment |
-| **Linux 1-Klick** | Ubuntu/Debian/Fedora/Arch | `sudo` | `deploy/client-setup/install-linux.sh` | SHA-256-geprüftes Systempaket, Systemdienst, Server-Konfiguration & Readback |
-| **Mobile 1-Scan QR** | Android / iOS | Keine | `deploy/client-setup/make-setup-qr.mjs` | Generiert Offline-QR-Code (`config://...`) für direkte Übernahme von Relay-Host & Ed25519-Key |
+| **Variante 1: `Wartung-Spontan.exe`** | Windows 10/11 | **Keine Adminrechte** | Native C++17 Win32 GUI + `rustdesk--<cfg>.exe` | Kein PowerShell, keine Installation; jede eingehende Sitzung muss aktiv bestätigt werden; räumt temporäre Laufzeit-EXE beim Beenden auf |
+| **Variante 2a: `Wartung-Festzugang-Arbeitsplatz.exe`** | Windows 10/11 | **1× UAC** | Native C++17 Win32 GUI + Service | Kein PowerShell; Systemdienst + **BSI-Arbeitsplatz-Härtung** (Sitzungsbestätigung erforderlich, Direct-IP aus, LAN-Discovery aus, Whitelist, `RustDesk2.toml` Readback) |
+| **Variante 2b: `Wartung-Festzugang-Server.exe`** | Windows Server / Headless | **1× UAC** | Native C++17 Win32 GUI + Service | Unbeaufsichtigter Festzugang mit 20-stelligem Zufallspasswort (`BCryptGenRandom`), schreibgeschützter `new-device.txt` (SDDL `SYSTEM` + `Administrators`) |
+| **Linux 1-Klick** | Ubuntu/Debian/Fedora/Arch | `sudo` | `deploy/customer-package/install-rustdesk-linux.sh` | SHA-256-geprüftes Systempaket, Systemdienst, Härtung & Readback |
+| **Mobile 1-Scan QR** | Android / iOS | Keine | `deploy/client-setup/make-setup-qr.mjs` | Offline-QR-Code (`config=<reversed URL-safe base64 JSON>`) für direkte Übernahme von Server, Relay, API & Ed25519-Key |
 
 ---
 
-## Schnellstart: Native Windows 1-Klick-EXEs bauen
+## Schnellstart: Gesamtsystem betreiben & bauen
 
-Ausführliche Schritt-für-Schritt-Anleitung (inkl. Authenticode-Signatur mit `signtool.exe` und Härtungsmatrix): **[`docs/INSTALLATION_ONECLICK.md`](docs/INSTALLATION_ONECLICK.md)**.
+### A. Server & Konsole per Docker Compose betreiben
+- **RustDesk Server (`hbbs`/`hbbr` `1.1.16`):** siehe [`deploy/rustdesk-server/README.md`](deploy/rustdesk-server/README.md)
+- **Wartungszentrale-Konsole (`console/` + PostgreSQL):** siehe [`deploy/console-stack/README.md`](deploy/console-stack/README.md)
 
-### 1. Native C++17-Stubs mit MSVC / CMake kompilieren (Windows)
+### B. Native Windows 1-Klick-EXEs bauen
+Ausführliche Schritt-für-Schritt-Anleitung (inkl. Authenticode-Signatur mit `signtool.exe`): **[`docs/INSTALLATION_ONECLICK.md`](docs/INSTALLATION_ONECLICK.md)**.
 
 ```powershell
+# 1. Native C++17-Stubs mit MSVC / CMake kompilieren (Windows)
 cmake -S deploy/one-click-windows -B build/one-click -A x64
 cmake --build build/one-click --config Release
 .\build\one-click\Release\test_oneclick_core.exe
-```
 
-Erzeugt unter `build/one-click/Release/`:
-- `Wartung-Spontan.exe` (`asInvoker` Manifest)
-- `Wartung-Festzugang-Setup.exe` (`requireAdministrator` Manifest)
-- `wartung-pack.exe` (PE-Resource-Packer für Konfiguration + optional embedded Binary)
-- `test_oneclick_core.exe` (Native Unit-Tests)
-
-### 2. Vorkonfigurierte Kunden-EXEs erzeugen
-
-```powershell
-# Variante A: Schlanke Downloader-EXEs (laden rustdesk-1.5.3 bei Bedarf SHA-256-geprüft von GitHub)
-node deploy/one-click-builder/build-oneclick.mjs `
-  --server "wartung.example.com" `
-  --key "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" `
-  --operator "Beispiel IT GmbH"
-
-# Variante B: Echte Offline-All-in-One-EXEs (unveränderter RustDesk 1.5.3 Client direkt eingebettet)
+# 2. Vorkonfigurierte Kunden-EXEs + SHA256SUMS.txt erzeugen (Offline All-in-One mit --embed-binary)
 node deploy/one-click-builder/build-oneclick.mjs `
   --server "wartung.example.com" `
   --key "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" `
   --operator "Beispiel IT GmbH" `
   --embed-binary ".\downloads\rustdesk-1.5.3-x86_64.exe"
 ```
-
-Ausgabe unter `dist/one-click/`:
-- `Wartung-Spontan.exe` (Variante 1)
-- `Wartung-Festzugang-Arbeitsplatz.exe` (Variante 2a — BSI-konform)
-- `Wartung-Festzugang-Server.exe` (Variante 2b — unbeaufsichtigt)
-- `SHA256SUMS.txt`
 
 ---
 
@@ -98,11 +100,12 @@ node scripts/zero-leak-check.mjs --worktree --history
 
 ## Projektstruktur
 
+- [`console/`](console/) — Next.js Wartungszentrale (Pro-API `/api/*`, Passkeys/OIDC-SSO, Audit-Ledger, 3D-WebXR-VR-Steuerpult `/steuerpult`)
+- [`deploy/console-stack/`](deploy/console-stack/) — Produktions-Docker-Compose-Stack für die Konsole + PostgreSQL
+- [`deploy/rustdesk-server/`](deploy/rustdesk-server/) — From-Source-Docker-Stack für `hbbs` / `hbbr` (`1.1.16`), Key-Backups & Relay-Alarme
 - [`deploy/one-click-windows/`](deploy/one-click-windows/) — Native C++17 Win32 1-Klick-Installer (Variante 1 & Variante 2) + PE-Packer + CMake-Tests
 - [`deploy/one-click-builder/`](deploy/one-click-builder/) — Einheitlicher Node-Builder für vorkonfigurierte Kunden-EXEs
-- [`deploy/customer-package/`](deploy/customer-package/) — Klassisches Kundenpaket (Referenz & Hardening-Tests)
-- [`deploy/client-setup/`](deploy/client-setup/) — Linux-Setup & Offline-QR-Generator für Android/iOS
-- [`deploy/rustdesk-server/`](deploy/rustdesk-server/) — Gehärteter Docker-Compose-Stack für `hbbs` / `hbbr`
-- [`console/`](console/) — Next.js Wartungszentrale (Geräteverwaltung, Audit-Protokoll & Konfigurationsportal)
-- [`docs/INSTALLATION_ONECLICK.md`](docs/INSTALLATION_ONECLICK.md) — Detaillierte Betriebs-, Signatur- und Distributionsdoku
+- [`deploy/customer-package/`](deploy/customer-package/) — Linux-1-Klick-Installer, klassische Referenzskripte & Hardening-Tests
+- [`deploy/client-setup/`](deploy/client-setup/) — Offline-QR-Generator (`config=...`) für die RustDesk Mobile/Desktop-Apps
+- [`docs/INSTALLATION_ONECLICK.md`](docs/INSTALLATION_ONECLICK.md) — Betriebs-, Signatur- und Distributionshandbuch
 - [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) & [`NOTICE`](NOTICE) — Lizenz- und Urheberrechtshinweise (Apache-2.0 / AGPL-3.0)
