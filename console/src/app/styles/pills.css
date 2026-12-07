@@ -1,0 +1,42 @@
+/* A state in a pill: on, off, waiting. */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 650;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.pill-ok {
+  background: #064e3b;
+  border-color: #059669;
+  color: #a7f3d0;
+}
+
+.pill-warn {
+  background: #451a03;
+  border-color: #d97706;
+  color: #fde68a;
+}
+
+.pill-danger {
+  background: #450a0a;
+  border-color: #dc2626;
+  color: #fecaca;
+}
+
+.pill-info {
+  background: #0c4a6e;
+  border-color: var(--accent-cyan-btn);
+  color: #bae6fd;
+}
+
+.pill-neutral {
+  background: #1e293b;
+  border-color: #475569;
+  color: #e2e8f0;
+}

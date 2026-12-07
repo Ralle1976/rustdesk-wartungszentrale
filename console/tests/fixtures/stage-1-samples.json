@@ -1,0 +1,55 @@
+{
+ "heartbeat": {
+  "id": "123456789",
+  "modified_at": 0,
+  "uuid": "MDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAx",
+  "ver": 1005030
+ },
+ "heartbeat_with_session": {
+  "conns": [
+   853
+  ],
+  "id": "234567890",
+  "modified_at": 1795539619599,
+  "uuid": "MDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAy",
+  "ver": 1005030
+ },
+ "sysinfo": {
+  "cpu": "Intel(R) Core(TM) i5-8500 CPU @ 3.00GHz",
+  "hostname": "PC-KUNDE-01",
+  "id": "123456789",
+  "memory": "16GB",
+  "os": "windows / Windows 11 Pro - 11 (26200)",
+  "username": "benutzer",
+  "uuid": "MDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAx",
+  "version": "1.5.3"
+ },
+ "audit_new": {
+  "action": "new",
+  "conn_id": 853,
+  "id": "234567890",
+  "ip": "203.0.113.10",
+  "nonce": "64bf0d9f-b656-43de-9100-ed1ac80e386d",
+  "session_id": 0,
+  "uuid": "MDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAy"
+ },
+ "audit_close": {
+  "action": "close",
+  "conn_id": 853,
+  "id": "234567890",
+  "nonce": "8cbcced2-9c03-4962-a456-1b666da8941f",
+  "session_id": 1843028301122343700,
+  "uuid": "MDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAy"
+ },
+ "statuses": {
+  "/api/heartbeat": [
+   200
+  ],
+  "/api/sysinfo": [
+   200
+  ],
+  "/api/audit/conn": [
+   200
+  ]
+ }
+}

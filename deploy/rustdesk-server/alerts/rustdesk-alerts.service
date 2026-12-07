@@ -1,0 +1,8 @@
+[Unit]
+Description=RustDesk log alert check
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/docker/rustdesk-tools/rustdesk-alerts.sh

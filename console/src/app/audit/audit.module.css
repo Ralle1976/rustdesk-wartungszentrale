@@ -1,0 +1,265 @@
+/* Audit page. */
+
+/* Identifiers, hashes, times and sequence numbers: one width per digit, so that a column stands still. */
+.mono {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+/* Date and time of an entry stand on two lines in the table: side by side they are wider than a sixth of it, and the
+   browser would break them after the comma. */
+.timeLine {
+  display: block;
+}
+
+/* The way to the stored details of an entry is one line in the table: a last word on a line of its own reads as a
+   mistake. The class of the details belongs to the shared sheets and stands in :global. */
+.tableView :global(.payload-details) summary {
+  white-space: nowrap;
+}
+
+/* The head keeps to the rule of every page: title and actions in the first row, the subtitle in a row of its own
+   under them, the answer of a check in a row under that. The rows keep no distance of their own: the answer
+   carries its distance and leaves none while it is empty. Before, the subtitle shared its row with the actions
+   and ran in a narrow strip beside them, its last word on a line of its own. */
+:global(.page-header).head {
+  row-gap: 0;
+}
+
+/* What the page says of an anchor, and under it the box to copy its command from. */
+.anchorNote {
+  display: grid;
+  gap: 0.6rem;
+}
+
+/* What the last action resulted in, in a row under the subtitle. Empty until a check or an export says
+   something. A long answer wraps after 90ch like any text of a page, in lines of even length. */
+.actionStatus {
+  flex: 1 1 100%;
+  margin: 0;
+  max-width: 90ch;
+  font-size: 0.85rem;
+  color: #a7f3d0;
+  text-wrap: balance;
+}
+
+.actionStatus:not(:empty) {
+  margin-top: 0.4rem;
+}
+
+.stripNote {
+  margin: -0.5rem 0 0;
+  max-width: 90ch;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+/* Six fields, three or two or one per row: every row is full, and Von and Bis stay one time range. */
+.filterGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.9rem 1rem;
+  align-items: end;
+}
+
+.range {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+/* Two date fields share one column: at the narrow end of three columns, the usual padding is a few pixels too much.
+   Two classes deep, so that the rule does not depend on the order of the style sheets. */
+.range label input {
+  padding-inline: 0.5rem;
+}
+
+/* An empty date field shows its pattern the way an empty field shows its placeholder, dimmed: it is no value. */
+.range label input.dateEmpty {
+  color: #7c8ba1;
+}
+
+.filterActions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+}
+
+/* A phone shows the list first; the form opens on request (the rule is at the end of this file). */
+.filterToggle {
+  display: none;
+}
+
+/* The sentence is the row: it gets the room of the table. */
+.eventCell {
+  min-width: 18rem;
+}
+
+.entryLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin-top: 0.25rem;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+/* One block per entry, shown instead of the table on phones (rule at the end of this file). */
+.blockView {
+  display: none;
+}
+
+.block {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 0.75rem 0.85rem;
+  background: var(--bg-subtle);
+}
+
+.blockHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.blockText {
+  margin: 0.35rem 0 0;
+  font-weight: 600;
+}
+
+.blockDetail {
+  margin: 0.15rem 0 0;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.blockList {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.2rem 0.75rem;
+  margin: 0.65rem 0 0;
+  font-size: 0.84rem;
+}
+
+.blockList dt {
+  color: var(--text-secondary);
+}
+
+.blockList dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.emptyBox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 1.75rem 1rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+.emptyTitle {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.emptyText {
+  margin: 0;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.85rem;
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+}
+
+/* Below 1180px three columns leave less room than the two date fields of one time range need. */
+@media (max-width: 1180px) {
+  .filterGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  /* A table six columns wide cuts its text at the edge of a phone: the entries become blocks. */
+  .tableView {
+    display: none;
+  }
+
+  .blockView {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* The header of a panel is a class of the shared sheets and stands in :global: written plain, the module looks
+     for a class of its own and the button never shows. Three selectors deep: the rule is later than .btn-sm of
+     globals.css, but never depends on that order. */
+  :global(.panel-header) .filterToggle {
+    display: inline-flex;
+    min-height: 44px;
+  }
+
+  /* The panel is the frame; inside, the entries are divided by lines instead of standing as boxes in a box. */
+  .blockView .block {
+    border: 0;
+    border-top: 1px solid var(--border-subtle);
+    border-radius: 0;
+    padding: 0.85rem 0;
+    background: none;
+  }
+
+  .blockView .block:first-child {
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  .filterGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .filterGrid[data-open='false'] {
+    display: none;
+  }
+
+  .filterActions {
+    grid-column: auto;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Touch: no control of this page under 44px. */
+  .filterGrid label input,
+  .filterGrid label select,
+  .filterActions button,
+  .emptyBox button,
+  .pager button {
+    min-height: 44px;
+  }
+
+  .blockList summary {
+    min-height: 44px;
+    padding-block: 0.8rem;
+  }
+}

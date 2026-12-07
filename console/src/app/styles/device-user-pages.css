@@ -1,0 +1,282 @@
+/* What only the devices and users pages need: their lists, the block layout of a phone. */
+/* The two page roots take no box, so that their children stay the direct items of the main area. The custom property
+   moves the border of every control on these pages to a colour that is visible on their dark rows: the shared one
+   reaches 1.9:1 there, this one 3.4:1 on a hovered row (WCAG 1.4.11 asks for 3:1). */
+.devices-page,
+.users-page {
+  display: contents;
+  --border-strong: #64748b;
+}
+
+/* The title and the actions share a row; the text of the page always takes the row below. Without this a short text
+   would stand between the two, and a long one would push the actions underneath itself. */
+.devices-page .page-subtitle,
+.users-page .page-subtitle {
+  flex-basis: 100%;
+}
+
+/* One frame around each list, the box of the table; the panel around it has none. */
+.devices-page .devices-table,
+.users-page .users-table {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+/* Selects look like the text fields of the page instead of the browser's own control; the arrow is drawn here because
+   appearance: none removes the one of the browser. */
+.devices-page select,
+.users-page select {
+  appearance: none;
+  padding-right: 2.2rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='%2394a3b8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+/* IDs and times: one width per figure, and no break inside. The page font draws every figure equally wide by
+   itself; a monospaced font would also give the dots of a date the width of a digit, which reads as gaps. */
+.devices-num,
+.users-num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.devices-nowrap,
+.users-nowrap {
+  white-space: nowrap;
+}
+
+/* The first columns keep their width in every state of a row. A column that is as wide as its content moves as soon
+   as a select takes the place of a text, or a row gets a longer line, and the columns of the list have no fixed
+   stand; a date with its words never fits in the column that is left over. */
+.devices-rows th:first-child {
+  width: 12.5rem;
+}
+
+.users-rows th:nth-child(1) {
+  width: 15rem;
+}
+
+.users-rows th:nth-child(2) {
+  width: 14rem;
+}
+
+/* The system and the version of its RustDesk client are two facts: where they do not fit on one line, the second
+   takes the line below, whole. A dot between them would hang at the end of the first line. */
+.devices-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+}
+
+/* The red of a destructive button is what marks the confirm step in a row; its border needs the same 3:1. */
+.devices-page .btn-danger,
+.users-page .btn-danger {
+  border-color: #ef4444;
+}
+
+/* The two ways on in the last column never break in their words: where they do not fit beside each other, the
+   second takes the line below, whole. */
+.devices-page .inline-actions .btn-sm,
+.users-page .inline-actions .btn-sm {
+  white-space: nowrap;
+}
+
+/* The ways on of a row stand under each other, each as wide as their column: a row with two short names ends
+   where a row with two long ones does, on a page and in a card of a phone alike. */
+.devices-page td[data-label='Aktionen'] .inline-actions,
+.devices-page td[data-label='Mandant'] .inline-actions,
+.users-page td[data-label='Aktionen'] .inline-actions {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+/* The role is text; the colour in a row belongs to the state. */
+.users-role {
+  font-weight: 600;
+}
+
+/* The confirm step of a row (RowConfirm): the question, then the two answers, in the width of a few words. */
+.row-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-width: 24rem;
+}
+
+.row-confirm .cell-sub {
+  margin-top: 0;
+}
+
+.users-word .secret-word {
+  /* One click or one tap marks the whole word. It breaks after a dash rather than at any character, and only where
+     the screen is too narrow for the whole word. */
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  user-select: all;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+@media (max-width: 720px) {
+  /* Up to this width the lists are no longer tables: every row becomes a block with label and value pairs, read from
+     top to bottom. */
+  .devices-rows,
+  .users-rows {
+    overflow: visible;
+    border: 0;
+    background: none;
+  }
+
+  .devices-rows table,
+  .users-rows table {
+    display: block;
+  }
+
+  .devices-rows thead,
+  .users-rows thead {
+    display: none;
+  }
+
+  /* The step a row waits for is one sentence again: the cell has the width of the page. */
+  .cell-step {
+    display: inline;
+  }
+
+  .devices-rows tbody,
+  .users-rows tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  .devices-rows tbody tr,
+  .users-rows tbody tr {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    gap: 0.45rem 0.85rem;
+    padding: 0.9rem 1rem;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+  }
+
+  .devices-rows tbody td,
+  .users-rows tbody td {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    padding: 0;
+    border: 0;
+  }
+
+  /* The cell that names the row has no label and takes the whole width. */
+  .devices-rows tbody td:not([data-label]),
+  .users-rows tbody td:not([data-label]) {
+    display: block;
+  }
+
+  .devices-rows tbody td[data-label]::before,
+  .users-rows tbody td[data-label]::before {
+    content: attr(data-label);
+    grid-column: 1;
+    grid-row: 1;
+    padding-top: 0.15em;
+    color: var(--text-secondary);
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .devices-rows tbody td > *,
+  .users-rows tbody td > * {
+    grid-column: 2;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* The label of a field or a button stands in the middle of the first 44px of the control, not over its top
+     edge; a text value keeps its label on its first line. */
+  .devices-rows tbody td[data-label]:has(> select, > button, > .btn, > .inline-actions)::before,
+  .users-rows tbody td[data-label]:has(> select, > button, > .btn, > .inline-actions)::before {
+    display: flex;
+    align-items: center;
+    height: 2.75rem;
+    padding-top: 0;
+  }
+
+  /* A state pill keeps its own width beside its label. */
+  .users-rows tbody td > .pill {
+    justify-self: start;
+  }
+
+  /* Name first, the state right under it, then the pairs. */
+  .devices-rows tbody tr > td:nth-child(2),
+  .users-rows tbody tr > td:nth-child(1) {
+    grid-row: 1;
+  }
+
+  .devices-rows tbody tr > td:nth-child(1),
+  .users-rows tbody tr > td:nth-child(3) {
+    grid-row: 2;
+  }
+
+  .devices-rows tbody td.empty-state,
+  .users-rows tbody td.empty-state {
+    padding: 1rem 0;
+  }
+
+  .users-word .secret-word {
+    font-size: 1rem;
+  }
+
+  .devices-rows tbody td select,
+  .users-rows tbody td select {
+    min-width: 0;
+  }
+
+  /* Every control is a touch target. */
+  .devices-page button,
+  .devices-page .btn,
+  .devices-page input,
+  .devices-page select,
+  .users-page button,
+  .users-page .btn,
+  .users-page input,
+  .users-page select {
+    min-height: 2.75rem;
+  }
+
+  .devices-page .filter-bar,
+  .users-page .filter-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .devices-page .filter-bar > label:first-child,
+  .users-page .filter-bar > label:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .devices-page .inline-form > button,
+  .users-page .inline-form > button {
+    flex: 1 1 100%;
+  }
+}
+
+/* On the narrowest phones the label column leaves a date with time no room: the label stands above the value. */
+@media (max-width: 359px) {
+  .devices-rows tbody tr,
+  .users-rows tbody tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .devices-rows tbody td > *,
+  .users-rows tbody td > * {
+    grid-column: 1;
+  }
+}

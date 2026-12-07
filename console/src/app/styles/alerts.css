@@ -1,0 +1,97 @@
+/* Messages of the server and of the page: errors, notes, the box of a secret. */
+.flow,
+.action {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  align-items: flex-start;
+}
+
+.auth-card .flow {
+  align-items: stretch;
+}
+
+.fehler,
+.hinweis,
+.erfolg {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.88rem;
+  border: 1px solid var(--border-strong);
+}
+
+.fehler {
+  background: rgba(127, 29, 29, 0.35);
+  border-color: #ef4444;
+  color: #fecaca;
+}
+
+.hinweis {
+  background: rgba(120, 53, 15, 0.32);
+  border-color: #f59e0b;
+  color: #fde68a;
+}
+
+.erfolg {
+  background: rgba(6, 78, 59, 0.42);
+  border-color: #10b981;
+  color: #a7f3d0;
+}
+
+.banner-stack {
+  padding: 0.75rem 1.5rem 0;
+  max-width: 96rem;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.secret-box {
+  background: #081220;
+  border: 1px solid var(--accent-cyan);
+  border-radius: var(--radius-md);
+  padding: 1rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.secret-word {
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #67e8f9;
+  word-break: break-all;
+}
+
+.codes {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 1rem 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.codes h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.codes ol {
+  margin: 0;
+  padding-left: 1.35rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.35rem 1rem;
+}
+
+.codes code {
+  font-size: 0.98rem;
+  color: #67e8f9;
+}
+
+.mark {
+  font-weight: 700;
+}

@@ -1,0 +1,59 @@
+import { requireFresh, requireSignedIn } from '../../../../features/auth/guard';
+import { Refused, handle, readJson, textField } from '../../../../features/auth/route';
+import {
+  changeUserRole,
+  changeUserState,
+  inviteEnterpriseUser,
+  listAdminUsers,
+  resetUserPasskeys,
+} from '../../../../features/admin/users';
+
+export const dynamic = 'force-dynamic';
+
+export function GET(request: Request): Promise<Response> {
+  return handle(request, async (ctx) => {
+    await requireSignedIn(ctx);
+    const data = await listAdminUsers(ctx);
+    return Response.json(data, { headers: { 'cache-control': 'no-store' } });
+  });
+}
+
+export function POST(request: Request): Promise<Response> {
+  return handle(request, async (ctx) => {
+    const me = await requireFresh(ctx);
+    const body = await readJson(request);
+    const action = textField(body, 'action', 32);
+
+    if (action === 'invite') {
+      const name = textField(body, 'name', 100);
+      const role = textField(body, 'role', 20);
+      const result = await inviteEnterpriseUser(ctx, me, { name, role });
+      return Response.json({ ok: true, ...result }, { status: 201 });
+    }
+
+    if (action === 'set_role') {
+      const personId = textField(body, 'personId', 64);
+      const role = textField(body, 'role', 20);
+      const result = await changeUserRole(ctx, me, { personId, role });
+      return Response.json({ ok: true, ...result });
+    }
+
+    if (action === 'set_state') {
+      const personId = textField(body, 'personId', 64);
+      const state = textField(body, 'state', 16);
+      if (state !== 'active' && state !== 'disabled') {
+        throw new Refused('Zustand muss "active" oder "disabled" sein.');
+      }
+      const result = await changeUserState(ctx, me, { personId, state });
+      return Response.json({ ok: true, ...result });
+    }
+
+    if (action === 'reset_passkey') {
+      const personId = textField(body, 'personId', 64);
+      const result = await resetUserPasskeys(ctx, me, { personId });
+      return Response.json({ ok: true, ...result });
+    }
+
+    throw new Refused('Unbekannte Benutzer-Aktion.');
+  });
+}

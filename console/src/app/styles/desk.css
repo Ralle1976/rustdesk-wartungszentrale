@@ -1,0 +1,140 @@
+/* The panel of the desk under the 3D room: keyboard, pad, protocol. */
+/* As wide as its column, like the 3D room and the readouts over it: where the column is wider than the keyboard,
+   the side takes the rest. (A fixed 60rem was narrower than the side needs: the buttons of the mouse fell under
+   the pad.) */
+.desk {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 100%;
+  max-width: 100%;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  padding: 0.75rem;
+  font-size: 0.84rem;
+}
+.desk button {
+  min-height: 1.65rem;
+  padding: 0.15rem 0.45rem;
+  font-size: 0.78rem;
+  line-height: 1.2;
+}
+.desk-row { display: flex; flex-wrap: wrap; gap: 0.25rem; align-items: center; }
+/* The rows of the keys keep the gap of the keys between them. */
+.desk-keys { display: flex; flex-direction: column; gap: 0.25rem; }
+/* The monitors over the keyboard on the left, the pad and the protocol on the right: the panel is no taller than
+   the side. Where the width does not allow the side beside the keyboard, it moves under it and lays the pad and
+   the protocol next to each other. */
+.desk-body { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-start; }
+.desk-main, .desk-side, .desk-pad-box, .desk-log-box { display: flex; gap: 0.75rem; min-width: 0; }
+.desk-main, .desk-pad-box, .desk-log-box { flex-direction: column; }
+.desk-main { flex: 0 1 auto; }
+.desk-side { flex: 1 1 18rem; flex-wrap: wrap; align-items: flex-start; }
+/* Where the width gives the side no room beside the keyboard, it takes a row of its own under it, from a small
+   laptop down: squeezed beside the keys, the protocol stood a few pixels from the buttons of the mouse. */
+@media (max-width: 1150px) {
+  .desk-side { flex-basis: 100%; }
+}
+/* The pad with its two groups, and the list of the protocol with its buttons, are each one box: in the side each
+   is one item. The box of the protocol does not set the width of the panel: a long line is wrapped, not followed. */
+.desk-log-box { flex: 1 1 12rem; contain: inline-size; }
+.key { min-width: 2.1rem; min-height: 1.65rem; padding: 0.15rem 0.38rem; }
+/* Same specificity as the global hover rule and later in the file: a held key stays held under the pointer. */
+button.key[aria-pressed='true'] { background: var(--accent-cyan-btn); color: #ffffff; border-color: var(--accent-cyan); }
+.key-wide { min-width: 8.5rem; }
+.desk-pad {
+  position: relative;
+  width: 15rem;
+  height: 7rem;
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-base);
+  touch-action: none;
+}
+/* An empty frame does not say that it is the pointer of the far machine: the pad names itself. */
+.desk-pad span { position: absolute; left: 0.55rem; pointer-events: none; color: var(--text-secondary); }
+.desk-pad-title { top: 0.38rem; font-size: 0.74rem; font-weight: 700; }
+.desk-pad-hint { top: 1.5rem; font-size: 0.72rem; }
+/* The lines of the protocol start where the keys start: the number stands in the line, not in a margin. */
+.desk-log { max-height: 6rem; overflow: auto; margin: 0; padding-left: 0; list-style-position: inside; }
+/* An empty list shows nothing at all: this line says that there is a protocol and that nothing is in it. */
+.desk-log-empty { margin: 0; color: var(--text-secondary); }
+/* The protocol names itself above its lines, as the pad does on its surface. */
+.desk-log-title { margin: 0; font-size: 0.74rem; font-weight: 700; }
+/* The groups of the pointer: a line breaks between groups, never inside one. */
+.desk-group { flex-wrap: nowrap; align-self: flex-start; }
+/* The two groups under the pad, one over the other. */
+.desk-pad-buttons { display: flex; flex-direction: column; gap: 0.75rem; }
+/* From a small laptop on, the keyboard has straight edges, as a keyboard has: the rows of letters are grids of
+   fifteen units, and a wide key takes the units a keyboard gives it — Backspace two, Tab and Enter three. The
+   arrows close the last row of letters, the modifiers share a line, and the space bar takes what is left of its
+   line. The screens fill the width of the keyboard, and the buttons of the pointer stand beside the pad. */
+@media (min-width: 721px) {
+  .desk-monitors { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+  .desk [data-row] > .key { min-width: 0; }
+  .desk [data-row='function'] { display: grid; grid-template-columns: 1.5fr repeat(12, 1fr) 1.5fr; }
+  .desk [data-row='row0'] { display: grid; grid-template-columns: repeat(13, 1fr) 2fr; }
+  .desk [data-row='row1'] { display: grid; grid-template-columns: 3fr repeat(12, 1fr); }
+  .desk [data-row='row2'] { display: grid; grid-template-columns: repeat(12, 1fr) 3fr; }
+  .desk [data-row='row3'] { display: grid; grid-template-columns: repeat(15, 1fr); }
+  .desk-arrows { display: contents; }
+  .desk-modifiers { display: grid; grid-template-columns: repeat(5, 1fr); }
+  .desk [data-row='chords'] .key-wide { flex: 1 1 8.5rem; }
+  /* The buttons stand beside the pad and are as wide as their column: the pad takes the height of both groups. */
+  .desk-pad-box { flex-direction: row; flex-wrap: wrap; }
+  .desk-pad { flex: 0 1 15rem; height: auto; align-self: stretch; }
+  .desk-pad-buttons { flex: 1 1 9rem; }
+  .desk-pad-box .desk-group { align-self: stretch; }
+  .desk-mouse { flex-direction: column; align-items: stretch; }
+  .desk-scroll { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+}
+
+/* On a phone the panel is the working surface: every key is a touch target, the pad takes the width, and the
+   groups fill their lines instead of leaving one key alone in the last one. */
+@media (max-width: 720px) {
+  .desk button { min-height: 2.75rem; font-size: 0.9rem; }
+  .desk-pad-box, .desk-log-box { flex: 1 1 100%; }
+  /* The long rows are lines of a known count on a phone: fourteen keys do not fit in one line, and in a line that
+     wraps by itself the last key stands alone. A key asks for a share of the row, a wide key for nearly two shares,
+     and never for less than its label. A line breaks where the next key does not fit, and what is left is shared
+     out: every line ends at the edge of the row. */
+  .desk [data-row] .key { flex: 1 1 12%; min-width: min-content; }
+  .desk [data-row] .key-wide { flex-basis: 22%; }
+  /* The second line of these two holds a wide key: the keys before it ask for less, or the line would not close. */
+  .desk [data-row='row0'] > .key:nth-child(n + 8):not(.key-wide),
+  .desk [data-row='row1'] > .key:nth-child(n + 2):nth-child(-n + 7) { flex-basis: 10%; }
+  /* The chords stand two in a line, the space bar alone. */
+  .desk [data-row='chords'] .key { flex-basis: 40%; }
+  .desk [data-row='chords'] .key-wide { flex-basis: 100%; }
+  /* The arrows have a line of their own under the letters, the modifiers share theirs, and a group of three
+     buttons lays two in the first line and the third in the second, in full: none ends short or stands alone. */
+  .desk-arrows { display: flex; flex: 1 1 100%; gap: 0.25rem; }
+  .desk-modifiers .key { flex: 1 1 auto; }
+  .desk-group .key:last-child:nth-child(3) { flex: 1 1 100%; }
+  .desk-pad { width: 100%; height: 10rem; }
+  .desk-group { flex-wrap: wrap; width: 100%; }
+  .desk-group .key { flex: 1 1 7rem; }
+  .desk-monitors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+}
+
+.desk-transport {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
+  align-items: center;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  padding: 0.55rem 0.85rem;
+}
+.desk-transport-state { font-weight: 700; }
+.desk-transport[data-status='online'] .desk-transport-state { color: #6ee7b7; text-decoration: underline; }
+.desk-transport[data-status='reconnecting'] .desk-transport-state,
+.desk-transport[data-status='offline'] .desk-transport-state { color: #fde68a; text-decoration: underline dotted; }
+/* A count and its word are one piece: "Warteschlange 0" does not lose its figure to the next line. */
+.desk-transport > span { white-space: nowrap; }
+
+.xr-desk { display: flex; flex-direction: column; gap: 0.5rem; align-items: flex-start; width: min(60rem, 100%); }
+.xr-desk .hinweis { width: 100%; }

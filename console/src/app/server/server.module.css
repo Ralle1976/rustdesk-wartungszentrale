@@ -1,0 +1,270 @@
+/* Server page. */
+
+/* Checksums, addresses and times: one width per digit, so that they stay still while they change. */
+.mono {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A server name or a setting is looked for as one word: it never breaks in the middle. */
+.nowrap {
+  white-space: nowrap;
+}
+
+/* The title takes the room that is left and wraps its own subtitle: the actions stay top right. */
+.titleBlock {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* Says in words what the figures of the strip above stand for, in lines the eye takes without jumping back. */
+.stripNote {
+  margin: -0.5rem 0 0;
+  max-width: 90ch;
+  font-size: 0.92rem;
+  color: var(--text-secondary);
+}
+
+/* The zone cards share their row and keep their own height: none is stretched to the longest, and two of them leave
+   no third of the row empty on a wide screen. Narrower than two cards, each takes a row alone. */
+.cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: start;
+}
+
+.cards > * {
+  flex: 1 1 20rem;
+}
+
+/* A card with commands or a long address keeps its room: two of them fit from 49rem, where the rule below starts. */
+.cardsWide {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr));
+  gap: 1rem;
+  align-items: start;
+  container-type: inline-size;
+}
+
+/* Two columns, up to the widest strip: a third would squeeze the package between the two others. The package is the
+   tallest card and takes the right column alone; the sign-in with the domain and the figures of the audit log share
+   the left one, and each card fills its track. Without this the third card takes the whole row and leaves the height
+   of a card empty beside itself. */
+@container (min-width: 49rem) {
+  .cardsWide {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ssoCard,
+  .auditCard,
+  .package {
+    align-self: stretch;
+  }
+
+  .package {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  .auditCard {
+    grid-column: 1;
+    grid-row: 2;
+  }
+}
+
+/* A command on one line is wider than its card: the card takes the width of its column anyway, and the line scrolls. */
+.cards > *,
+.cardsWide > * {
+  min-width: 0;
+}
+
+/* One row is the name of a value and the value. On a phone the name stands above the value (end of this file). */
+.rows {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0;
+  font-size: 0.86rem;
+}
+
+/* The name never takes more than 12rem: a long name wraps, and the value keeps its room. */
+.rows > div {
+  display: grid;
+  grid-template-columns: minmax(9rem, 12rem) minmax(0, 1fr);
+  gap: 0.15rem 1rem;
+  align-items: baseline;
+}
+
+.rows dt {
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.rows dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The figures stand side by side where the card is wide and in two rows where it shares its row with another
+   card. */
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  gap: 1rem;
+  margin: 0;
+}
+
+.figures dt {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.figures dd {
+  margin: 0.15rem 0 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The third figure is a sentence with a date. It takes the row of its own under the two numbers, so that it is not
+   squeezed into a third of the card with half of the card empty beside it; the date stands on the line below, whole. */
+.figures > div:nth-child(3):last-child {
+  grid-column: 1 / -1;
+}
+
+.detailBlock {
+  display: block;
+}
+
+/* Secondary: what makes the value clearer, or the setting that carries it. */
+.setting,
+.rowNote,
+.detail {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.setting {
+  margin: 0.2rem 0 0;
+}
+
+.rowNote {
+  margin: 0.2rem 0 0;
+}
+
+.copyBox {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.copyHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.copyLabel {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+/* What the button resulted in. Empty until then, and then it takes no room. */
+.copyStatus {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #a7f3d0;
+}
+
+.copyFailed {
+  color: #fde68a;
+}
+
+/* A long command or checksum wraps inside its box instead of ending at its edge, where a scrollbar is not to be
+   seen: the button hands out the whole text either way. A command breaks between its words and, where the page
+   offers it (copy-box.tsx), after the slashes of a path; a checksum after every eighth figure; a key without
+   any break between its figures. */
+.copyValue {
+  margin: 0;
+  padding: 0.55rem 0.7rem;
+  max-width: 100%;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: #070b12;
+  color: #cbd5e1;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+  user-select: all;
+}
+
+/* A placeholder in angle brackets ("<pub-key>") is one thing to replace: it stays whole and goes to the line
+   below where it does not fit, instead of being cut at its dash. */
+.copyWhole {
+  white-space: nowrap;
+}
+
+/* What stands between two slashes of a path is one piece: the line ends after the slash and never inside the
+   piece, at the dash of a file name. A piece wider than the whole box is the one exception: it wraps inside
+   itself. */
+.copyPart {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* A checksum stands in groups of eight figures with air between them; the place to break is after a group. */
+.copyGroup {
+  margin-right: 0.4em;
+}
+
+.copyGroup:last-child {
+  margin-right: 0;
+}
+
+/* A checksum whose groups fill whole rows of four, as a SHA-256 does, stands in a grid: in flowing text eight
+   groups end with one alone in the second row, which reads as a rest. The places to break are not needed there; as
+   items of the grid they would take a cell each. */
+.copyGroups {
+  display: grid;
+  grid-template-columns: repeat(4, max-content);
+  justify-content: start;
+  column-gap: 0.4em;
+}
+
+.copyGroups .copyGroup {
+  margin-right: 0;
+}
+
+.copyGroups :global(wbr) {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  /* The action row is the rule of page.css. Touch: no control of this page under 44px. */
+  /* The classes of the shared sheets stand in :global: written plain, the module looks for classes of its own
+     and the links styled as buttons stay short. */
+  :global(.panel-header) .btn,
+  .copyBox button {
+    min-height: 44px;
+  }
+
+  /* Two groups in a row: four are wider than the box of a phone. */
+  .copyGroups {
+    grid-template-columns: repeat(2, max-content);
+  }
+
+  .rows > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .figures {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,0 +1,43 @@
+RustDesk Wartungszentrale
+Copyright 2026 Ralf (@Ralle1976)
+
+Attribution & Original Authorship
+---------------------------------
+All original source code, build tooling, native Windows 1-Click installers
+(`deploy/one-click-windows`), unified builder (`deploy/one-click-builder`),
+BSI/unattended hardening profiles, QR mobile provisioning (`deploy/client-setup`),
+management console (`console`), server deployment wrappers (`deploy/rustdesk-server`),
+and documentation in this repository are original creations of Ralf (@Ralle1976),
+licensed under the Apache License, Version 2.0 (see `LICENSE`).
+
+Third-Party Software — RustDesk (AGPL-3.0)
+------------------------------------------
+This project orchestrates, configures, and optionally bundles **unmodified**
+upstream RustDesk binaries as external/embedded artifacts (an aggregate work):
+
+- **RustDesk Client** (pinned version `1.5.3`, x86_64 Windows SHA-256 verified)
+  Copyright (c) RustDesk
+  Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0)
+  Upstream Source: https://github.com/rustdesk/rustdesk
+  Release Tag:     https://github.com/rustdesk/rustdesk/releases/tag/1.5.3
+
+- **RustDesk Server (`hbbs` / `hbbr`, OSS)** (pinned version `1.1.16`)
+  Copyright (c) RustDesk
+  Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0)
+  Upstream Source: https://github.com/rustdesk/rustdesk-server
+
+Full AGPL-3.0 license text is included in:
+- `THIRD_PARTY_LICENSES/RustDesk-AGPL-3.0.txt`
+- `deploy/customer-package/RustDesk-LICENCE.txt`
+
+If you redistribute a 1-Click executable built with `--embed-binary`, you are
+redistributing the unmodified RustDesk AGPL-3.0 binary alongside the Wartungszentrale
+installer and MUST provide recipients with the AGPL-3.0 notice and pointer to the
+upstream RustDesk source code (as shown in the installer UI footer and in
+`THIRD_PARTY_LICENSES.md`).
+
+Trademark Disclaimer
+--------------------
+"RustDesk" is a trademark of its respective owner. This project is an independent
+community/operator tooling suite created by Ralf (@Ralle1976) and is NOT affiliated
+with, endorsed by, or an official release of RustDesk.

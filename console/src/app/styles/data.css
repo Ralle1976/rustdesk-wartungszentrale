@@ -1,0 +1,120 @@
+/* Tables and the blocks of raw data: the payload of an entry, a command to copy. */
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+}
+
+/* The line above a table says that it scrolls only while the table is wider than its place; ScrollingTable
+   measures that, whatever the width of the window. */
+.scroll-hint {
+  margin: 0 0 0.35rem;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.86rem;
+}
+
+thead th {
+  text-align: left;
+  padding: 0.68rem 0.8rem;
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  border-bottom: 1px solid var(--border-strong);
+  white-space: nowrap;
+}
+
+tbody td {
+  text-align: left;
+  padding: 0.7rem 0.8rem;
+  border-bottom: 1px solid var(--border-subtle);
+  vertical-align: top;
+  color: var(--text-primary);
+}
+
+tbody tr:last-child td {
+  border-bottom: none;
+}
+
+tbody tr:hover {
+  background: rgba(30, 41, 59, 0.45);
+}
+
+td select {
+  min-width: 12rem;
+}
+
+.cell-primary {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.cell-sub {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  margin-top: 0.15rem;
+}
+
+/* The second line of a second fact, such as the step a row of the devices waits for: what is due stands under the
+   words that name it and never breaks away from them (a phone lays it back into the sentence, device-user-pages.css). */
+.cell-step {
+  display: block;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 2rem 1rem;
+  color: var(--text-secondary);
+}
+
+/* ==================== Audit Payload & Server Code Blocks ==================== */
+
+details.payload-details summary {
+  cursor: pointer;
+  color: var(--accent-cyan);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.code-block {
+  margin: 0.5rem 0 0;
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--radius-sm);
+  background: #070b12;
+  border: 1px solid var(--border-subtle);
+  color: #cbd5e1;
+  font-size: 0.78rem;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  /* A command breaks between its arguments; Chromium treats `word-break: break-word` as break anywhere. */
+  overflow-wrap: break-word;
+}
+
+.kv-list {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(9rem, auto) 1fr;
+  gap: 0.45rem 1rem;
+  font-size: 0.86rem;
+}
+
+.kv-list dt {
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.kv-list dd {
+  margin: 0;
+  color: var(--text-primary);
+  word-break: break-word;
+}

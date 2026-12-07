@@ -1,0 +1,187 @@
+/* The strip of figures at the top of a page: label, value and where there is room a caption. */
+/* One strip instead of a card per figure: the figures stand side by side, a thin line separates them. Every item
+   draws its top and left line and starts one pixel outside its place; the strip, or the item before it, covers the
+   line where none is needed. */
+.kpi-grid {
+  display: flex;
+  overflow: hidden;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  container-type: inline-size;
+}
+
+/* Every figure gets the same share of the one row. */
+.kpi-card {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.875rem;
+  margin: -1px 0 0 -1px;
+  padding: 0.4rem 0.75rem;
+  background: var(--bg-surface);
+  border-top: 1px solid var(--border-subtle);
+  border-left: 1px solid var(--border-subtle);
+}
+
+/* Label and value wrap at their spaces; neither shrinks below its longest word (the minimum of a flex item that may
+   not clip), so a word stays whole and runs a few pixels into the padding instead where the share is too small. */
+.kpi-label {
+  flex: 0 1 auto;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+  overflow-wrap: break-word;
+}
+
+.kpi-value {
+  flex: 0 1 auto;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: break-word;
+}
+
+/* The value gives way at a space first, whatever the white-space of its own page says. */
+.kpi-card .kpi-value {
+  white-space: normal;
+}
+
+/* From the width of a tablet up the label stands above the value in every strip, and every value sits on the last
+   line of the strip: five figures or more leave no room beside the longer labels, not in the widest strip there is
+   (77rem), and three with their captions are wider than a third of it. A caption that is shown stands beside the
+   value. */
+@media (min-width: 721px) {
+  .kpi-grid > .kpi-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+    grid-template-areas:
+      'label label'
+      'value meta';
+    align-items: baseline;
+    column-gap: 0.6rem;
+    row-gap: 0;
+  }
+
+  .kpi-grid > .kpi-card > .kpi-label {
+    grid-area: label;
+    align-self: start;
+  }
+
+  .kpi-grid > .kpi-card > .kpi-value {
+    grid-area: value;
+  }
+
+  .kpi-grid > .kpi-card > .kpi-meta {
+    grid-area: meta;
+  }
+
+  /* Five figures or more have no room for a caption beside the value. */
+  .kpi-grid:has(> .kpi-card:nth-child(n + 5):last-child) > .kpi-card > .kpi-meta {
+    display: none;
+  }
+
+  /* Narrower still even three figures have no room for one. The width is the one of the strip itself, which depends
+     on the sidebar and not on the window alone. */
+  @container (max-width: 50rem) {
+    .kpi-grid > .kpi-card > .kpi-meta {
+      display: none;
+    }
+  }
+}
+
+.kpi-card[data-tone='ok'] .kpi-value {
+  color: #6ee7b7;
+}
+
+.kpi-card[data-tone='warn'] .kpi-value {
+  color: #fde68a;
+}
+
+.kpi-card[data-tone='danger'] .kpi-value {
+  color: #fecaca;
+}
+
+.kpi-card[data-tone='accent'] .kpi-value {
+  color: var(--accent-cyan);
+}
+
+/* A caption a figure has stands beside the value: small, secondary, one line, cut with an ellipsis where the figure
+   ends (the page carries the whole text in its title attribute). Five figures or more, a narrow strip and a phone
+   have no room for it and do not show it; the pages say the same in their own text. */
+.kpi-meta {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 0.74rem;
+  line-height: 1.3;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* On a phone the strip is a grid of two columns with the label above the value: every figure of a row has the same
+   width and the same left edge. A card is a grid of two rows itself: the label starts at the top of the room
+   above, however many lines it needs, and the values of a row stand on one line at the bottom. An odd count has
+   one figure left over: the first one, the total, leads instead of the last one standing alone in a row with an
+   empty half beside it. It takes the first row, its name on the left and its figure on the right. */
+@media (max-width: 720px) {
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Rows would put their separating lines in different places: a phone draws none between the figures of a row.
+     The line between two rows lies the same for every count and stays. */
+  .kpi-grid > .kpi-card {
+    border-left: 0;
+    margin-left: 0;
+  }
+
+  .kpi-card {
+    grid-column: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+    align-items: end;
+    gap: 0.15rem;
+    padding: 0.65rem 0.85rem;
+  }
+
+  /* Beside a label of two lines, one of a single line stood below, on the line of the second. */
+  .kpi-card > .kpi-label {
+    align-self: start;
+  }
+
+  .kpi-grid > .kpi-card:first-child:nth-last-child(odd) {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto;
+    column-gap: 0.75rem;
+    align-items: baseline;
+  }
+
+  .kpi-grid > .kpi-card:first-child:nth-last-child(odd) > .kpi-label {
+    align-self: baseline;
+  }
+
+  .kpi-label {
+    font-size: 0.75rem;
+  }
+
+  .kpi-value {
+    font-size: 1rem;
+  }
+
+  .kpi-card > .kpi-meta {
+    display: none;
+  }
+}

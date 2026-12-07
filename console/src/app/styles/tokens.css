@@ -1,0 +1,68 @@
+/* Tokens of the console and the rules every element shares: colours, radii, the fonts, the focus ring.
+No inline style attribute anywhere: the strict CSP forbids inline styles. layout.tsx imports the style sheets of
+this folder in the order of the cascade, so a rule may only rely on the files before its own. */
+:root {
+  color-scheme: dark;
+  --bg-base: #0b0f17;
+  --bg-surface: #111827;
+  --bg-elevated: #161f30;
+  --bg-subtle: #0f1624;
+  --border-subtle: #243248;
+  --border-strong: #334766;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #94a3b8;
+  --accent-cyan: #22d3ee;
+  --accent-cyan-btn: #0e7490;
+  --accent-cyan-hover: #0c6a86;
+  --accent-emerald: #10b981;
+  --accent-amber: #f59e0b;
+  --accent-rose: #ef4444;
+  --radius-sm: 0.45rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --shadow-card: 0 12px 32px rgba(2, 6, 23, 0.45);
+  font-family: var(--font-sans);
+  line-height: 1.5;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: var(--bg-base);
+  color: var(--text-primary);
+  overflow-x: clip;
+}
+
+a {
+  color: var(--accent-cyan);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 2px;
+}
+
+code,
+pre,
+.mono {
+  font-family: var(--font-mono);
+}

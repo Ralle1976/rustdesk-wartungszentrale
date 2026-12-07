@@ -1,0 +1,158 @@
+/* The frame of the pages behind the sign-in and of the public pages. The look of the larger screens stands in the
+   style sheets under app/styles. Here stands what a phone gets, up to 720px: the header takes one line, so that the
+   title of a page stays near the top, the six ways on stand behind the button "Menü", and what a thumb has to
+   hit is at least 44px tall. From the width at which the sidebar lies flat, 960px, up to a phone the ways on are
+   chips in as many lines as they need. */
+
+/* The ways on stay behind this button wherever the sidebar lies flat; up to 720px it opens the list. */
+.sidebar .menuToggle {
+  display: none;
+}
+
+/* The ways on from a public card are a quiet line beside the main action, not a second call to act. */
+.card :global(.auth-links) {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1rem;
+}
+
+.card :global(.auth-links) a {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-secondary);
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 0.2em;
+  /* A link that has to wrap on a narrow phone breaks into two lines of about the same length: no word stands alone. */
+  text-wrap: balance;
+}
+
+.card :global(.auth-links) a:hover {
+  color: var(--text-primary);
+  text-decoration-color: currentColor;
+}
+
+/* The address that was not found: shown as data, in the type of the data. It may be long. */
+.address {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 0.3rem 0.55rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-base);
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 960px) {
+  /* The ways on are chips in as many lines as they need. The chips show their border, because in a row nothing
+     else marks where one begins; the active chip keeps its own. */
+  .sidebar :global(.studio-nav-link) {
+    flex: 0 0 auto;
+    min-height: 2.75rem;
+    padding: 0.6rem 0.8rem;
+    white-space: nowrap;
+  }
+
+  .sidebar :global(.studio-nav-link:not([aria-current='page'])),
+  .sidebar :global(.studio-nav-link:not([aria-current='page']):hover) {
+    border-color: var(--border-strong);
+  }
+}
+
+@media (max-width: 720px) {
+  /* The line under the name of the product needs the width of the whole card on a phone: it moves under the mark
+     instead of breaking into two lines and pushing the heading down. */
+  .card :global(.studio-brand) {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    column-gap: 0.65rem;
+    row-gap: 0.1rem;
+  }
+
+  /* The name and the line sit in one span; for the grid they count as two items. */
+  .card :global(.studio-brand) > span:last-child {
+    display: contents;
+  }
+
+  .card :global(.studio-brand-sub) {
+    grid-column: 1 / -1;
+  }
+
+  /* One line for the product, one for the chip and the way out. */
+  .header :global(.studio-brand-sub) {
+    display: none;
+  }
+
+  /* The chip beside this line carries the role, so the line repeats nothing on a phone. It stays for screen readers. */
+  .userText {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .header :global(.studio-brand),
+  .header :global(.studio-userbar) > button,
+  .header :global(.studio-userbar) > :global(.pill),
+  .card button,
+  .card :global(.btn),
+  .card :global(.auth-links) a,
+  .card input,
+  .card select,
+  .card textarea {
+    min-height: 2.75rem;
+  }
+
+  /* The last thing in a card is a control of 44px with about 21px of text in its middle. With the whole distance
+     below it, the card shows a stripe of air at its bottom. */
+  .auth-root .card {
+    padding-bottom: 1.25rem;
+  }
+
+  /* Up to here the ways on are a list behind the button "Menü", which names the open page on its right. The list is
+     closed until the button is pressed and takes no room meanwhile; a way taken closes it again. */
+  .sidebar .menuToggle {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.6rem 0.85rem;
+    font-size: 0.9rem;
+  }
+
+  .menuCurrent {
+    min-width: 0;
+    font-weight: 500;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .sidebar :global(.studio-nav) {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 0.3rem;
+    margin-top: 0.6rem;
+  }
+
+  .sidebar :global(.studio-nav[data-open='false']) {
+    display: none;
+  }
+
+  /* The flat navigation does without the names of the groups; the open list on a phone shows them, over the
+     edge of their chips and not inside it. */
+  .sidebar :global(.studio-nav-section) {
+    display: block;
+    padding-left: 0;
+  }
+}

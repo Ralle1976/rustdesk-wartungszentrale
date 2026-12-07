@@ -1,0 +1,225 @@
+/* The frame of every page: header, sidebar, main area. */
+.studio-root {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-base);
+}
+
+.studio-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  padding: 0.85rem 1.5rem;
+  background: rgba(17, 24, 39, 0.96);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+/* From the width at which the body of 96rem no longer fills the window, the head lines up with the body, on the
+   left as on the right: its padding is the edge of the body, and the mark stands over the list of the ways on as the
+   way out ends with the cards. The main area gives up its air on the right there, where no scrollbar takes it. */
+@media (min-width: 1537px) {
+  .studio-header {
+    padding-left: calc((100% - 96rem) / 2);
+    padding-right: calc((100% - 96rem) / 2);
+  }
+
+  .studio-main {
+    padding-right: 0;
+  }
+}
+
+.studio-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  color: var(--text-primary);
+  font-weight: 700;
+  font-size: 1rem;
+  letter-spacing: -0.01em;
+}
+
+.studio-brand:hover {
+  text-decoration: none;
+  color: var(--accent-cyan);
+}
+
+.studio-brand-mark {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.55rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent-cyan-btn);
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 0.85rem;
+  flex-shrink: 0;
+}
+
+.studio-brand-sub {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  display: block;
+}
+
+.studio-userbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 1rem;
+}
+
+.studio-user-text {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.studio-body {
+  display: flex;
+  flex: 1;
+  width: 100%;
+  max-width: 96rem;
+  margin: 0 auto;
+  min-width: 0;
+}
+
+.studio-sidebar {
+  width: 15.5rem;
+  flex-shrink: 0;
+  padding: 1.25rem 1rem;
+  border-right: 1px solid var(--border-subtle);
+  background: rgba(15, 22, 36, 0.65);
+}
+
+.studio-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+/* The name of a group sits close to the ways on it names and far from the ones above it. A way on carries ten
+   pixels of space all round that shows only on the active one, so the name keeps most of its space above it: it
+   reads as the start of its group whichever way on is the active one. */
+.studio-nav-section {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--text-secondary);
+  line-height: 1.3;
+  padding: 2rem 0.75rem 0;
+}
+
+.studio-nav-section:first-child {
+  padding-top: 0.5rem;
+}
+
+.studio-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.62rem 0.85rem;
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  font-weight: 500;
+  border: 1px solid transparent;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.studio-nav-link:hover {
+  background: var(--bg-elevated);
+  border-color: var(--border-subtle);
+  text-decoration: none;
+}
+
+.studio-nav-link[aria-current='page'] {
+  background: rgba(14, 116, 144, 0.22);
+  border-color: rgba(34, 211, 238, 0.45);
+  color: #ecfeff;
+  font-weight: 600;
+}
+
+.studio-nav-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.15rem;
+  color: var(--accent-cyan);
+  font-size: 0.95rem;
+  flex-shrink: 0;
+}
+
+.studio-main {
+  flex: 1;
+  min-width: 0;
+  padding: 1.5rem 1.75rem 3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.35rem;
+}
+
+@media (max-width: 960px) {
+  .studio-header {
+    padding: 0.75rem 1rem;
+  }
+
+  .studio-body {
+    flex-direction: column;
+  }
+
+  .studio-sidebar {
+    width: 100%;
+    border-right: none;
+    border-bottom: 1px solid var(--border-subtle);
+    padding: 0.65rem 1rem;
+  }
+
+  .studio-nav-section {
+    display: none;
+  }
+
+  .studio-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  .studio-nav-link {
+    padding: 0.45rem 0.75rem;
+    font-size: 0.84rem;
+  }
+
+  .studio-main {
+    padding: 1.1rem 1rem 2.5rem;
+  }
+}
+
+/* From the width of the sidebar the head and the list of the ways on stay in view while a long page scrolls: who is
+   signed in and the way out stay within reach, and so does every way on. The sidebar keeps its full height and its
+   line; only the list stands still inside it, with the air of the sidebar above it (the head is about 4.35rem tall).
+   A jump to a place on the page lands under the head instead of behind it. */
+@media (min-width: 961px) {
+  .studio-header {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+  }
+
+  .studio-nav {
+    position: sticky;
+    top: 5.6rem;
+  }
+
+  html {
+    scroll-padding-top: 5.4rem;
+  }
+}

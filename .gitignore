@@ -1,0 +1,56 @@
+# dependencies
+node_modules/
+
+# next.js
+/.next/
+/out/
+
+# production
+build/
+dist/
+
+# misc
+.DS_Store
+*.pem
+id_ed25519
+id_ed25519.pub
+*-keys-*.tar.gz
+*-keys-*.tar.gz.sha256
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# env files: secrets never go into git
+.env*
+!.env.example
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# local databases and captured test data
+*.db
+*.db-journal
+/captures/
+/data/
+
+# deployment: installers are downloaded and checksum-verified by the script
+deploy/customer-package/bin/*.exe
+deploy/customer-package/bin/*.deb
+deploy/customer-package/bin/*.rpm
+deploy/customer-package/bin/*.pkg.tar.zst
+deploy/customer-package/new-device.txt
+deploy/customer-package/dist/
+deploy/customer-package/*.zip
+deploy/customer-package/*.sha256
+deploy/one-click-builder/dist/
+*.exe
+*.zip
+*.tar.gz
+*.sha256
+SHA256SUMS.txt
+
+# scratch of the subagent-driven workflow (task briefs, reports, review packages)
+/.superpowers/

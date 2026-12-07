@@ -1,0 +1,152 @@
+// The ledger is deliberately no model: it is read and appended with raw SQL in src/features/ledger/ledger.ts.
+// The rules Prisma cannot express stand in the hand-written migrations: the CHECK rules and the partial unique
+// indexes. Migrations are written by hand and applied with prisma migrate deploy only, the one database script being
+// npm run db:migrate. Never run prisma migrate dev or prisma db push against a database of this project: they would
+// report drift for the unmodelled ledger_entry, the partial indexes and the CHECK rules and want to drop them. The
+// address for migrations is MIGRATION_DATABASE_URL; the application process is never given it.
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// A customer, or the one internal tenant for the owner's own devices. The migration creates that one.
+model tenant {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind            String   @db.VarChar(16)
+  name            String   @db.VarChar(200)
+  contract_status String
+  devices         device[]
+}
+
+// A device registers itself with RustDesk ID and UUID and stays pending until an admin assigns it.
+// rustdesk_id: 1 to 20 digits; device_uuid: 1 to 200 characters of the Base64 alphabet (CHECK rules of the migration).
+model device {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  rustdesk_id      String    @db.VarChar(20)
+  device_uuid      String    @db.VarChar(200)
+  zone             String    @db.VarChar(16)
+  state            String    @db.VarChar(16)
+  tenant_id        String?   @db.Uuid
+  device_type      String?   @db.VarChar(32)
+  consent_mode     String?   @db.VarChar(32)
+  client_version   String?   @db.VarChar(32)
+  hostname         String?   @db.VarChar(255)
+  os               String?
+  cpu              String?
+  memory           String?   @db.VarChar(100)
+  username         String?   @db.VarChar(255)
+  first_seen_at    DateTime  @db.Timestamptz(3)
+  last_seen_at     DateTime? @db.Timestamptz(3)
+  // The tag of the client address of the last message; never the address itself.
+  address_tag_last String?   @db.VarChar(16)
+
+  tenant tenant? @relation(fields: [tenant_id], references: [id])
+
+  @@unique([rustdesk_id, device_uuid, zone])
+  @@index([tenant_id])
+}
+
+// A person who signs in to the console with passkeys alone. Exactly one is the owner: a partial unique index of the
+// migration (person_owner_once) makes sure. invited: made, no key yet. active: may sign in. disabled: switched off.
+model person {
+  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name             String            @unique @db.VarChar(100)
+  role             String            @db.VarChar(16)
+  state            String            @db.VarChar(16)
+  created_at       DateTime          @db.Timestamptz(3)
+  passkeys         passkey[]
+  invitations      invitation[]
+  recovery_codes   recovery_code[]
+  console_sessions console_session[]
+  sso_identities   sso_identity[]
+}
+
+// An external OIDC / Domain SSO identity linked to a console person (Entra ID, ADFS, Keycloak, LDAP-synced IdP).
+model sso_identity {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  person_id        String    @db.Uuid
+  provider         String    @db.VarChar(64)
+  issuer           String    @db.VarChar(512)
+  external_subject String    @db.VarChar(255)
+  email            String?   @db.VarChar(320)
+  mapped_groups    String    @default("[]")
+  created_at       DateTime  @db.Timestamptz(3)
+  last_login_at    DateTime? @db.Timestamptz(3)
+  revoked_at       DateTime? @db.Timestamptz(3)
+
+  person person @relation(fields: [person_id], references: [id])
+
+  @@unique([issuer, external_subject])
+  @@index([person_id])
+}
+
+// A passkey of a person. device_type and backed_up are the signed flags of the registration. revoked_at: a reset of the
+// key withdraws it; nothing in stage 2C deletes, so the row stays.
+model passkey {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  person_id     String    @db.Uuid
+  // Base64url text of the credential ID and of the COSE public key, as the WebAuthn library hands them over.
+  credential_id String    @unique
+  public_key    String
+  // The signature counter of the authenticator; it only grows.
+  counter       BigInt    @default(0)
+  transports    String?   @db.VarChar(100)
+  aaguid        String?   @db.VarChar(36)
+  device_type   String    @db.VarChar(16)
+  backed_up     Boolean
+  created_at    DateTime  @db.Timestamptz(3)
+  last_used_at  DateTime? @db.Timestamptz(3)
+  revoked_at    DateTime? @db.Timestamptz(3)
+
+  person person @relation(fields: [person_id], references: [id])
+
+  @@index([person_id])
+}
+
+// A sign-in to the console. Only the hash of the token in the cookie is stored. The limits of inactivity and of age
+// are enforced when a session is read, never by a job. ended_at: signed out, or signed out everywhere.
+model console_session {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  person_id    String    @db.Uuid
+  token_hash   String    @unique @db.Char(64)
+  user_agent   String?   @db.VarChar(120)
+  created_at   DateTime  @db.Timestamptz(3)
+  last_seen_at DateTime  @db.Timestamptz(3)
+  // The time of the last WebAuthn assertion: the sign-in, or a fresh confirmation. A critical action needs one within five minutes.
+  verified_at  DateTime? @db.Timestamptz(3)
+  ended_at     DateTime? @db.Timestamptz(3)
+
+  person person @relation(fields: [person_id], references: [id])
+
+  @@index([person_id])
+}
+
+// The word of the setup (bootstrap) or of an invitation (invite): stored as a hash, valid fifteen minutes, used once.
+model invitation {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind       String    @db.VarChar(16)
+  person_id  String    @db.Uuid
+  word_hash  String    @unique @db.Char(64)
+  created_at DateTime  @db.Timestamptz(3)
+  expires_at DateTime  @db.Timestamptz(3)
+  used_at    DateTime? @db.Timestamptz(3)
+
+  person person @relation(fields: [person_id], references: [id])
+}
+
+// A recovery code of the owner: 128 bits, stored as a hash, used once.
+model recovery_code {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  person_id  String    @db.Uuid
+  code_hash  String    @unique @db.Char(64)
+  created_at DateTime  @db.Timestamptz(3)
+  used_at    DateTime? @db.Timestamptz(3)
+
+  person person @relation(fields: [person_id], references: [id])
+
+  @@index([person_id])
+}

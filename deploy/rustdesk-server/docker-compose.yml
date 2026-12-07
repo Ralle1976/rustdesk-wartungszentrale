@@ -1,0 +1,74 @@
+# RustDesk OSS server: hbbs (ID/rendezvous) and hbbr (relay).
+# One template for every instance (kunden, intern). Each instance directory has its own .env,
+# see .env.example and env/intern.env.example. RUSTDESK_SERVER_IMAGE has no default: without a
+# value in the .env nothing starts (README, section "Image-Herkunft"). The other defaults match
+# the first instance.
+# Bridge networking on purpose: on a shared host it keeps the containers away
+# from services bound to the host loopback interface.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+# The hardening that both services share. The server binds only ports above
+# 1024, so it needs no capability at all. cap_drop: ALL is the important one:
+# together with no-new-privileges it takes away the way out of the container.
+x-hardening: &hardening
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  pids_limit: 256
+  ulimits:
+    nofile:
+      soft: 65535
+      hard: 65535
+  tmpfs:
+    - /tmp:rw,nosuid,nodev,noexec,size=16m
+    - /var/tmp:rw,nosuid,nodev,noexec,size=16m
+  init: true
+  stop_grace_period: 20s
+
+services:
+  hbbs:
+    image: ${RUSTDESK_SERVER_IMAGE:?set RUSTDESK_SERVER_IMAGE in .env}:${RUSTDESK_SERVER_VERSION:?set RUSTDESK_SERVER_VERSION in .env}
+    container_name: ${CONTAINER_PREFIX:-rustdesk}-hbbs
+    # -k _ rejects clients that do not present the public key of ./data/id_ed25519.pub
+    command: hbbs -r ${RELAY_HOST:?set RELAY_HOST in .env}:${RELAY_PORT:-21117} -k _
+    volumes:
+      - ./data:/root
+    ports:
+      - "${BIND_IP:-0.0.0.0}:${PORT_NAT:-21115}:21115" # NAT type test
+      - "${BIND_IP:-0.0.0.0}:${PORT_ID:-21116}:21116" # registration and ID lookup
+      - "${BIND_IP:-0.0.0.0}:${PORT_ID:-21116}:21116/udp" # registration and UDP hole punching
+    logging: *logging
+    mem_limit: 256m
+    cpus: 1
+    <<: *hardening
+    restart: unless-stopped
+    depends_on:
+      - hbbr
+
+  hbbr:
+    image: ${RUSTDESK_SERVER_IMAGE:?set RUSTDESK_SERVER_IMAGE in .env}:${RUSTDESK_SERVER_VERSION:?set RUSTDESK_SERVER_VERSION in .env}
+    container_name: ${CONTAINER_PREFIX:-rustdesk}-hbbr
+    # The relay listens on 21117 inside the container. PORT_RELAY is the port
+    # on the host and RELAY_PORT is the port that the clients are told about.
+    # Both must name the same port.
+    command: hbbr -k _
+    volumes:
+      - ./data:/root
+    ports:
+      - "${BIND_IP:-0.0.0.0}:${PORT_RELAY:-21117}:21117" # relay for sessions without a direct connection
+    # Limits in MB/s: the server multiplies the value by 1024 * 1024. They cap what
+    # someone with the key can cost through the relay.
+    environment:
+      LIMIT_SPEED: ${LIMIT_SPEED:-16}
+      SINGLE_BANDWIDTH: ${SINGLE_BANDWIDTH:-32}
+      TOTAL_BANDWIDTH: ${TOTAL_BANDWIDTH:-100}
+    logging: *logging
+    mem_limit: 1g
+    cpus: 2
+    <<: *hardening
+    restart: unless-stopped

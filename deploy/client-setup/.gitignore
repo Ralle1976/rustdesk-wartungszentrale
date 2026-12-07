@@ -1,0 +1,4 @@
+node_modules/
+# The QR code carries the server address and the public key in clear text. It belongs to
+# the customer, not into the repository.
+*.png

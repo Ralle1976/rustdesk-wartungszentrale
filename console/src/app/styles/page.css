@@ -1,0 +1,73 @@
+/* The type of a page: headings and the header of a page. */
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+}
+
+.page-header h1 {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.page-subtitle {
+  margin: 0.25rem 0 0;
+  max-width: 90ch;
+  font-size: 0.92rem;
+  color: var(--text-secondary);
+}
+
+/* The text takes its own row, under the title: beside a single button it stood between the title and the button,
+   on no line with either. The basis of 100% is cut to the measure before the row is shared out, and a text
+   shorter than the measure took the rest of the row of the buttons after all. The margin on the right gives
+   back what the measure cut off, wherever the row is wider than the measure: the text never fits beside
+   another, and it keeps its 90 characters. */
+.page-header .page-subtitle {
+  flex: 1 1 100%;
+  margin-right: max(0px, calc(100% - 90ch));
+}
+
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+/* On a phone the action row takes a row of its own under the title and ends where the content of the page ends,
+   whatever the width of its buttons: the buttons share it in pairs, and the first of three, or a single one, takes
+   it alone. A column is never narrower than the longest label of the row: two buttons that fit side by side stand
+   side by side with their labels in one line, and where they do not fit, each takes the row alone. The row is written with the header, so that it stands over button, .btn and .btn-sm without asking
+   which sheet came last. None under 44px for a finger. */
+@media (max-width: 720px) {
+  .page-header .page-actions {
+    flex: 1 1 100%;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max-content), 1fr));
+    gap: 0.6rem;
+    align-items: stretch;
+  }
+
+  .page-header .page-actions > * {
+    min-width: 0;
+    min-height: 44px;
+    padding: 0.4rem 0.6rem;
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+
+  .page-header .page-actions > :first-child:nth-last-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* A word joined by hyphens does not break (joinedPieces.ts gives the pieces): the line ends before it or after it. */
+.keep-together {
+  white-space: nowrap;
+}

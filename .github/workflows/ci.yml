@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify-linux:
+    name: Zero-Leak Gate & Node Suites (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Run Zero-Leak Check (Worktree + History)
+        run: node scripts/zero-leak-check.mjs --worktree --history
+
+      - name: Run Customer Package & Hardening Tests
+        run: node --test deploy/customer-package/tests/*.test.mjs
+
+      - name: Run Client Setup QR Tests
+        run: |
+          npm --prefix deploy/client-setup ci --no-audit --no-fund
+          npm --prefix deploy/client-setup test
+
+  verify-windows:
+    name: Native 1-Click C++17 Build & Tests (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Configure & Build Native 1-Click Stubs (MSVC)
+        shell: pwsh
+        run: |
+          cmake -S deploy/one-click-windows -B build/one-click -A x64
+          cmake --build build/one-click --config Release
+
+      - name: Run Native C++17 Unit Tests
+        shell: pwsh
+        run: .\build\one-click\Release\test_oneclick_core.exe
+
+      - name: Run 1-Click Builder Tests
+        shell: pwsh
+        run: node --test deploy/one-click-builder/tests/*.test.mjs

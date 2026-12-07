@@ -1,0 +1,146 @@
+import { randomUUID } from 'node:crypto';
+import { ROLES, mayChange, type Role } from '../auth/keyrule';
+import { WORD_MS, hashSecret, newWord } from '../auth/secrets';
+import { AdminError, type AdminDb } from '../devices/admin';
+import { describeFailure } from '../../lib/failure';
+import { appendLedger, type AnchorSource } from '../ledger/ledger';
+import { actorOf, brief, toRecord, type Carrier, type PersonRecord } from './entry';
+
+// A person and the word with which they register their key. The word exists in the memory of the call and nowhere else.
+export type Worded = { person: PersonRecord; word: string; expiresAt: Date };
+export type PersonRow = PersonRecord & { keys: number; codesLeft: number | null };
+
+const unusedKeys = { revoked_at: null };
+const looksLikeUuid = (value: string): boolean => /^[0-9a-f-]{36}$/i.test(value);
+
+// Why a name is not stored as given, or null when it may be: trimmed, 1 to 100 characters, none of them a control character.
+export function nameProblem(name: string): string | null {
+  const trimmed = name.trim();
+  if (trimmed === '' || Array.from(trimmed).length > 100 || /\p{Cc}/u.test(trimmed)) {
+    return 'Der Name muss 1 bis 100 Zeichen haben und keine Steuerzeichen enthalten.';
+  }
+  return null;
+}
+
+// A name as it is stored.
+export function cleanName(name: string): string {
+  const problem = nameProblem(name);
+  if (problem) throw new AdminError(problem);
+  return name.trim();
+}
+
+// The person who carries a change to persons: known, active, and an owner or an admin.
+export async function requireCarrier(db: AdminDb, carrier: Carrier): Promise<void> {
+  if (carrier.byId === null || carrier.byRole === null || !mayChange(carrier.byRole)) throw new AdminError('Nur ein Eigentümer oder Admin darf Personen ändern.');
+  const person = looksLikeUuid(carrier.byId) ? await db.prisma.person.findUnique({ where: { id: carrier.byId } }) : null;
+  if (!person || person.state !== 'active' || !mayChange(person.role)) {
+    throw new AdminError(`„${carrier.by ?? ''}“ ist keine aktive Person, die Personen ändern darf.`);
+  }
+}
+
+// The person named with --by on the command line.
+export async function carrierNamed(db: AdminDb, name: string, osUser: string): Promise<Carrier> {
+  const person = await db.prisma.person.findUnique({ where: { name: name.trim() } });
+  if (!person) throw new AdminError(`Es gibt keine Person mit dem Namen „${name.trim()}“.`);
+  const carrier: Carrier = { byId: person.id, by: person.name, byRole: person.role as Role, osUser, verifiedAt: null };
+  await requireCarrier(db, carrier);
+  return carrier;
+}
+
+// Makes a person without a key and a word for the setup page. The ledger entry comes first; fails the person, the
+// entry stays as the record of the attempt.
+async function invite(db: AdminDb, args: { name: string; role: Role }, kind: 'bootstrap' | 'invite', carrier: Carrier, anchors: AnchorSource, now: Date): Promise<Worded> {
+  const id = randomUUID();
+  const entry = await appendLedger(db.pool, {
+    kind: 'ADMIN', payload: { type: 'person_add', person: { id, name: args.name, role: args.role }, ...actorOf(carrier) },
+  }, anchors);
+  const word = newWord();
+  const expiresAt = new Date(now.getTime() + WORD_MS);
+  try {
+    await db.prisma.$transaction([
+      db.prisma.person.create({ data: { id, name: args.name, role: args.role, state: 'invited', created_at: now } }),
+      db.prisma.invitation.create({ data: { kind, person_id: id, word_hash: hashSecret(word), created_at: now, expires_at: expiresAt } }),
+    ]);
+  } catch (error) {
+    throw new AdminError(`Die Person „${args.name}“ wurde nicht gespeichert (${describeFailure(error)}). Der Versuch steht in der Kette als Eintrag ${entry.seq}.`);
+  }
+  return { person: { id, name: args.name, role: args.role, state: 'invited' }, word, expiresAt };
+}
+
+// The first owner, with the one-time word of the setup. There is one owner.
+export async function bootstrapOwner(db: AdminDb, args: { name: string }, carrier: Carrier, anchors: AnchorSource, now = new Date()): Promise<Worded> {
+  const name = cleanName(args.name);
+  const owner = await db.prisma.person.findFirst({ where: { role: 'owner' } });
+  if (owner) throw new AdminError(`Es gibt bereits einen Eigentümer („${owner.name}“). Einen zweiten gibt es nicht.`);
+  return invite(db, { name, role: 'owner' }, 'bootstrap', carrier, anchors, now);
+}
+
+// A further person: admin, technician or observer. The owner comes from person bootstrap alone.
+export async function addPerson(db: AdminDb, args: { name: string; role: string }, carrier: Carrier, anchors: AnchorSource, now = new Date()): Promise<Worded> {
+  const name = cleanName(args.name);
+  const role = args.role.trim() as Role;
+  if (role === 'owner' || !ROLES.includes(role)) throw new AdminError('Die Rolle muss admin, technician oder observer sein. Den Eigentümer legt person bootstrap an.');
+  await requireCarrier(db, carrier);
+  return invite(db, { name, role }, 'invite', carrier, anchors, now);
+}
+
+// Switches a person off or on. Switching off lets the open words of the person expire, so that no word switches them
+// back on. The owner cannot be switched off.
+export async function setPersonState(
+  db: AdminDb,
+  args: { personId: string; state: 'active' | 'disabled' },
+  carrier: Carrier,
+  anchors: AnchorSource,
+  now = new Date(),
+): Promise<PersonRecord> {
+  await requireCarrier(db, carrier);
+  const row = looksLikeUuid(args.personId) ? await db.prisma.person.findUnique({ where: { id: args.personId } }) : null;
+  if (!row) throw new AdminError('Diese Person gibt es nicht.');
+  const person = toRecord(row);
+  if (person.role === 'owner' && args.state === 'disabled') throw new AdminError('Den Eigentümer lässt sich nicht sperren. Der Weg zurück für den Eigentümer sind die Wiederherstellungscodes.');
+  if (person.state === args.state) throw new AdminError(`„${person.name}“ ist bereits ${args.state === 'active' ? 'freigeschaltet' : 'gesperrt'}.`);
+  if (args.state === 'active' && (await db.prisma.passkey.count({ where: { person_id: person.id, ...unusedKeys } })) === 0) {
+    throw new AdminError(`„${person.name}“ hat keinen Passkey. Mit „Passkey zurücksetzen“ ein neues Einrichtungswort ausgeben und danach freischalten.`);
+  }
+  await appendLedger(db.pool, {
+    kind: 'ADMIN', payload: { type: args.state === 'active' ? 'person_enable' : 'person_disable', person: brief(person), ...actorOf(carrier) },
+  }, anchors);
+  await db.prisma.person.update({ where: { id: person.id }, data: { state: args.state } });
+  if (args.state === 'disabled') await db.prisma.invitation.updateMany({ where: { person_id: person.id, used_at: null }, data: { expires_at: now } });
+  return { ...person, state: args.state };
+}
+
+// Withdraws every key of the person, ends their sessions and gives a new word for the setup page. The owner keeps the
+// keys: for the owner there are the recovery codes.
+export async function resetPasskey(db: AdminDb, args: { personId: string }, carrier: Carrier, anchors: AnchorSource, now = new Date()): Promise<Worded> {
+  await requireCarrier(db, carrier);
+  const row = looksLikeUuid(args.personId) ? await db.prisma.person.findUnique({ where: { id: args.personId } }) : null;
+  if (!row) throw new AdminError('Diese Person gibt es nicht.');
+  const person = toRecord(row);
+  if (person.role === 'owner') throw new AdminError('Den Passkey des Eigentümers setzt nichts zurück. Der Eigentümer kommt mit einem Wiederherstellungscode zurück.');
+  const word = newWord();
+  const expiresAt = new Date(now.getTime() + WORD_MS);
+  const revoked = await db.prisma.passkey.count({ where: { person_id: person.id, ...unusedKeys } });
+  await appendLedger(db.pool, { kind: 'ADMIN', payload: { type: 'passkey_reset', person: brief(person), revoked, ...actorOf(carrier) } }, anchors);
+  await db.prisma.$transaction([
+    db.prisma.passkey.updateMany({ where: { person_id: person.id, ...unusedKeys }, data: { revoked_at: now } }),
+    db.prisma.invitation.create({ data: { kind: 'invite', person_id: person.id, word_hash: hashSecret(word), created_at: now, expires_at: expiresAt } }),
+    // A session ends with the key it was opened with.
+    db.prisma.console_session.updateMany({ where: { person_id: person.id, ended_at: null }, data: { ended_at: now } }),
+  ]);
+  return { person, word, expiresAt };
+}
+
+// The persons for the page, with the keys that count and, for the owner, the codes that are left.
+export async function listPersons(db: AdminDb): Promise<PersonRow[]> {
+  const [persons, keys, codes] = await Promise.all([
+    db.prisma.person.findMany({ orderBy: { name: 'asc' } }),
+    db.prisma.passkey.groupBy({ by: ['person_id'], where: unusedKeys, _count: { _all: true } }),
+    db.prisma.recovery_code.groupBy({ by: ['person_id'], where: { used_at: null }, _count: { _all: true } }),
+  ]);
+  const count = (rows: { person_id: string; _count: { _all: number } }[], id: string): number => rows.find((row) => row.person_id === id)?._count._all ?? 0;
+  return persons.map((row) => {
+    const person = toRecord(row);
+    return { ...person, keys: count(keys, person.id), codesLeft: person.role === 'owner' ? count(codes, person.id) : null };
+  });
+}

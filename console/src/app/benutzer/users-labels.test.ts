@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest';
+import type { AdminUserRow } from '../../features/admin/users';
+import { accountAction, assignableLabel, matchesSearch, wordAction } from './users-labels';
+
+const SSO_LINK = { id: 's1', provider: 'ExampleAD', issuer: 'https://sso.example', email: 'lena@example.com', mappedGroups: [], lastLoginAt: null, revokedAt: null };
+
+function user(patch: Partial<AdminUserRow> = {}): AdminUserRow {
+  return {
+    id: 'p1',
+    name: 'Lena Weber',
+    role: 'technician',
+    state: 'active',
+    createdAt: '2026-12-03T02:51:34.000Z',
+    passkeyCount: 1,
+    recoveryCodesLeft: null,
+    activeSessionCount: 0,
+    ssoLinks: [],
+    ...patch,
+  };
+}
+
+describe('accountAction', () => {
+  it('asks before it locks a working account', () => {
+    const action = accountAction(user());
+    expect(action.kind).toBe('lock');
+    expect(action.question).toContain('Lena Weber');
+    expect(action.reason).toBe('');
+  });
+
+  it('turns the lock of an invitation into its withdrawal', () => {
+    const action = accountAction(user({ state: 'invited', passkeyCount: 0 }));
+    expect(action.kind).toBe('withdraw');
+    expect(action.label).toBe('Einladung zurückziehen');
+    expect(action.question).not.toBe('');
+  });
+
+  it('activates a locked account only with a key or a live domain link', () => {
+    expect(accountAction(user({ state: 'disabled', passkeyCount: 1 })).reason).toBe('');
+    expect(accountAction(user({ state: 'disabled', passkeyCount: 0, ssoLinks: [SSO_LINK] })).reason).toBe('');
+    expect(accountAction(user({ state: 'disabled', passkeyCount: 0, ssoLinks: [{ ...SSO_LINK, revokedAt: '2026-12-01T00:00:00.000Z' }] })).reason).not.toBe('');
+    expect(accountAction(user({ state: 'disabled', passkeyCount: 0 })).reason).toBe('Ohne Passkey oder Domänen-SSO nicht möglich.');
+  });
+});
+
+describe('wordAction', () => {
+  it('asks before it withdraws keys', () => {
+    const action = wordAction(user());
+    expect(action.label).toBe('Passkey zurücksetzen');
+    expect(action.question).not.toBe('');
+    expect(action.reason).toBe('');
+  });
+
+  it('hands out a new word to an account without a key without a question', () => {
+    expect(wordAction(user({ state: 'invited', passkeyCount: 0 }))).toEqual({
+      label: 'Neues Einrichtungswort',
+      question: '',
+      reason: '',
+    });
+  });
+
+  it('refuses the word for a locked account and says why', () => {
+    expect(wordAction(user({ state: 'disabled', passkeyCount: 0 })).reason).not.toBe('');
+  });
+});
+
+describe('matchesSearch', () => {
+  it('finds by name, role and mail address of the domain link', () => {
+    const withSso = user({ role: 'observer', ssoLinks: [SSO_LINK] });
+    expect(matchesSearch(withSso, '')).toBe(true);
+    expect(matchesSearch(withSso, '  weber ')).toBe(true);
+    expect(matchesSearch(withSso, 'ohne export')).toBe(true);
+    expect(matchesSearch(withSso, 'LENA@EXAMPLE.COM')).toBe(true);
+    expect(matchesSearch(withSso, 'schulz')).toBe(false);
+  });
+});
+
+describe('assignableLabel', () => {
+  it('names the owner and both auditor roles', () => {
+    expect(assignableLabel('owner')).toBe('Eigentümer');
+    expect(assignableLabel('auditor')).toBe('Auditor mit Export');
+    expect(assignableLabel('observer')).toBe('Auditor ohne Export');
+  });
+});

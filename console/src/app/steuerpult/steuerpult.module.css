@@ -1,0 +1,332 @@
+/* Stylesheet for /steuerpult (strict CSP: zero inline style attributes). */
+
+.pageShell {
+  background: #0b0f17;
+  color: #e2e8f0;
+  border: 1px solid #1e293b;
+  border-radius: 12px;
+  padding: 0.95rem 1.15rem;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.deskWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.controlStrip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.studioButton {
+  appearance: none;
+  background: #162033;
+  color: #f8fafc;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 0.42rem 0.78rem;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.studioButton:hover {
+  border-color: var(--accent-cyan);
+}
+
+/* Scoped on purpose: the global hover rule has the same specificity and would wash out the pressed state.
+   A pressed switch shows a state, so it gets the outline of a state: the full cyan area stays for the one
+   action of the page, "Ins Headset". */
+.controlStrip .studioButton[aria-pressed="true"] {
+  background: rgba(34, 211, 238, 0.14);
+  border-color: var(--accent-cyan);
+  box-shadow: inset 0 0 0 1px var(--accent-cyan);
+  color: #f8fafc;
+}
+
+.studioButtonPrimary {
+  appearance: none;
+  background: var(--accent-cyan-btn);
+  color: #f8fafc;
+  border: 1px solid var(--accent-cyan);
+  border-radius: 8px;
+  padding: 0.44rem 0.9rem;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.studioButtonPrimary:hover {
+  background: var(--accent-cyan-hover);
+}
+
+.transportWrap {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.transportWrap :global(.desk-transport) {
+  background: #111827;
+  color: #e2e8f0;
+  border: 1px solid #1e293b;
+  border-radius: 10px;
+  padding: 0.55rem 0.8rem;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.transportWrap :global(.key) {
+  background: #162033;
+  color: #f8fafc;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  padding: 0.28rem 0.65rem;
+  cursor: pointer;
+}
+
+/* The frame of the room while the browser measures the width: same outline as the picture, so nothing jumps. */
+.deskBoot {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 1px solid #334155;
+  border-radius: 10px;
+  background: #0b0f17;
+}
+
+/* 3D room */
+.xrStage {
+  width: 100%;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.xrHeader {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.xrTitle {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #f8fafc;
+  margin: 0;
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.devicePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 6px;
+  padding: 0.2rem 0.55rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-family: var(--font-mono);
+  background: #162033;
+  border: 1px solid #334155;
+  color: #e2e8f0;
+}
+
+.devicePill[data-status="online"] {
+  background: #0d3b2e;
+  border-color: #10b981;
+  color: #34d399;
+}
+
+.devicePill[data-status="warn"] {
+  background: #452a08;
+  border-color: #f59e0b;
+  color: #fbbf24;
+}
+
+.devicePill[data-status="alarm"] {
+  background: #4a1219;
+  border-color: #ef4444;
+  color: #f87171;
+}
+
+/* A line of its own under the readouts of the state, starting where they start; named as what it is, because
+   between them the views read as two more of them. */
+.presetBar {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.presetLabel {
+  margin-right: 0.4rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--accent-cyan);
+}
+
+.presetBtn {
+  appearance: none;
+  background: #0b0f17;
+  color: #cbd5e1;
+  border: 1px solid #334155;
+  border-radius: 7px;
+  padding: 0.34rem 0.7rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.presetBtn:hover {
+  border-color: var(--accent-cyan);
+  color: #f8fafc;
+}
+
+/* The chosen view is a state, like a pressed switch: the outline of a state, not the full area of an action. */
+.presetBar .presetBtn[aria-pressed="true"] {
+  background: rgba(34, 211, 238, 0.14);
+  border-color: var(--accent-cyan);
+  box-shadow: inset 0 0 0 1px var(--accent-cyan);
+  color: #f8fafc;
+  font-weight: 700;
+}
+
+.xrCanvas {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  display: block;
+  background: #0b0f17;
+  border: 1px solid #334155;
+  border-radius: 10px;
+  cursor: grab;
+  touch-action: none;
+  box-sizing: border-box;
+}
+
+.readouts {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 0.55rem;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.readoutCard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  background: #0b0f17;
+  border: 1px solid #1e293b;
+  border-radius: 8px;
+  padding: 0.5rem 0.75rem;
+  min-width: 0;
+}
+
+.readoutLabel {
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--accent-cyan);
+}
+
+.readoutValue {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #f8fafc;
+  overflow-wrap: anywhere;
+}
+
+.xrControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.xrControls :global(.key) {
+  background: #162033;
+  color: #f8fafc;
+  border: 1px solid #334155;
+  border-radius: 7px;
+  padding: 0.34rem 0.68rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.curvatureBadge {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #cbd5e1;
+  padding: 0 0.25rem;
+}
+
+.xrNotice {
+  margin: 0;
+  width: 100%;
+  box-sizing: border-box;
+  background: #0b0f17;
+  color: #cbd5e1;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 0.48rem 0.75rem;
+  font-size: 0.84rem;
+}
+
+.xrNotice[data-mode="preview"] {
+  border-color: #10b981;
+}
+
+.xrNotice[data-mode="no-xr"] {
+  border-color: #f59e0b;
+  color: #fde68a;
+}
+
+.xrNotice[data-mode="no-webgl"] {
+  border-color: #ef4444;
+  color: #fca5a5;
+}
+
+/* The room has no rules for narrow screens: below its width it is not built at all. */
+@media (max-width: 720px) {
+  .pageShell {
+    padding: 0.75rem;
+    border-radius: 10px;
+  }
+
+  .studioButton,
+  .transportWrap :global(.key) {
+    min-height: 2.75rem;
+  }
+}
+
+/* Without a pointer there is nothing hovering: the line would only name a panel the hand is covering. */
+@media (hover: none) {
+  .readoutCard[data-kind="hover"] {
+    display: none;
+  }
+}
