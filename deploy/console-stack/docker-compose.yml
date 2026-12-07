@@ -37,7 +37,7 @@ services:
       - console-anchor:/var/lib/wartung-anchor:ro
     labels:
       - traefik.enable=true
-      - traefik.http.routers.wartung-console.rule=Host(`${CONSOLE_HOST}`)
+      - traefik.http.routers.wartung-console.rule=Host(`${CONSOLE_HOST}`) || Host(`${DEVICE_API_HOST:?set DEVICE_API_HOST in .env}`)
       - traefik.http.routers.wartung-console.entrypoints=websecure
       - traefik.http.routers.wartung-console.tls.certresolver=letsencrypt
       - traefik.http.services.wartung-console.loadbalancer.server.port=3000
