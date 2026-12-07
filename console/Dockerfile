@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM node:20-alpine AS deps
+FROM node:22-alpine AS deps
 WORKDIR /app
 RUN apk add --no-cache openssl
 COPY package.json package-lock.json ./
@@ -11,10 +11,11 @@ COPY prisma.config.ts tsconfig.json next.config.ts ./
 COPY prisma ./prisma
 COPY db ./db
 COPY src ./src
+COPY tests ./tests
 COPY public ./public
 RUN npm run build
 
-FROM node:20-alpine AS cli
+FROM node:22-alpine AS cli
 WORKDIR /app
 ENV NODE_ENV=production
 ENV CHECKPOINT_DISABLE=1
@@ -26,7 +27,7 @@ COPY --from=builder /app/db ./db
 COPY --from=builder /app/src ./src
 CMD ["npm", "run", "cli"]
 
-FROM node:20-alpine AS runner
+FROM node:22-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000
