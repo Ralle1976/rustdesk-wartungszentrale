@@ -1,9 +1,9 @@
 # RustDesk-Server (OSS), selbst gehostet
 
-Test-Betrieb auf einem Self-Hosted Linux-VPS (`ssh <vps-host>`).
-Zweck: Fernwartung von Kunden-PCs mit eigenem ID-/Relay-Server statt der öffentlichen RustDesk-Server, dazu ein eigener Server für die eigenen Geräte.
+Produktions-Runbook für den selbstgehosteten Betrieb von `hbbs` / `hbbr` (`v1.1.16`, kompiliert aus dem unveränderten öffentlichen Quellcode nach `build/pins.txt`).
+Zweck: Fernwartung von Kunden-PCs mit eigenem ID-/Relay-Server statt öffentlicher RustDesk-Server, dazu ein getrennter Server für eigene Geräte.
 
-⚠️ Dieser Ordner enthält Server-IP und öffentliche Schlüssel. Adresse und Schlüssel zusammen nicht veröffentlichen (das Repository bleibt privat, nichts davon in Issues oder PRs): Die Maintainere raten nach dem Botnet-Vorfall von Januar 2026 dazu, sie geheim zu halten.
+> **Sicherheitshinweis:** Niemals echte Server-IPs und private Schlüssel (`data/id_ed25519`) zusammen in Repositories, Issues oder Logs veröffentlichen. `.env*` und `data/` bleiben stets nur auf dem Host (siehe `.gitignore`).
 
 ## Die zwei Instanzen
 

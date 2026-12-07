@@ -98,14 +98,22 @@ node scripts/zero-leak-check.mjs --worktree --history
 
 ---
 
-## Projektstruktur
+## Projektstruktur & Dokumentation
 
+### Dokumentation für Betrieb & Support
+- **[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)** — Gesamtarchitektur (Mermaid-Diagramm, Zwei-Host-Trennung, Zonen & Hash-Ledger)
+- **[`docs/SUPPORT_HANDBUCH.md`](docs/SUPPORT_HANDBUCH.md)** — Entscheidungsmatrix für Kundenpakete, Support-Alltag & Troubleshooting-Playbook
+- **[`docs/INSTALLATION_ONECLICK.md`](docs/INSTALLATION_ONECLICK.md)** — Build-, Härtungs- und Signatur-Handbuch (`Wartung-Spontan.exe` & `Wartung-Festzugang-*.exe`)
+- **[`docs/SSO_AND_ENTERPRISE_ADMIN.md`](docs/SSO_AND_ENTERPRISE_ADMIN.md)** — RBAC-Rollen & OIDC Domain-SSO (Entra ID, ADFS, Keycloak)
+- **[`docs/ausfallplan.md`](docs/ausfallplan.md)** — Notfall- & Wiederherstellungs-Runbook (Server, Konsole, Key-Rotation, Passkey)
+- **[`docs/vertrags-checkliste.md`](docs/vertrags-checkliste.md)** — DSGVO-/TOM-/AVV-Checkliste (Arbeitshilfe vor Produktivbetrieb)
+- **[`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md)** & **[`NOTICE`](NOTICE)** — Urheberschaft (`@Ralle1976`, Apache-2.0) & RustDesk AGPL-3.0
+
+### Code & Deployment
 - [`console/`](console/) — Next.js Wartungszentrale (Pro-API `/api/*`, Passkeys/OIDC-SSO, Audit-Ledger, 3D-WebXR-VR-Steuerpult `/steuerpult`)
 - [`deploy/console-stack/`](deploy/console-stack/) — Produktions-Docker-Compose-Stack für die Konsole + PostgreSQL
 - [`deploy/rustdesk-server/`](deploy/rustdesk-server/) — From-Source-Docker-Stack für `hbbs` / `hbbr` (`1.1.16`), Key-Backups & Relay-Alarme
 - [`deploy/one-click-windows/`](deploy/one-click-windows/) — Native C++17 Win32 1-Klick-Installer (Variante 1 & Variante 2) + PE-Packer + CMake-Tests
 - [`deploy/one-click-builder/`](deploy/one-click-builder/) — Einheitlicher Node-Builder für vorkonfigurierte Kunden-EXEs
-- [`deploy/customer-package/`](deploy/customer-package/) — Linux-1-Klick-Installer, klassische Referenzskripte & Hardening-Tests
+- [`deploy/customer-package/`](deploy/customer-package/) — Produktiver Linux-1-Klick-Installer & Skript-Fallback
 - [`deploy/client-setup/`](deploy/client-setup/) — Offline-QR-Generator (`config=...`) für die RustDesk Mobile/Desktop-Apps
-- [`docs/INSTALLATION_ONECLICK.md`](docs/INSTALLATION_ONECLICK.md) — Betriebs-, Signatur- und Distributionshandbuch
-- [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) & [`NOTICE`](NOTICE) — Lizenz- und Urheberrechtshinweise (Apache-2.0 / AGPL-3.0)

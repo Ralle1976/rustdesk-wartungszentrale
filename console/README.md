@@ -1,6 +1,8 @@
 # Wartungszentrale: Konsole
 
-Die Konsole der Wartungszentrale: die Nachweis-Kette in PostgreSQL mit Hash-Verkettung und externen Kettenständen, die Schnittstelle, über die RustDesk-Geräte Lebenszeichen, Inventar und Sitzungen melden, fünf Seiten für die Menschen, die die Geräte verwalten, und die Anmeldung mit Passkeys. Personen melden sich mit einem Passkey an; ist die Domänen-Anmeldung eingerichtet, auch mit einem Domänenkonto. Die Regeln der Rollen und des Hardware-Schlüssels stehen in `src/features/auth/keyrule.ts`.
+> **Schnellstart & Produktivbetrieb:** Siehe [`deploy/console-stack/README.md`](../deploy/console-stack/README.md) für das fertige Docker-Compose-Deployment inkl. PostgreSQL-Härtung, Traefik-TLS und Initial-Bootstrap, sowie [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md) und [`docs/SUPPORT_HANDBUCH.md`](../docs/SUPPORT_HANDBUCH.md).
+
+Die Konsole der Wartungszentrale: die Nachweis-Kette in PostgreSQL mit Hash-Verkettung und externen Kettenständen, die Schnittstelle, über die RustDesk-Geräte Lebenszeichen, Inventar und Sitzungen melden, fünf Seiten für die Menschen, die die Geräte verwalten (`/geraete`, `/audit`, `/benutzer`, `/server`, `/steuerpult`), und die Anmeldung mit Passkeys. Personen melden sich mit einem Passkey an; ist die Domänen-Anmeldung eingerichtet, auch mit einem Domänenkonto. Die Regeln der Rollen und des Hardware-Schlüssels stehen in `src/features/auth/keyrule.ts`.
 
 ## Befehle
 
