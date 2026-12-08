@@ -10,6 +10,56 @@ AGPL-3.0-Kerne (RustDesk Client & Server) stehen in
 
 ---
 
+## [1.0.1] – 2026-12-08
+
+Nachziehender Feinschliff der Konsole gegen die Befundliste des visuellen Gates
+vom 2026-12-03: Kontrast, Audit-Filter, Telefon-Tastatur, 3D-Tafeln, Seitenköpfe.
+Keine Änderung an Schnittstellen oder Datenschema; Unit- und E2E-Prüfungen prüfen
+jetzt die neuen Töne, Texte und Raster.
+
+### Geändert
+
+#### Konsole (`console/`, Apache-2.0)
+
+- **Abgeschaltete Knöpfe lesbar**: der gedimmte Stil mischt keine Opazität mehr
+  unter die Fläche; die Farbe liegt mit 5,7:1 wieder über der WCAG-Grenze von
+  4,5:1. Betroffen sind Filter und Aktionen im Audit-Log.
+- **Audit-Filter auf einem Raster**: sechs Spalten mit Span-Regeln statt drei
+  Spalten mit inneren Kästchen — der Zeitraum ist Teil desselben Rasters, jede
+  Zeile schließt bündig an der Kante. Die rein dekorativen Pillen je Eintrag
+  sind entfernt; der Mandant in der Geräteliste sitzt ab 721 px auf
+  Textzeilenhöhe, am Telefon bleibt die große Touch-Höhe.
+- **Telefon-Tastatur mit festen Halbreihen**: unter 520 px bricht die Tastatur
+  nicht mehr frei um, sondern teilt sich in Sieben-Spalten-Reihen; die
+  Leertaste erhält drei Spalten, die Pfeiltasten eine eigene Zeile, die
+  Maustasten reichen bis zur Außenkante.
+- **3D-Steuerpult**: Mindestschriftgröße 24 px in allen vier Tafeln, volle
+  Textur-Anisotropie, die Gesamtansicht steht näher (Kamera 1,74 → 1,64), der
+  nur scheinbare Befehl „Dienst neu starten“ ist entfernt — die Schnellbefehle
+  enthalten nur noch Kommandos, die das Steuerpult wirklich sendet. Der
+  Nur-lesen-Hinweis steht einmal unter der Befehlsreihe statt auf jeder
+  Kachel, der Hostname an der Innenkante der Karten.
+- **Nur-lesen-Sitzung klar benannt**: der Sitzungshinweis heißt „Nur lesen ·
+  Eingaben werden nicht gesendet“; das Rollenwort steht nur noch an drei
+  gepinnten Stellen.
+- **Benutzer- und Steuerpult-Seiten**: das Einladungsformular steht vor der
+  Tabelle, das Dialogfeld des Einrichtungsworts erklärt seine zweite Zeile,
+  der Steuerpult-Untertitel erscheint erst ab 1200 px Breite, der Kopf bleibt
+  einzeilig.
+
+### Behoben
+
+- **Steuerpult-Nachweis schickte eine echte Taste**: der E2E-Nachweis wartet
+  auf den Online-Zustand und klickt dann die Sperre; erwartet wird
+  „Win+L — gesendet“. Vorher bezog er sich auf einen Neustart-Befehl, den das
+  Steuerpult nicht mehr anbietet.
+- **Veraltete Grenzen-Notiz von 1.0.0 entfernt**: der CI-Lauf führt die drei
+  Kundenpaket-Suiten bereits aus (`install-script`, `test-combined-package`,
+  `test-linux-installer`); die Notiz über eine unmögliche Workflow-Änderung
+  beschrieb einen Stand, der inzwischen überholt ist.
+
+---
+
 ## [1.0.0] – 2026-12-08
 
 Erste öffentliche Fassung. Der Umfang ist die selbstgehostete Verwaltungsschicht
@@ -149,18 +199,6 @@ Repository, aus einem Guss.
   Release-URLs werden erst beim Tagging gesetzt.
 - Die Linux-Installersuite prüft gegen simulierte Systemwerkzeuge. Ein Lauf auf
   echter Hardware steht für die aktuelle Fassung aus.
-- **Der CI-Lauf nennt weiterhin nur eine der drei Kundenpaket-Suiten.** `.github/workflows/ci.yml` ließ
-  sich mit den vorhandenen Zugangsdaten nicht ändern (dem Token fehlt der Bereich `workflow`). Der Schritt
-  muss auf dem Server mit einem passenden Token ersetzt werden:
-
-  ```yaml
-  - name: Run Customer Package & Hardening Tests
-    run: |
-      node --test --test-concurrency=1 \
-        deploy/customer-package/tests/install-script.test.mjs \
-        deploy/customer-package/tests/test-combined-package.mjs \
-        deploy/customer-package/tests/test-linux-installer.mjs
-  ```
 
 ---
 
