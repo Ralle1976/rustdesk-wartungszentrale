@@ -181,6 +181,33 @@ try {
     assert.ok(Math.max(...checks) < at(install, 'Invoke-Step "Installer pruefen'));
     assert.ok(Math.max(...checks) < at(install, '"host=$Server,key=$Key"'));
   });
+
+  it('writesTheApiAndRelayServerAfterTheConfigStep', () => {
+    // The audit found that --config clears the api and relay addresses the client already had:
+    // the package must therefore set both after the config step, validate the shapes before
+    // anything runs, and read them back with the rest of the settings.
+    const linux = readFileSync(join(ROOT, 'install-rustdesk-linux.sh'), 'utf8');
+    // The values come in as placeholders plus optional environment overrides, then a leftover
+    // placeholder counts as not set before the shapes are checked.
+    assert.ok(at(install, '__RUSTDESK_API_SERVER__') < at(install, '$env:RUSTDESK_API_SERVER'));
+    assert.ok(at(install, '__RUSTDESK_RELAY_SERVER__') < at(install, '$env:RUSTDESK_RELAY_SERVER'));
+    assert.ok(at(install, "$env:RUSTDESK_API_SERVER") < at(install, "-notmatch '\\Ahttps://"));
+    assert.ok(at(install, "-match '^__RUSTDESK_[A-Z_]+__$'") < at(install, "-notmatch '\\Ahttps://"));
+    assert.ok(at(install, "-notmatch '\\Ahttps://") < at(install, 'Invoke-Step "Installer pruefen'));
+    // Both installers validate the same shapes: the api address is a full https URL, the relay
+    // address a host or IP with an optional port.
+    assert.ok(linux.includes('=~ ^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?$ '), 'the Linux installer still checks the https shape');
+    assert.ok(linux.includes('=~ ^[A-Za-z0-9.-]+(:[0-9]{1,5})?$ ') && linux.includes('RELAY_SERVER'), 'the Linux installer still checks the relay shape');
+    // The config step goes first; the api and relay steps must follow it, or the client loses
+    // the addresses again.
+    const configStep = at(install, '"host=$Server,key=$Key"');
+    assert.ok(configStep < at(install, "'api-server', $ApiServer"));
+    assert.ok(configStep < at(install, "'relay-server', $RelayServer"));
+    // The read-back carries the api and relay checks only when the package has the addresses.
+    const checksTable = install.slice(at(install, '$checks = @{'));
+    assert.ok(checksTable.includes("if ($ApiServer) { $checks['api-server'] = $ApiServer }"));
+    assert.ok(checksTable.includes("if ($RelayServer) { $checks['relay-server'] = $RelayServer }"));
+  });
 });
 
 describe('password generator', () => {

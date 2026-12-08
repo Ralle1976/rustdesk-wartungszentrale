@@ -26,6 +26,11 @@ export const OUTPUT_SHA256_NAME = `${OUTPUT_ZIP_NAME}.sha256`;
 // to pack such a script.
 export const SERVER_PLACEHOLDER = '__RUSTDESK_SERVER__';
 export const KEY_PLACEHOLDER = '__RUSTDESK_KEY__';
+// The optional console (api server) and relay addresses are written in the same way. An
+// empty value is legal: the client then derives both from the rendezvous host, which is
+// the single-host setup.
+export const API_PLACEHOLDER = '__RUSTDESK_API_SERVER__';
+export const RELAY_PLACEHOLDER = '__RUSTDESK_RELAY_SERVER__';
 
 // Fixed timestamp (2026-11-09 00:00:00) for byte-identical reproducible ZIP builds.
 const FIXED_DOS_TIME = 0x0000;
@@ -83,13 +88,18 @@ export function sha256Hex(buffer) {
 
 // Writes the server address and its public key into a script. The placeholders are plain text
 // without a line break, so the line endings of the script stay as they are.
-export function substituteServerValues(text, { server, key }) {
-  return text.split(SERVER_PLACEHOLDER).join(server).split(KEY_PLACEHOLDER).join(key);
+export function substituteServerValues(text, { server, key, apiServer = '', relayServer = '' }) {
+  return text
+    .split(SERVER_PLACEHOLDER).join(server)
+    .split(KEY_PLACEHOLDER).join(key)
+    .split(API_PLACEHOLDER).join(apiServer)
+    .split(RELAY_PLACEHOLDER).join(relayServer);
 }
 
 // The placeholders that are still in the text: a script with one of them points at no server.
 export function findPlaceholders(text) {
-  return [SERVER_PLACEHOLDER, KEY_PLACEHOLDER].filter((marker) => text.includes(marker));
+  return [SERVER_PLACEHOLDER, KEY_PLACEHOLDER, API_PLACEHOLDER, RELAY_PLACEHOLDER]
+    .filter((marker) => text.includes(marker));
 }
 
 export function generateLiesmichText() {
@@ -129,6 +139,8 @@ export function generateLiesmichText() {
     '- Das Paket haertet den Client automatisch (keine LAN-Suche, kein direkter',
     '  IP-Zugriff, keine Aenderung der Einstellungen aus einer Sitzung heraus,',
     '  automatischer Abbau bei Untaetigkeit).',
+    '- Steht in new-device.txt eine Zeile "Api-Server", ist die Verwaltungskonsole',
+    '  unter einer eigenen Adresse erreichbar; das Geraet meldet sich dort.',
     '',
     '4. Herkunft & Lizenz (AGPL-3.0)',
     '-------------------------------',
@@ -294,12 +306,18 @@ function usage() {
     '  --package-dir <pfad>          Quellverzeichnis der Skripte (Standard: deploy/customer-package)',
     '  --server <adresse>            RustDesk-Serveradresse, die in die Skripte geschrieben wird',
     '  --key <schluessel>            Oeffentlicher Schluessel des Servers (44 Zeichen Base64)',
+    '  --api-server <url>            Optionalen API-Server setzen (vollstaendige https-Adresse)',
+    '  --relay-server <adresse>      Optionalen Relay-Server setzen (Host oder IP, optional mit Port)',
     '  --dry-run                     Alle Qualitaets-Gates pruefen und Manifest ausgeben, ohne ZIP zu schreiben',
     '  -h, --help                    Diese Hilfe anzeigen',
     '',
     'Serveradresse und Schluessel kommen aus --server/--key oder aus den Umgebungsvariablen',
     'RUSTDESK_SERVER und RUSTDESK_KEY. Beide Werte sind Pflicht: ohne sie installiert das',
     'Paket einen Client, der keinen Server erreicht.',
+    '',
+    'Die optionalen Adressen kommen aus --api-server/--relay-server oder aus',
+    'RUSTDESK_API_SERVER und RUSTDESK_RELAY_SERVER. Bleiben sie leer, leitet der Client',
+    'beide vom Rendezvous-Host ab (Single-Host-Betrieb).',
   ].join('\n');
 }
 
@@ -315,6 +333,8 @@ export function parseCliArgs(argv) {
     // into the scripts; they are never part of the source.
     server: (process.env.RUSTDESK_SERVER || '').trim(),
     key: (process.env.RUSTDESK_KEY || '').trim(),
+    apiServer: (process.env.RUSTDESK_API_SERVER || '').trim(),
+    relayServer: (process.env.RUSTDESK_RELAY_SERVER || '').trim(),
     dryRun: false,
     help: false,
   };
@@ -354,6 +374,12 @@ export function parseCliArgs(argv) {
         break;
       case '--key':
         opts.key = nextValue().trim();
+        break;
+      case '--api-server':
+        opts.apiServer = nextValue().trim();
+        break;
+      case '--relay-server':
+        opts.relayServer = nextValue().trim();
         break;
       case '--dry-run':
         opts.dryRun = true;
@@ -460,17 +486,41 @@ export async function runBuild(argv) {
   if (!/^[A-Za-z0-9+/]{43}=$/.test(opts.key)) {
     throw new Error('Ungueltiger oeffentlicher Schluessel fuer --key bzw. RUSTDESK_KEY: erwartet werden 44 Zeichen Base64 (43 Zeichen plus "=").');
   }
+  // The client uses the api-server value unchanged as the base of its heartbeat and sysinfo
+  // URLs: only a full https address reaches the console. The relay accepts a host or IP with
+  // an optional port. An empty api address is legal, but it is loud, so the builder warns.
+  if (opts.apiServer && !/^https:\/\/[A-Za-z0-9.-]+(:[0-9]{1,5})?$/.test(opts.apiServer) && !/^https:\/\/\[[0-9A-Fa-f:.]+\](:[0-9]{1,5})?$/.test(opts.apiServer)) {
+    throw new Error(`Ungueltige Api-Server-Adresse fuer --api-server bzw. RUSTDESK_API_SERVER: '${opts.apiServer}'. Erlaubt ist nur eine vollstaendige https-Adresse (https://host[:port]).`);
+  }
+  if (opts.relayServer && !/^[A-Za-z0-9.-]+(:[0-9]{1,5})?$/.test(opts.relayServer) && !/^\[[0-9A-Fa-f:.]+\](:[0-9]{1,5})?$/.test(opts.relayServer)) {
+    throw new Error(`Ungueltige Relay-Server-Adresse fuer --relay-server bzw. RUSTDESK_RELAY_SERVER: '${opts.relayServer}'. Erlaubt sind Hostname oder IP-Adresse, optional mit Port.`);
+  }
+  if (!opts.apiServer) {
+    process.stderr.write('WARNUNG: Keine Api-Server-Adresse gesetzt (--api-server bzw. RUSTDESK_API_SERVER). Der Client leitet die Konsolen-Adresse dann vom Rendezvous-Host ab; Geraete erscheinen in der Wartungszentrale nur, wenn deren API genau dort laeuft.\n');
+  }
   for (const spec of [...winSpecs, ...linuxSpecs]) {
     if (!spec.carriesServer) continue;
     const entry = [...winEntries, ...linuxEntries].find((e) => e.zipPath === spec.zipPath);
     const original = entry.data.toString('utf8');
-    if (!original.includes(SERVER_PLACEHOLDER) || !original.includes(KEY_PLACEHOLDER)) {
-      throw new Error(
-        `${spec.src} enthaelt den Platzhalter nicht: Serveradresse oder Schluessel koennten `
-        + 'nicht geschrieben werden.',
-      );
+    for (const [marker, label] of [
+      [SERVER_PLACEHOLDER, 'Serveradresse'],
+      [KEY_PLACEHOLDER, 'Schluessel'],
+      [API_PLACEHOLDER, 'Api-Server-Adresse'],
+      [RELAY_PLACEHOLDER, 'Relay-Server-Adresse'],
+    ]) {
+      if (!original.includes(marker)) {
+        throw new Error(
+          `${spec.src} enthaelt den Platzhalter nicht: ${label} koennte `
+          + 'nicht geschrieben werden.',
+        );
+      }
     }
-    const replaced = substituteServerValues(original, { server: opts.server, key: opts.key });
+    const replaced = substituteServerValues(original, {
+      server: opts.server,
+      key: opts.key,
+      apiServer: opts.apiServer,
+      relayServer: opts.relayServer,
+    });
     const left = findPlaceholders(replaced);
     if (left.length > 0) {
       throw new Error(`Platzhalter unaufgeloest in ${spec.src}: ${left.join(', ')}`);
@@ -527,6 +577,8 @@ export async function runBuild(argv) {
     process.stdout.write(`[Trockenlauf] Pruefsummen-Ziel: ${shaOutPath}\n`);
     process.stdout.write(`[Trockenlauf] Windows-Binary: ${opts.winBinary} (Status: ${winExeStatus}, SHA-256: ${winExeSha256})\n`);
     process.stdout.write('[Trockenlauf] Serveradresse und oeffentlicher Schluessel: gesetzt\n');
+    process.stdout.write(`[Trockenlauf] Api-Server: ${opts.apiServer || '(nicht gesetzt - Client leitet vom Rendezvous-Host ab)'}\n`);
+    process.stdout.write(`[Trockenlauf] Relay-Server: ${opts.relayServer || '(nicht gesetzt - Client leitet vom Rendezvous-Host ab)'}\n`);
     process.stdout.write(`[Trockenlauf] Qualitaets-Gates: LF(.sh)=OK, CRLF(.cmd/.ps1)=OK, NTFS-Case=OK, Clean-Manifest=OK\n`);
     process.stdout.write(`[Trockenlauf] Geplante ZIP-Eintraege (${entries.length}):\n`);
     for (const entry of entries) {

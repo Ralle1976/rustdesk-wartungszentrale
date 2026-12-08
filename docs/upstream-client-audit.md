@@ -16,9 +16,9 @@ Installation, Härtung und Enrollment fahren (`--silent-install`, `--config`, `-
 | Umfang | Sparse-Checkout von `src/` + `libs/`, **kein Build**, keine Patches am Upstream |
 | Werkzeug | `git grep`, gezielte `Read`s, zwei PowerShell-Reproduktionen (siehe Anhang) |
 
-**RED-LINE eingehalten:** Es wurde kein Fork erstellt, kein Branch gepusht, kein
-Issue/PR gegen `rustdesk/rustdesk` geöffnet. Der Klon liegt ausschließlich im
-Job-Temp-Verzeichnis und ist nach dem Lauf verwerfbar. Status bleibt `waiting_go`.
+**Geltungsbereich:** Es wurde kein Fork erstellt, kein Branch gepusht und kein
+Issue/PR gegen `rustdesk/rustdesk` geöffnet. Der Lese-Klon diente ausschließlich
+der lokalen Analyse und wurde nicht ins Repository übernommen.
 
 Alle Zeilenangaben beziehen sich auf Commit `95cca3f` (Tag `1.5.3`).
 
@@ -328,10 +328,16 @@ belegt und nicht nur plausibel.
 
 ## Offene Punkte / bewusst nicht umgesetzt
 
-1. **PS1-Installer-Lücke (Befund D)** – nicht in diesem Audit gepatcht: eine Änderung an
-   `install-rustdesk.ps1` verändert das Verhalten eines ausgelieferten, SHA-verankerten
-   Kundenpakets und braucht einen echten Elevationstest auf Windows. Der Patch-Entwurf steht
-   oben; das ist ein eigener, kleiner Folgeauftrag.
+1. **PS1-Installer-Lücke (Befund D)** – ✅ **umgesetzt (2026-12-08)**: beide
+   Installer (`install-rustdesk.ps1`, `install-rustdesk-linux.sh`) tragen jetzt optional
+   `__RUSTDESK_API_SERVER__`/`__RUSTDESK_RELAY_SERVER__` (Placeholder + Env-Override statt
+   Cmdlet-Parametern, damit der Windows-`.cmd`-Einstiegspunkt argumentlos bleibt). Die Werte
+   werden vor dem ersten Schritt auf ihre Form geprüft (API: vollstaendige https-Adresse;
+   Relay: Host/IP, optional mit Port), **nach** dem `--config`-Schritt via `--option` gesetzt,
+   in die Rücklese-Prüfung aufgenommen (nur wenn gesetzt) und stehen in `new-device.txt`. Der
+   Builder schreibt beide Werte (`--api-server`/`--relay-server` bzw. `RUSTDESK_API_SERVER`/
+   `RUSTDESK_RELAY_SERVER`) in beide Skripte und warnt laut, wenn die API-Adresse fehlt.
+   Der physische Elevationstest auf Windows steht zur Release-Freigabe noch aus.
 2. **Patch nicht gebaut.** Der Audit war bewusst lesend; ein Rust-Build des Clients ist
    ausgeklammert (Auftragsvorgabe „kein unkontrolliertes Riesenbuild-Chaos"). Die
    Kompilierbarkeit des Entwurfs ist gegen die vorhandenen Symbole geprüft
@@ -349,9 +355,9 @@ belegt und nicht nur plausibel.
 
 ## Anhang — Reproduktionen
 
-Beide Skripte liefen isoliert unter `%TEMP%\upstream-audit-tools-mxenfpic\` und sind nicht
-Teil des Repositories (Zero-Leak: keine Kunden-Hostnamen, keine Schlüssel, nur
-`example.com`-Platzhalter).
+Beide Reproduktionsskripte liefen isoliert in einem temporären Arbeitsverzeichnis
+und sind nicht Teil des Repositories (nur `example.com`-Platzhalter, keine realen
+Hostnamen oder Schlüssel).
 
 | Skript | Zweck | Ergebnis |
 | --- | --- | --- |

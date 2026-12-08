@@ -176,7 +176,7 @@ case "\${1:-}" in
     host="\${host%%,*}"
     key="\${val#*key=}"
     {
-      grep -v -E '^(custom-rendezvous-server|key)=' "${posixOpts}" 2>/dev/null || true
+      grep -v -E '^(custom-rendezvous-server|key|api-server|relay-server)=' "${posixOpts}" 2>/dev/null || true
       printf 'custom-rendezvous-server=%s\\n' "$host"
       printf 'key=%s\\n' "$key"
     } > "${posixOpts}.tmp"
@@ -681,6 +681,92 @@ exit 0
         `${wrapper.file} passes the arguments through behind its own type`,
       );
     }
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('10. The api and relay addresses are only accepted in the shapes the client can call', { skip: SKIP }, () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'rd-api-'));
+  try {
+    const osRel = path.join(tmpRoot, 'os-release');
+    fs.writeFileSync(osRel, 'ID=ubuntu\nID_LIKE=debian\n', 'utf8');
+    const baseEnv = { ...process.env, OS_RELEASE_FILE: toPosixPath(osRel) };
+    const dryRun = (args) => runBash([toPosixPath(MAIN_SCRIPT), '--dry-run', '--arch', 'x86_64', ...args], { env: baseEnv });
+
+    // The api address is the base of the heartbeat URL: a bare host or a http address builds
+    // an address the client never calls, and the device would never reach the console.
+    const badApi = [
+      ['example.com', /Ungueltige API-Serveradresse/],
+      ['http://example.com', /Ungueltige API-Serveradresse/],
+    ];
+    for (const [value, pattern] of badApi) {
+      const res = dryRun(['--api-server', value]);
+      assert.notEqual(res.status, 0, `--api-server ${value} must be refused`);
+      assert.match(res.stderr, pattern);
+    }
+
+    // The relay takes a host or IP, never a scheme.
+    const badRelay = [
+      ['https://example.com', /Ungueltige Relay-Serveradresse/],
+      ['exa mple', /Ungueltige Relay-Serveradresse/],
+    ];
+    for (const [value, pattern] of badRelay) {
+      const res = dryRun(['--relay-server', value]);
+      assert.notEqual(res.status, 0, `--relay-server ${value} must be refused`);
+      assert.match(res.stderr, pattern);
+    }
+
+    // A full https address (also on IPv6) and a plain relay host pass the dry run.
+    const good = dryRun(['--api-server', 'https://example.com:21114', '--relay-server', '192.0.2.20']);
+    assert.equal(good.status, 0, good.stderr);
+    assert.match(good.stdout, /\[Trockenlauf\] API-Server: https:\/\/example\.com:21114/);
+    assert.match(good.stdout, /\[Trockenlauf\] Relay-Server: 192\.0\.2\.20/);
+
+    const goodV6 = dryRun(['--api-server', 'https://[2001:db8::1]:21114', '--relay-server', '[2001:db8::1]:21117']);
+    assert.equal(goodV6.status, 0, goodV6.stderr);
+    assert.match(goodV6.stdout, /\[Trockenlauf\] API-Server: https:\/\/\[2001:db8::1\]:21114/);
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('11. The api and relay addresses go in after the config step and reach report and readback', { skip: SKIP_MOCK_PRECEDENCE }, () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'rd-apifull-'));
+  try {
+    const ctx = createMockEnv(tmpRoot, { osReleaseId: 'ubuntu', arch: 'x86_64' });
+    fs.writeFileSync(path.join(ctx.binDir, 'rustdesk-1.5.3-x86_64.deb'), 'VALID_DEB', 'utf8');
+    const out = path.join(tmpRoot, 'new-device.txt');
+
+    const res = runWithMockPath(
+      MAIN_SCRIPT,
+      ['--type', 'workstation', '--bin-dir', toPosixPath(ctx.binDir), '--output', toPosixPath(out)],
+      ctx.mockBin,
+      {
+        RUSTDESK_SKIP_ROOT_CHECK: '1',
+        OS_RELEASE_FILE: toPosixPath(ctx.osReleaseFile),
+        RUSTDESK_API_SERVER: 'https://api.example.com',
+        RUSTDESK_RELAY_SERVER: '192.0.2.20',
+      },
+    );
+    assert.equal(res.status, 0, res.stderr);
+
+    // --config writes all four server fields and clears the ones it does not carry, so the
+    // api and relay calls must come after it: only then do both survive in the client.
+    const logs = readLogLines(ctx.logFile);
+    const configAt = logs.findIndex((l) => l.startsWith('rustdesk --config host='));
+    const apiAt = logs.findIndex((l) => l.startsWith('rustdesk --option api-server https://api.example.com'));
+    const relayAt = logs.findIndex((l) => l.startsWith('rustdesk --option relay-server 192.0.2.20'));
+    assert.ok(configAt >= 0, 'the config call is logged');
+    assert.ok(configAt < apiAt && configAt < relayAt, 'the api and relay calls follow the config call');
+
+    const opts = fs.readFileSync(ctx.optionsFile, 'utf8');
+    assert.match(opts, /^api-server=https:\/\/api\.example\.com$/m);
+    assert.match(opts, /^relay-server=192\.0\.2\.20$/m);
+
+    const report = fs.readFileSync(out, 'utf8');
+    assert.match(report, /^API-Server: https:\/\/api\.example\.com$/m);
+    assert.match(report, /^Eingerichtet: /m);
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }

@@ -25,6 +25,12 @@ $Server      = '__RUSTDESK_SERVER__'
 if ($env:RUSTDESK_SERVER) { $Server = $env:RUSTDESK_SERVER }
 $Key         = '__RUSTDESK_KEY__'
 if ($env:RUSTDESK_KEY) { $Key = $env:RUSTDESK_KEY }
+# The console (api server) and relay addresses are optional: a package without them lets the
+# client derive them from the rendezvous host, which is the single-host setup.
+$ApiServer   = '__RUSTDESK_API_SERVER__'
+if ($env:RUSTDESK_API_SERVER) { $ApiServer = $env:RUSTDESK_API_SERVER }
+$RelayServer = '__RUSTDESK_RELAY_SERVER__'
+if ($env:RUSTDESK_RELAY_SERVER) { $RelayServer = $env:RUSTDESK_RELAY_SERVER }
 $Exe         = Join-Path $env:ProgramFiles 'RustDesk\rustdesk.exe'
 # BSI OPS.1.2.5 A2: access to a user's desktop needs that user's consent. A server has no user.
 $ApproveMode = if ($DeviceType -eq 'Server') { 'password' } else { 'click' }
@@ -67,7 +73,9 @@ function Protect-CredentialFile {
 
 function Save-Credentials {
     param([string] $Password, [string] $Id)
-    $report = "RustDesk-ID: $Id`r`nGeraetetyp: $DeviceType`r`nPasswort: $Password`r`nServer: $Server`r`nEingerichtet: $(Get-Date -Format 'yyyy-MM-dd HH:mm')"
+    $report = "RustDesk-ID: $Id`r`nGeraetetyp: $DeviceType`r`nPasswort: $Password`r`nServer: $Server`r`n"
+    if ($ApiServer) { $report += "Api-Server: $ApiServer`r`n" }
+    $report += "Eingerichtet: $(Get-Date -Format 'yyyy-MM-dd HH:mm')"
     $reportFile = Join-Path $PSScriptRoot 'new-device.txt'
     try {
         # The file is created empty first, so that it never exists with the
@@ -111,6 +119,18 @@ if ($Server -notmatch '\A[A-Za-z0-9.-]+(:[0-9]{1,5})?\z' -and $Server -notmatch 
 if ($Key -notmatch '\A[A-Za-z0-9+/]{43}=\z') {
     throw 'Ungueltiger oeffentlicher Schluessel: erwartet werden 44 Zeichen Base64 (43 Zeichen plus ''='').'
 }
+# A leftover placeholder of an unpackaged source counts as not set.
+if ($ApiServer -match '^__RUSTDESK_[A-Z_]+__$') { $ApiServer = '' }
+if ($RelayServer -match '^__RUSTDESK_[A-Z_]+__$') { $RelayServer = '' }
+# The client uses the api-server value unchanged as the base of its heartbeat and sysinfo
+# URLs: only a full https address reaches the console. A bare host would build an address
+# the client cannot call, and the device would never appear in the console.
+if ($ApiServer -and $ApiServer -notmatch '\Ahttps://[A-Za-z0-9.-]+(:[0-9]{1,5})?\z' -and $ApiServer -notmatch '\Ahttps://\[[0-9A-Fa-f:.]+\](:[0-9]{1,5})?\z') {
+    throw "Ungueltige Api-Server-Adresse: '$ApiServer'. Erlaubt ist nur eine vollstaendige https-Adresse (https://host[:port])."
+}
+if ($RelayServer -and $RelayServer -notmatch '\A[A-Za-z0-9.-]+(:[0-9]{1,5})?\z' -and $RelayServer -notmatch '\A\[[0-9A-Fa-f:.]+\](:[0-9]{1,5})?\z') {
+    throw "Ungueltige Relay-Server-Adresse: '$RelayServer'. Erlaubt sind Hostname oder IP-Adresse, optional mit Port."
+}
 
 try {
     Invoke-Step "Installer pruefen: $installer" {
@@ -147,6 +167,14 @@ try {
     }
 
     Invoke-Step "Server eintragen: $Server" { Invoke-RustDesk @('--config', "host=$Server,key=$Key") | Out-Null }
+    # --config writes all four server fields of the client and clears the ones it does not
+    # carry, so the api and relay addresses go in afterwards or the client loses them again.
+    if ($ApiServer) {
+        Invoke-Step "Api-Server eintragen: $ApiServer" { Invoke-RustDesk @('--option', 'api-server', $ApiServer) | Out-Null }
+    }
+    if ($RelayServer) {
+        Invoke-Step "Relay-Server eintragen: $RelayServer" { Invoke-RustDesk @('--option', 'relay-server', $RelayServer) | Out-Null }
+    }
     # A workstation needs someone at the device to confirm every session, a server uses the password.
     Invoke-Step "Zustimmung: $DeviceType (approve-mode=$ApproveMode)" {
         Invoke-RustDesk @('--option', 'approve-mode', $ApproveMode) | Out-Null
@@ -178,6 +206,10 @@ try {
             'allow-remote-config-modification' = 'N'
             'allow-auto-disconnect'    = 'Y'
         }
+        # An address the package does not carry is not read back: the client reports an unset
+        # option differently on older builds, and an unset one is the state we shipped.
+        if ($ApiServer) { $checks['api-server'] = $ApiServer }
+        if ($RelayServer) { $checks['relay-server'] = $RelayServer }
         foreach ($name in $checks.Keys) {
             $value = Invoke-RustDesk @('--option', $name)
             if ($value -ne $checks[$name]) { throw "Einstellung '$name' hat den Wert '$value' statt '$($checks[$name])'." }
@@ -198,6 +230,7 @@ try {
     Write-Host "Geraetetyp: $DeviceType"
     Write-Host "Passwort: $password"
     Write-Host "Server: $Server"
+    if ($ApiServer) { Write-Host "Api-Server: $ApiServer" }
     Write-Host ''
     Write-Host "Steht auch in: $reportFile"
     Write-Host 'ID und Passwort notieren (Passwortmanager), danach die Datei loeschen.'

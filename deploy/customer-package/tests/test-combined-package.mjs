@@ -581,9 +581,9 @@ test('11. The installation scripts of the source carry no server address and no 
     'Install-RustDesk-Workstation-Linux.sh',
     'Install-RustDesk-Server-Linux.sh',
   ];
-  const placeholders = ['__RUSTDESK_SERVER__', '__RUSTDESK_KEY__'];
+  const placeholders = ['__RUSTDESK_SERVER__', '__RUSTDESK_KEY__', '__RUSTDESK_API_SERVER__', '__RUSTDESK_RELAY_SERVER__'];
   for (const name of scripts) {
-    // The two placeholders are the names that the builder writes over. They are neither an
+    // The placeholders are the names that the builder writes over. They are neither an
     // address nor a key; every other value in these scripts would be one.
     const content = placeholders
       .reduce((text, marker) => text.split(marker).join(''), fs.readFileSync(path.join(PACKAGE_DIR, name), 'utf8'));
@@ -649,6 +649,87 @@ test('13. The builder packs only a server address and a key the installers accep
     for (const name of ['windows/install-rustdesk.ps1', 'linux/install-rustdesk-linux.sh']) {
       assert.ok(entries.find((e) => e.name === name).data.toString('utf8').includes(server), `${name} carries the server address`);
     }
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('14. The builder validates the api and relay addresses and writes them into both installers', () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'wz-comb-apival-'));
+  try {
+    const outDir = path.join(tmpRoot, 'dist');
+    const dummyBin = path.join(tmpRoot, WIN_BINARY_NAME);
+    const dummyBuf = Buffer.from('API_RELAY_DUMMY');
+    fs.writeFileSync(dummyBin, dummyBuf);
+    const buildArgs = ['--out-dir', outDir, '--win-binary', dummyBin, '--expected-win-sha256', sha256(dummyBuf)];
+
+    // The api address is the base of the heartbeat URL: only a full https address reaches the
+    // console. The relay takes a host or IP, never a scheme.
+    const refused = [
+      ['--api-server', 'example.com', /Ungueltige Api-Server-Adresse/],
+      ['--api-server', 'http://example.com', /Ungueltige Api-Server-Adresse/],
+      ['--api-server', 'https://exa mple', /Ungueltige Api-Server-Adresse/],
+      ['--relay-server', 'https://example.com', /Ungueltige Relay-Server-Adresse/],
+      ['--relay-server', 'exa mple', /Ungueltige Relay-Server-Adresse/],
+    ];
+    for (const [option, value, message] of refused) {
+      const res = runNodeBuilder([...buildArgs, option, value]);
+      assert.notEqual(res.status, 0, `${option} ${JSON.stringify(value)} must be refused`);
+      assert.match(res.stderr, message);
+      assert.equal(fs.existsSync(outDir), false, `${option} ${JSON.stringify(value)}: nothing is written`);
+    }
+
+    // An IPv6 api address with a port and a bracketed relay host go through and reach both
+    // installers of the package.
+    const accepted = runNodeBuilder([
+      ...buildArgs,
+      '--api-server',
+      'https://[2001:db8::1]:21114',
+      '--relay-server',
+      '[2001:db8::1]:21117',
+    ]);
+    assert.equal(accepted.status, 0, accepted.stderr);
+    const entries = parseZipArchive(fs.readFileSync(path.join(outDir, OUTPUT_ZIP_NAME)));
+    for (const name of ['windows/install-rustdesk.ps1', 'linux/install-rustdesk-linux.sh']) {
+      const text = entries.find((e) => e.name === name).data.toString('utf8');
+      assert.ok(text.includes('https://[2001:db8::1]:21114'), `${name} carries the api address`);
+      assert.ok(text.includes('[2001:db8::1]:21117'), `${name} carries the relay address`);
+      assert.equal(text.includes('__RUSTDESK_API_SERVER__'), false, `${name} must not keep the api placeholder`);
+      assert.equal(text.includes('__RUSTDESK_RELAY_SERVER__'), false, `${name} must not keep the relay placeholder`);
+    }
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('15. A package without api and relay addresses is legal and warns about the console', () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'wz-comb-noapi-'));
+  try {
+    const outDir = path.join(tmpRoot, 'dist');
+    const dummyBin = path.join(tmpRoot, WIN_BINARY_NAME);
+    const dummyBuf = Buffer.from('NO_API_DUMMY');
+    fs.writeFileSync(dummyBin, dummyBuf);
+
+    const res = runNodeBuilder(
+      ['--out-dir', outDir, '--win-binary', dummyBin, '--expected-win-sha256', sha256(dummyBuf)],
+      REPO_ROOT,
+      { RUSTDESK_API_SERVER: '', RUSTDESK_RELAY_SERVER: '' },
+    );
+    assert.equal(res.status, 0, res.stderr);
+    assert.match(res.stderr, /WARNUNG: Keine Api-Server-Adresse gesetzt/);
+
+    // Both installers carry the empty values: the client derives the console and relay
+    // addresses from the rendezvous host, which is the single-host setup.
+    const entries = parseZipArchive(fs.readFileSync(path.join(outDir, OUTPUT_ZIP_NAME)));
+    for (const name of ['windows/install-rustdesk.ps1', 'linux/install-rustdesk-linux.sh']) {
+      const text = entries.find((e) => e.name === name).data.toString('utf8');
+      assert.equal(text.includes('__RUSTDESK_API_SERVER__'), false, `${name} must not keep the api placeholder`);
+      assert.equal(text.includes('__RUSTDESK_RELAY_SERVER__'), false, `${name} must not keep the relay placeholder`);
+    }
+    const winText = entries.find((e) => e.name === 'windows/install-rustdesk.ps1').data.toString('utf8');
+    assert.match(winText, /\$ApiServer\s*=\s*''/);
+    const linuxText = entries.find((e) => e.name === 'linux/install-rustdesk-linux.sh').data.toString('utf8');
+    assert.match(linuxText, /API_SERVER="\$\{RUSTDESK_API_SERVER:-\}"/);
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }

@@ -66,6 +66,20 @@ jetzt die neuen Töne, Texte und Raster.
   Windows-Installer trugen `1.0.0`, während die Fassung `1.0.1` heißt. Paket-
   und Manifest-Versionen stehen jetzt auf `1.0.1` (bzw. `1.0.1.0`); die
   winget-/scoop-Entwürfe bleiben bewusst beim Tagging-Zug.
+- **Kundenpaket verlor Konsolen- und Relay-Adresse** (Befund D des
+  Upstream-Audits): `rustdesk --config host=…,key=…` setzt im Client alle vier
+  Server-Felder und räumt die nicht mitgelieferten weg — der Windows-Installer
+  des Kundenpakets kannte `api-server`/`relay-server` aber gar nicht. Bei
+  getrenntem Konsolen-Host meldete sich das Gerät nie in der Wartungszentrale,
+  ohne Fehlermeldung (der Heartbeat schickt still ins Leere). Beide Installer
+  (Windows und Linux) nehmen jetzt optionale API-/Relay-Adressen entgegen
+  (`--api-server`/`--relay-server` bzw. `RUSTDESK_API_SERVER`/`RUSTDESK_RELAY_SERVER`
+  beim Paketbau), prüfen ihre Form (API: vollständige https-Adresse, Relay:
+  Host/IP mit optionalem Port), tragen sie **nach** dem `--config`-Schritt ein,
+  lesen sie zurück und nehmen sie in `new-device.txt` auf. Ohne Adressen bleibt
+  der Single-Host-Betrieb unverändert — der Builder warnt dann laut über die
+  fehlende Konsolen-Adresse. Drei Testsuiten prüfen Reihenfolge, Formen und
+  Warnung (`install-script`, `test-linux-installer` 10–11, `test-combined-package` 14–15).
 
 ---
 

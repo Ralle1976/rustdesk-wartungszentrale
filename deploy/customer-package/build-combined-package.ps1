@@ -7,6 +7,8 @@ param(
     [string] $PackageDir,
     [string] $Server,
     [string] $Key,
+    [string] $ApiServer,
+    [string] $RelayServer,
     [switch] $AllowDownload,
     [switch] $DryRun,
     [switch] $Help
@@ -33,6 +35,12 @@ if ($PSBoundParameters.ContainsKey('Server') -and $Server) {
 }
 if ($PSBoundParameters.ContainsKey('Key') -and $Key) {
     $env:RUSTDESK_KEY = $Key
+}
+if ($PSBoundParameters.ContainsKey('ApiServer') -and $ApiServer) {
+    $env:RUSTDESK_API_SERVER = $ApiServer
+}
+if ($PSBoundParameters.ContainsKey('RelayServer') -and $RelayServer) {
+    $env:RUSTDESK_RELAY_SERVER = $RelayServer
 }
 
 $nodeArgs = @($builderScript)

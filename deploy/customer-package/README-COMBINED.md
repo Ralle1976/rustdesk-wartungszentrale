@@ -47,6 +47,33 @@ Mit kontrolliertem Download (inkl. harter SHA-256-Pruefung vor dem Packen):
 node deploy/customer-package/build-combined-package.mjs --allow-download
 ```
 
+### Optionale API- und Relay-Server-Adressen
+
+Ohne diese Adressen leitet der Client Konsolen- (API) und Relay-Server selbst vom
+Rendezvous-Host ab — das ist der Single-Host-Betrieb. Laeuft die Wartungszentrale
+(API-Server) auf einem eigenen Host, muss die Adresse beim Bau mitgegeben werden,
+sonst erscheinen die Geraete nie in der Konsole (der Client baut aus einem nackten
+Hostnamen keine Heartbeat-URL):
+
+```bash
+node deploy/customer-package/build-combined-package.mjs \
+  --api-server https://konsolen-host.example.com:21114 \
+  --relay-server relay-host.example.com:21117
+```
+
+- `--api-server` (bzw. `RUSTDESK_API_SERVER`): **vollstaendige https-Adresse**
+  (`https://host[:port]`, auch `https://[IPv6]:port`) — der Client nutzt den Wert
+  unveraendert als Basis seiner Heartbeat-/Sysinfo-URLs.
+- `--relay-server` (bzw. `RUSTDESK_RELAY_SERVER`): Hostname oder IP-Adresse,
+  optional mit Port (`host[:port]`, `[IPv6]:port`) — kein Schema, kein Pfad.
+- Fehlt nur der Relay-Eintrag, bleibt der Relay-Pfad beim Rendezvous-Host. Fehlt
+  der API-Eintrag, warnt der Builder laut, weil Geraete dann nur in der Konsole
+  erscheinen, wenn deren API genau unter dem Rendezvous-Host laeuft.
+- Beide Werte landen nach dem `--config`-Schritt in den Clients (`--option
+  api-server` / `--option relay-server`), da `--config` nicht gesetzte
+  Server-Felder im Client zuruecksetzt. Die Installer lesen beide Werte danach
+  zurueck und nehmen sie in `new-device.txt` auf.
+
 PowerShell-Wrapper:
 
 ```powershell
@@ -77,6 +104,7 @@ Der Builder bricht hart mit Exit-Code ungleich `0` ab, sobald eine der folgenden
 - **NTFS-Case-Konflikt-Pruefung** ueber alle ZIP-Zielpfade
 - **Clean-Manifest-Pruefung**: keine `new-device.txt`, keine `.env`, keine Test-Dateien im ZIP
 - **Server-Werte-Pruefung**: Serveradresse und oeffentlicher Schluessel muessen gesetzt sein und die Form haben, die die Installer akzeptieren (Hostname oder IP-Adresse, optional mit Port; 44 Zeichen Base64)
+- **API-/Relay-Adress-Pruefung**: `--api-server` nur als vollstaendige https-Adresse, `--relay-server` nur als Host/IP mit optionalem Port; ein fehlender API-Eintrag erzeugt eine laute Warnung
 - **SHA-256-Verifikation** von `rustdesk-1.5.3-x86_64.exe` gegen `523ba0efbf62a21739961b62c7daaffb44d3da86139c546b364fd4e1333ed249`
 - **Deterministischer ZIP-Writer**: feste Zeitstempel und konsistente Kompression erzeugen bei identischen Eingaben einen byte-identischen SHA-256-Hash auf Windows, Linux und macOS.
 

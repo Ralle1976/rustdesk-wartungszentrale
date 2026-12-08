@@ -14,7 +14,8 @@ DOWNLOAD_BASE="https://github.com/rustdesk/rustdesk/releases/download/${VERSION}
 # server is worse than no client at all.
 SERVER="${RUSTDESK_SERVER:-__RUSTDESK_SERVER__}"
 KEY="${RUSTDESK_KEY:-__RUSTDESK_KEY__}"
-API_SERVER="${RUSTDESK_API_SERVER:-}"
+API_SERVER="${RUSTDESK_API_SERVER:-__RUSTDESK_API_SERVER__}"
+RELAY_SERVER="${RUSTDESK_RELAY_SERVER:-__RUSTDESK_RELAY_SERVER__}"
 
 DEVICE_TYPE="workstation"
 DRY_RUN=false
@@ -46,9 +47,10 @@ Optionen:
   --arch <arch>                 Architektur erzwingen: x86_64|aarch64
   --output <pfad>               Ausgabedatei (Standard: <script-dir>/new-device.txt)
   --bin-dir <pfad>              Paketverzeichnis (Standard: <script-dir>/bin)
-  --server <host>               Rendezvous-/Relay-Server ueberschreiben
+  --server <host>               Rendezvous-Server ueberschreiben
   --key <pubkey>                Public-Key ueberschreiben
-  --api-server <url>            Optionalen API-Server setzen
+  --api-server <url>            Optionalen API-Server setzen (vollstaendige https-Adresse)
+  --relay-server <host>         Optionalen Relay-Server ueberschreiben
   -h, --help                    Diese Hilfe anzeigen
 EOF
 }
@@ -112,6 +114,11 @@ parse_args() {
         API_SERVER="$2"
         shift 2
         ;;
+      --relay-server)
+        require_arg_value "$1" "$#"
+        RELAY_SERVER="$2"
+        shift 2
+        ;;
       -h|--help)
         usage
         exit 0
@@ -140,9 +147,24 @@ parse_args() {
   if [[ ! "$KEY" =~ ^[A-Za-z0-9+/]{43}=$ ]]; then
     die "Ungueltiger oeffentlicher Schluessel: erwartet werden 44 Zeichen Base64 (43 Zeichen plus '=')."
   fi
+  # Placeholders of an unpackaged source count as not set.
+  if [[ "$API_SERVER" =~ ^__RUSTDESK_[A-Z_]+__$ ]]; then
+    API_SERVER=""
+  fi
+  if [[ "$RELAY_SERVER" =~ ^__RUSTDESK_[A-Z_]+__$ ]]; then
+    RELAY_SERVER=""
+  fi
+  # The client uses the api-server value unchanged as the base of its heartbeat and sysinfo
+  # URLs: only a full https address reaches the console. A bare host would build an address
+  # the client cannot call, and the device would never appear in the console.
   if [[ -n "$API_SERVER" ]]; then
-    if [[ ! "$API_SERVER" =~ ^[A-Za-z0-9.-]+(:[0-9]{1,5})?$ ]] && [[ ! "$API_SERVER" =~ ^\[[0-9A-Fa-f:.]+\](:[0-9]{1,5})?$ ]]; then
-      die "Ungueltige API-Serveradresse: '$API_SERVER'."
+    if [[ ! "$API_SERVER" =~ ^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?$ ]] && [[ ! "$API_SERVER" =~ ^https://\[[0-9A-Fa-f:.]+\](:[0-9]{1,5})?$ ]]; then
+      die "Ungueltige API-Serveradresse: '$API_SERVER'. Erlaubt ist nur eine vollstaendige https-Adresse (https://host[:port])."
+    fi
+  fi
+  if [[ -n "$RELAY_SERVER" ]]; then
+    if [[ ! "$RELAY_SERVER" =~ ^[A-Za-z0-9.-]+(:[0-9]{1,5})?$ ]] && [[ ! "$RELAY_SERVER" =~ ^\[[0-9A-Fa-f:.]+\](:[0-9]{1,5})?$ ]]; then
+      die "Ungueltige Relay-Serveradresse: '$RELAY_SERVER'. Erlaubt sind Hostname oder IP-Adresse, optional mit Port."
     fi
   fi
 
@@ -503,8 +525,14 @@ write_device_report() {
   mkdir -p -- "$(dirname -- "$target")"
 
   local report
-  report="$(printf 'RustDesk-ID: %s\nGeraetetyp: %s\nPasswort: %s\nServer: %s\nEingerichtet: %s\n' \
-    "$id" "$device_label" "$password" "$SERVER" "$timestamp")"
+  report="$(printf 'RustDesk-ID: %s\nGeraetetyp: %s\nPasswort: %s\nServer: %s' \
+    "$id" "$device_label" "$password" "$SERVER")"
+  # Command substitution strips the trailing newline, so every appended line carries its own
+  # separator: the api line appears only when the package carries the address.
+  if [[ -n "$API_SERVER" ]]; then
+    report="${report}"$'\n'"API-Server: ${API_SERVER}"
+  fi
+  report="${report}"$'\n'"Eingerichtet: ${timestamp}"
 
   (
     umask 077
@@ -551,6 +579,9 @@ main() {
     if [[ -n "$API_SERVER" ]]; then
       printf '[Trockenlauf] API-Server: %s\n' "$API_SERVER"
     fi
+    if [[ -n "$RELAY_SERVER" ]]; then
+      printf '[Trockenlauf] Relay-Server: %s\n' "$RELAY_SERVER"
+    fi
     printf '[Trockenlauf] Ziel-Optionen:\n'
     printf '[Trockenlauf]   custom-rendezvous-server=%s\n' "$SERVER"
     printf '[Trockenlauf]   key=<konfiguriert>\n'
@@ -589,9 +620,15 @@ main() {
   printf 'Server eintragen: %s\n' "$SERVER"
   invoke_rustdesk --config "host=${SERVER},key=${KEY}" >/dev/null
 
+  # --config writes all four server fields of the client and clears the ones it does not
+  # carry, so the api and relay addresses go in afterwards or the client loses them again.
   if [[ -n "$API_SERVER" ]]; then
     printf 'API-Server eintragen: %s\n' "$API_SERVER"
     invoke_rustdesk --option api-server "$API_SERVER" >/dev/null
+  fi
+  if [[ -n "$RELAY_SERVER" ]]; then
+    printf 'Relay-Server eintragen: %s\n' "$RELAY_SERVER"
+    invoke_rustdesk --option relay-server "$RELAY_SERVER" >/dev/null
   fi
 
   # BSI OPS.1.2.5 A2: access to a user's desktop needs that user's consent. A server has no user.
@@ -633,6 +670,9 @@ main() {
   fi
   if [[ -n "$API_SERVER" ]]; then
     verify_option_with_retry "api-server" "$API_SERVER"
+  fi
+  if [[ -n "$RELAY_SERVER" ]]; then
+    verify_option_with_retry "relay-server" "$RELAY_SERVER"
   fi
 
   local id
