@@ -74,6 +74,14 @@ const BASH = resolveBash();
 // and it does not fail.
 const SKIP = BASH ? false : 'Kein bash.exe gefunden (Git Bash nicht installiert).';
 
+// Git Bash puts /ucrt64/bin:/usr/bin in front of every PATH it starts with, whatever the
+// caller put there. A mock that carries the name of a real tool (sha256sum, chmod) is
+// therefore never the one that runs, and the run would test the tool of the host instead of
+// the mock. Tests that depend on a mock winning that precedence run on the Linux job of CI.
+const SKIP_MOCK_PRECEDENCE = SKIP || (process.platform === 'win32'
+  ? 'Git Bash stellt /usr/bin vor jeden PATH; ein nachgebautes sha256sum kommt dort nicht zum Zug.'
+  : false);
+
 function toPosixPath(p) {
   if (process.platform !== 'win32') return p;
   return p.replace(/\\/g, '/').replace(/^([A-Za-z]):/, (_, drive) => `/${drive.toLowerCase()}`);
@@ -82,7 +90,10 @@ function toPosixPath(p) {
 function runBash(args, options = {}) {
   const res = spawnSync(BASH.cmd, [...BASH.prefixArgs, ...args], {
     encoding: 'utf8',
-    timeout: 15000,
+    // A full mock run (test 6/7) takes around ten seconds on a fast machine, and the same
+    // run next to two other suites takes longer than fifteen. The limit is a guard against
+    // a hang, not a target: it must not turn a loaded machine into a failure.
+    timeout: 60000,
     ...options,
   });
   if (res.error) {
@@ -96,18 +107,22 @@ function runWithMockPath(scriptPath, scriptArgs, mockBinDir, extraEnv = {}) {
   const posixScript = toPosixPath(scriptPath);
   // Behind the mocks comes the toolbox instead of the host PATH, see helpers/hermetic-path.mjs.
   const toolbox = pathWithoutRustdesk();
-  const searchPath = toolbox === null ? `${posixMockBin}:$PATH` : `${posixMockBin}:${toolbox}`;
+  // The search path goes into the environment, never into an argument: Git Bash rewrites an
+  // argument that names a list of directories on the way from Windows into its own form, and
+  // the rewritten list is one no shell can search ("exec: bash: not found"). Windows joins a
+  // PATH with ';', POSIX with ':'; Git Bash converts the value on startup by itself.
+  const searchPath = process.platform === 'win32'
+    ? [mockBinDir, toolbox, process.env.PATH].filter(Boolean).join(';')
+    : [posixMockBin, toolbox === null ? process.env.PATH : toolbox].join(':');
   const env = {
     ...process.env,
+    PATH: searchPath,
     RUSTDESK_WAIT_RETRIES: '2',
     RUSTDESK_WAIT_INTERVAL: '0',
     ...extraEnv,
     MOCK_BIN: posixMockBin,
   };
-  return runBash(
-    ['-c', 'export PATH="$1"; shift; exec bash "$1" "${@:2}"', 'test-runner', searchPath, posixScript, ...scriptArgs],
-    { env },
-  );
+  return runBash([posixScript, ...scriptArgs], { env });
 }
 
 function writeExecutableStub(dir, name, content) {
@@ -460,7 +475,7 @@ test('5. Checksum mismatch aborts immediately before apt-get/dpkg/rustdesk', { s
   }
 });
 
-test('6. Full mock runs (workstation vs server), unique 20-char passwords, chmod 600, and readback-mismatch abort', { skip: SKIP }, () => {
+test('6. Full mock runs (workstation vs server), unique 20-char passwords, chmod 600, and readback-mismatch abort', { skip: SKIP_MOCK_PRECEDENCE }, () => {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'rd-full-'));
   try {
     // 6a. Workstation run

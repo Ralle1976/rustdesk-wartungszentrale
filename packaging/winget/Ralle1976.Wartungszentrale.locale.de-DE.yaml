@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
+# The locale manifest: the words a reader sees in `winget show`. German is the default locale; further
+# languages go into their own .locale.<tag>.yaml next to this file.
+PackageIdentifier: Ralle1976.Wartungszentrale
+PackageVersion: 1.0.0
+PackageLocale: de-DE
+Publisher: Ralle1976
+PublisherUrl: https://github.com/Ralle1976
+PublisherSupportUrl: https://github.com/Ralle1976/rustdesk-wartungszentrale/issues
+PackageName: RustDesk Wartungszentrale
+PackageUrl: https://github.com/Ralle1976/rustdesk-wartungszentrale
+License: Apache-2.0
+LicenseUrl: https://github.com/Ralle1976/rustdesk-wartungszentrale/blob/main/LICENSE
+Copyright: Copyright (c) Ralle1976
+ShortDescription: Selbstgehostete Verwaltungsschicht und 1-Klick-Ausrollung für RustDesk
+Description: >-
+  Ergänzt den offenen RustDesk-Server (hbbs/hbbr) um die Teile, die sonst der Pro-Edition vorbehalten sind:
+  Geräteverwaltung, ein hash-verkettetes Audit-Ledger, Passkey- und OIDC-Anmeldung mit Rollen, und
+  vorkonfigurierte Installer für Windows und Linux, die Endkunden ohne Server-Keys und ohne Skripte ausrollen.
+  Diese Anwendung ist Variante 1 (Wartung-Spontan.exe): ohne Administratorrechte, ohne Installation, jede
+  eingehende Sitzung muss am Gerät bestätigt werden.
+Moniker: wartungszentrale
+Tags:
+  - rustdesk
+  - fernwartung
+  - remote-support
+  - remote-desktop
+  - self-hosted
+  - audit
+  - webauthn
+  - it-support
+ReleaseNotesUrl: https://github.com/Ralle1976/rustdesk-wartungszentrale/blob/main/CHANGELOG.md
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

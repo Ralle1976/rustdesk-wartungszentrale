@@ -1,0 +1,175 @@
+# Changelog
+
+Alle nennenswerten Änderungen an diesem Projekt. Format nach
+[Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionierung nach
+[Semantic Versioning](https://semver.org/lang/de/).
+
+Die Lizenz ist Apache-2.0 für die Eigenentwicklung; die unveränderten
+AGPL-3.0-Kerne (RustDesk Client & Server) stehen in
+[`THIRD_PARTY_LICENSES/`](THIRD_PARTY_LICENSES/) und [`NOTICE`](NOTICE).
+
+---
+
+## [1.0.0] – 2026-12-08
+
+Erste öffentliche Fassung. Der Umfang ist die selbstgehostete Verwaltungsschicht
+(„eigene Pro-Alternative“) **plus** die Ausrollwerkzeuge für Endkunden — in einem
+Repository, aus einem Guss.
+
+### Hinzugefügt
+
+#### Konsole (`console/`, Apache-2.0)
+
+- **Geräte-API** für den unveränderten RustDesk-Client: `/api/heartbeat`,
+  `/api/sysinfo`, `/api/audit/conn`, `/api/audit/file`, `/api/audit/alarm`,
+  `/api/herkunft`.
+- **Anmeldung ohne Passwort**: Passkey (WebAuthn) mit mehreren Schlüsseln je Person
+  und **OIDC-Domain-SSO** (Entra ID, ADFS, Keycloak) inkl. Gruppen-Zuordnung.
+- **Rollenmodell** `owner`, `admin`, `technician`, `observer`; Mandantentrennung
+  über die Zonen `kunden` und `intern`.
+- **Manipulationssicheres Audit-Ledger**: hash-verkettete Einträge
+  (`ledger_entry`) mit externem Anker-Volume, Export und Verifikations-Endpunkt.
+- **Seiten** `/geraete`, `/audit`, `/benutzer`, `/server`, `/anmeldung`,
+  `/einrichtung`, `/wiederherstellung`.
+- **WebXR-Steuerpult `/steuerpult`**: 3D-Schreibtisch mit deutscher
+  QWERTZ-Tastatur, Trackpad, Monitorumschaltung und RustDesk-Protokoll-Transport
+  (Leitung halten, Wiederaufbau, Trennen).
+- **CLI** (`console/src/cli`) für Personen, Geräte, Verbindungen und Anker.
+- **Barrierefreiheit**: Skip-Link, sichtbarer Fokusring, `prefers-reduced-motion`,
+  kontrastgeprüfte Tokens; keine Inline-Styles (strikte CSP).
+
+#### Server-Stack (`deploy/rustdesk-server/`, Apache-2.0-Wrapper um AGPL-3.0-Kern)
+
+- **From-Source-Bau** von `hbbs`/`hbbr` `v1.1.16` über
+  [`deploy/rustdesk-server/build/`](deploy/rustdesk-server/build/): `build.sh`
+  klont das Tag, **prüft Server- und `hbb_common`-Commit gegen
+  [`pins.txt`](deploy/rustdesk-server/build/pins.txt)** und baut ohne jeden
+  Build-Time-Patch. Damit ist der ausgelieferte Server der Server dieser Version.
+- **Zwei-Instanzen-Trennung** (`kunden` / `intern`) mit eigenen Schlüsseln.
+- **Key-Backup mit Restore-Test** (`backup-keys.sh`, `restore-test.sh`): der
+  Restore startet ein Wegwerf-Relay ohne Netz und muss denselben Schlüssel melden.
+- **Relay-Missbrauchs-Alarme** (`alerts/`): Timer, Cooldown und Webhook für
+  abgewiesene Relay-Anmeldungen, blockierte Adressen und doppelte Geräte-IDs.
+  Eine beschädigte Cooldown-Datei gilt als „kein Cooldown“ statt als Dauerfeuer.
+- **Konsole als Container-Stack** ([`deploy/console-stack/`](deploy/console-stack/)):
+  Compose mit PostgreSQL, getrennten Hosts für Konsole und Geräte-API
+  (`CONSOLE_HOST` ≠ `DEVICE_API_HOST`) und DB-Härtung.
+
+#### Native Windows 1-Klick-Installer (`deploy/one-click-windows/`, Apache-2.0)
+
+- **C++17-Win32-GUI ohne PowerShell/CMD**; Konfiguration und optional der Client
+  liegen als PE-Ressourcen (`RT_RCDATA`) in der EXE. Endkunden tippen weder
+  Serveradresse noch Schlüssel ab.
+- **Drei Varianten**: `Wartung-Spontan.exe` (ohne Adminrechte, jede Sitzung muss
+  bestätigt werden), `Wartung-Festzugang-Arbeitsplatz.exe` und
+  `Wartung-Festzugang-Server.exe` (je 1× UAC, Dienst).
+- **BSI-OPS.1.2.5-Härtung** mit Readback aller gesetzten Werte; 20-stelliges
+  Zufallspasswort aus `BCryptGenRandom`; `new-device.txt` schreibgeschützt über
+  SDDL (`SYSTEM` + `Administratoren`).
+- **Builder** ([`deploy/one-click-builder/`](deploy/one-click-builder/)): prüft
+  Betreiber-Eingaben, injiziert Server, Key, **Relay- und API-Server-Adresse**
+  und bettet auf Wunsch den SHA-256-geprüften Original-Client `1.5.3` ein;
+  schreibt `SHA256SUMS.txt`.
+
+#### Linux & Kombi-Paket (`deploy/customer-package/`, Apache-2.0)
+
+- **Linux-1-Klick** für Ubuntu/Debian, Fedora/RHEL, openSUSE und Arch auf
+  `x86_64`/`aarch64`, mit fest verankerten Prüfsummen und Härtung + Readback.
+- **Ein kombiniertes Kundenpaket für Windows *und* Linux**
+  (`build-combined-package.mjs`): ein ZIP mit beiden Installern, erzeugt mit
+  deterministischem Writer (byte-identischer SHA-256 bei gleichen Eingaben).
+- **Harte Gates vor dem Packen**: CRLF-Prüfung für `.cmd`/`.ps1`, NTFS-Case-Konflikte,
+  Clean-Manifest (kein `new-device.txt`, keine `.env`, keine Tests im ZIP),
+  Prüfung von Serveradresse und öffentlichem Schlüssel auf die Form, die **beide**
+  Installer akzeptieren.
+- **Die Wrapper besitzen den Gerätetyp**: ein durchgereichtes `--type` wird vor
+  `sudo` abgelehnt, statt den Typ still zu überschreiben.
+
+#### Mobile Provisionierung (`deploy/client-setup/`, Apache-2.0)
+
+- **Offline-QR-Generator** (`make-setup-qr.mjs`) für den inoffiziellen
+  `config=<reversed URL-safe Base64 JSON>`-Vertrag des offiziellen Clients:
+  Android und iOS übernehmen Server, Relay, API und Ed25519-Key per **einem Scan**.
+
+#### Dokumentation & Betrieb
+
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Gesamtbild mit Mermaid-Diagramm.
+- [`docs/INSTALLATION_ONECLICK.md`](docs/INSTALLATION_ONECLICK.md) — Bau, Härtung
+  und Authenticode-Signatur.
+- [`docs/SSO_AND_ENTERPRISE_ADMIN.md`](docs/SSO_AND_ENTERPRISE_ADMIN.md) — RBAC & OIDC.
+- [`docs/SUPPORT_HANDBUCH.md`](docs/SUPPORT_HANDBUCH.md) — Entscheidungsmatrix & Playbook.
+- [`docs/ausfallplan.md`](docs/ausfallplan.md) — Notfall-Runbook.
+- [`docs/vertrags-checkliste.md`](docs/vertrags-checkliste.md) — DSGVO-/TOM-/AVV-Arbeitshilfe
+  (ausdrücklich keine Rechtsberatung).
+- [`packaging/`](packaging/) — **Entwürfe** für winget- und scoop-Manifeste.
+- [`docs/showcase/`](docs/showcase/) — Social-Preview und Demo-Ablauf mit Screenshots.
+
+### Sicherheit
+
+- **Web-Wiederherstellung ist standardmäßig geschlossen**; öffentliche
+  Einrichtungs-Links werden nicht mehr angezeigt.
+- **Trennung von Konsole und Geräte-API** über getrennte Host-Header, damit die
+  Proxys nicht ineinandergreifen.
+- **Kein Geheimnis im Image-Bau**: Der Server wird aus öffentlichem Quellcode ohne
+  `COMMON_PATCH` gebaut — das offizielle Docker-Image ersetzt vor dem Bau
+  `src/common.rs` durch ein nicht einsehbares GitHub-Geheimnis.
+- **Zero-Leak-Gate** ([`scripts/zero-leak-check.mjs`](scripts/zero-leak-check.mjs)):
+  prüft Working Tree **und** vollständige Git-Historie auf Schlüssel, Tokens,
+  private Hosts/IP-Bereiche, absolute Benutzerpfade und Binärartefakte.
+
+### Behoben (in dieser Fassung enthalten)
+
+- **Windows-Installer startete nicht**: PowerShell 5.1 las `"*$sid:(F)"` als
+  Variable mit Scope-/Laufwerkspräfix und verwarf das ganze Skript. Die Klammern
+  `"*${sid}:(F)"` beenden den Namen.
+- **Gerätetyp ließ sich überstimmen**: ein durchgereichtes `--type` an einen
+  Wrapper wurde still angewendet; die Wrapper brechen jetzt ab.
+- **Paket mit unbrauchbaren Serverwerten**: Builder und Windows-Installer prüfen
+  Adresse und Key auf dieselbe Form wie der Linux-Installer, bevor etwas entsteht.
+- **Testlücke in der Anleitung**: der dokumentierte Befehl `node --test deploy/customer-package/tests/*.test.mjs`
+  traf nur `install-script.test.mjs`; die Suiten `test-combined-package.mjs` und `test-linux-installer.mjs`
+  liefen nie mit. `README.md` nennt jetzt alle drei.
+- **Linux-Installersuite auf Windows**: der PATH wurde POSIX-verkettet an Git Bash
+  übergeben, worauf `exec: bash: not found` folgte. Der Suchpfad geht jetzt über
+  die Umgebung; der eine Test, der einen Mock vor ein echtes Werkzeug legen muss,
+  wird auf Windows mit Begründung übersprungen und läuft im Linux-Job.
+- **`deploy/rustdesk-server/build/` fehlte** im öffentlichen Repository, obwohl
+  `README.md`, `docs/ARCHITECTURE.md` und das Server-README darauf verweisen. Ein
+  unverankertes `build/` in `.gitignore` hatte den Ordner verschluckt.
+- **Alarme bei beschädigter Cooldown-Datei** lösten Dauerfeuer aus statt Ruhe.
+
+### Bekannte Grenzen
+
+- Die Konsole ersetzt RustDesk Server Pro **nicht** in jedem Detail; was fehlt,
+  steht in [`console/README.md`](console/README.md).
+- Die ausgelieferten EXEs sind **nicht signiert**, solange Sie sie nicht selbst mit
+  `signtool.exe` und einem eigenen Zertifikat signieren
+  ([`docs/INSTALLATION_ONECLICK.md`](docs/INSTALLATION_ONECLICK.md)).
+- Die winget-/scoop-Manifeste unter `packaging/` sind **Entwürfe**: Prüfsummen und
+  Release-URLs werden erst beim Tagging gesetzt.
+- Die Linux-Installersuite prüft gegen simulierte Systemwerkzeuge. Ein Lauf auf
+  echter Hardware steht für die aktuelle Fassung aus.
+- **Der CI-Lauf nennt weiterhin nur eine der drei Kundenpaket-Suiten.** `.github/workflows/ci.yml` ließ
+  sich mit den vorhandenen Zugangsdaten nicht ändern (dem Token fehlt der Bereich `workflow`). Der Schritt
+  muss auf dem Server mit einem passenden Token ersetzt werden:
+
+  ```yaml
+  - name: Run Customer Package & Hardening Tests
+    run: |
+      node --test --test-concurrency=1 \
+        deploy/customer-package/tests/install-script.test.mjs \
+        deploy/customer-package/tests/test-combined-package.mjs \
+        deploy/customer-package/tests/test-linux-installer.mjs
+  ```
+
+---
+
+## Format für die Zukunft
+
+```text
+## [x.y.z] – JJJJ-MM-TT
+### Hinzugefügt | Geändert | Veraltet | Entfernt | Behoben | Sicherheit
+```
+
+Ein Eintrag nennt das Problem und die Wirkung, nicht nur die Datei. Was nicht
+geprüft wurde, steht unter „Bekannte Grenzen“.

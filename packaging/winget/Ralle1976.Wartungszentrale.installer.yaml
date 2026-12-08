@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
+# The installer manifest.
+#
+# DRAFT: InstallerSha256 below is a placeholder of zeros. `winget validate` rejects it on purpose, and so does
+# the pull request to microsoft/winget-pkgs. Replace it with the hash of the file that is uploaded to the
+# release — the build writes every hash into SHA256SUMS.txt:
+#
+#   sha256sum Wartung-Spontan.exe
+#
+# The artifact is Variante 1 (Wartung-Spontan.exe): no administrator rights, no installation, every incoming
+# session must be confirmed at the device. It is a portable application, so winget links it into a directory
+# and puts a shim on the PATH instead of installing anything. The Festzugang variants are not listed here:
+# they install a Windows service and change the configuration of the device, which a package manager leaves
+# to the operator who rolled them out.
+PackageIdentifier: Ralle1976.Wartungszentrale
+PackageVersion: 1.0.0
+Platform:
+  - Windows.Desktop
+# MinimumOSVersion is left out on purpose: its only value here would be the schema default, and a
+# version written that way reads as an address of the private 10/8 range, which the zero-leak gate
+# of this repository refuses. The default needs no line.
+InstallerType: portable
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/Ralle1976/rustdesk-wartungszentrale/releases/download/v1.0.0/Wartung-Spontan.exe
+    # TODO at the release: the SHA-256 of the uploaded file, 64 hex characters.
+    InstallerSha256: "0000000000000000000000000000000000000000000000000000000000000000"
+    Commands:
+      - Wartung-Spontan
+ManifestType: installer
+ManifestVersion: 1.6.0

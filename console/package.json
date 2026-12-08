@@ -10,6 +10,8 @@
     "test": "npm run generate && vitest run --project unit",
     "test:db": "npm run generate && vitest run --project db",
     "test:e2e": "npm run generate && next build && playwright test",
+    "showcase:preview": "node scripts/render-social-preview.mjs",
+    "showcase:shots": "node scripts/showcase-shots.mjs",
     "lint": "eslint .",
     "cli": "tsx src/cli/main.ts"
   },

@@ -6,7 +6,10 @@ node_modules/
 /out/
 
 # production
-build/
+# Anchored to the root on purpose: an unanchored build/ also hides
+# deploy/rustdesk-server/build/, the pinned from-source recipe that README.md
+# and docs/ARCHITECTURE.md tell the reader to follow.
+/build/
 dist/
 
 # misc

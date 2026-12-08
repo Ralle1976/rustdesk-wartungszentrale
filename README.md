@@ -86,7 +86,10 @@ node deploy/one-click-builder/build-oneclick.mjs `
 node --test deploy/one-click-builder/tests/*.test.mjs
 
 # 3. Kundenpaket- & Hardening-Tests
-node --test deploy/customer-package/tests/*.test.mjs
+node --test `
+  deploy/customer-package/tests/install-script.test.mjs `
+  deploy/customer-package/tests/test-combined-package.mjs `
+  deploy/customer-package/tests/test-linux-installer.mjs
 
 # 4. QR-Setup Tests
 npm --prefix deploy/client-setup ci
@@ -95,6 +98,8 @@ npm --prefix deploy/client-setup test
 # 5. Öffentliches Zero-Leak-Gate (Working Tree & Git-Historie)
 node scripts/zero-leak-check.mjs --worktree --history
 ```
+
+> **Hinweis zu Windows:** `test-linux-installer.mjs` läuft großenteils auch mit Git Bash. Der eine Test, der einen nachgebauten `sha256sum` vor den echten legen muss, wird auf Windows übersprungen: Git Bash stellt `/usr/bin` bei jedem Start vor jeden PATH, ein Mock kommt dort nicht zum Zug. Dieser Test läuft im Linux-Job der CI (`verify-linux`).
 
 ---
 

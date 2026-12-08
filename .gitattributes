@@ -16,6 +16,9 @@ Dockerfile text eol=lf
 *.prisma text eol=lf
 # Verbatim copy of the upstream licence file.
 RustDesk-LICENCE.txt text eol=lf
+# build/build.sh compares the pinned commits with awk. A carriage return at the end of a line would
+# become part of the compared commit and make every pin check fail on a Windows checkout.
+deploy/rustdesk-server/build/pins.txt text eol=lf
 
 # Windows scripts are run by cmd.exe and PowerShell.
 *.cmd text eol=crlf

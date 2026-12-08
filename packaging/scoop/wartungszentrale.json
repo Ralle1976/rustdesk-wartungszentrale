@@ -1,0 +1,30 @@
+{
+  "$schema": "https://raw.githubusercontent.com/ScoopInstaller/Scoop/master/schema.json",
+  "version": "1.0.0",
+  "description": "Selbstgehostete Verwaltungsschicht und 1-Klick-Ausrollung für RustDesk (Variante 1, ohne Administratorrechte)",
+  "homepage": "https://github.com/Ralle1976/rustdesk-wartungszentrale",
+  "license": "Apache-2.0",
+  "notes": [
+    "Dies ist Variante 1 (Spontan): keine Administratorrechte, keine Installation, jede eingehende Sitzung muss am Gerät bestätigt werden.",
+    "Die EXE im Release ist auf einen Betreiber-Server vorkonfiguriert. Für einen eigenen Server baut man sie mit deploy/one-click-builder/.",
+    "DRAFT: Der Hash unten ist ein Platzhalter. Er wird beim Tagging durch den Wert aus SHA256SUMS.txt ersetzt."
+  ],
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/Ralle1976/rustdesk-wartungszentrale/releases/download/v1.0.0/Wartung-Spontan.exe",
+      "hash": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  },
+  "bin": [["Wartung-Spontan.exe", "wartung-spontan"]],
+  "shortcuts": [["Wartung-Spontan.exe", "RustDesk Wartungszentrale"]],
+  "checkver": {
+    "github": "https://github.com/Ralle1976/rustdesk-wartungszentrale"
+  },
+  "autoupdate": {
+    "architecture": {
+      "64bit": {
+        "url": "https://github.com/Ralle1976/rustdesk-wartungszentrale/releases/download/v$version/Wartung-Spontan.exe"
+      }
+    }
+  }
+}

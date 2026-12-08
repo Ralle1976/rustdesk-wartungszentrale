@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.version.1.6.0.schema.json
+# The version manifest, one of the three files that make a winget package. It names the package and the
+# version; the installer manifest names the file, the locale manifest names the words a reader sees.
+# Publish the three together, or `winget install --manifest` reads only some of them.
+PackageIdentifier: Ralle1976.Wartungszentrale
+PackageVersion: 1.0.0
+DefaultLocale: de-DE
+ManifestType: version
+ManifestVersion: 1.6.0
