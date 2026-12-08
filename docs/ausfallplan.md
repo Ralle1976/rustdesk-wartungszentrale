@@ -64,7 +64,7 @@ Verbindliches Notfall-Handbuch für Betrieb und Support der **RustDesk Wartungsz
 
 ### Passkey verloren (Eigentümer oder Admin)
 1. Bei Verdacht auf Diebstahl: Konto sofort durch einen anderen Admin unter `/benutzer` sperren lassen.
-2. Eigentümer (`owner`): Über `/wiederherstellung` einen der beim Bootstrap gesicherten Einmal-Wiederherstellungscodes eingeben und sofort einen neuen Passkey unter `/einrichtung` registrieren.
+2. Eigentümer (`owner`): Die Web-Wiederherstellung ist standardmäßig geschlossen (`ALLOW_WEB_RECOVERY=0` → `/wiederherstellung` antwortet mit 404). Kurzzeitig freischalten: per SSH in `deploy/console-stack/.env` `ALLOW_WEB_RECOVERY=1` setzen und die Konsole neu starten. Dann einen der beim Bootstrap gesicherten Einmal-Wiederherstellungscodes unter `/wiederherstellung` eingeben, sofort einen neuen Passkey unter `/einrichtung` registrieren und danach den Wert wieder auf `0` schließen.
 3. Andere Rollen (`admin`, `technician`, `observer`): Ein Admin setzt die Passkeys unter `/benutzer` zurück und händigt ein neues 15-Minuten-Einrichtungswort aus.
 
 ### Mitarbeiter-Austritt (Checkliste)

@@ -29,7 +29,7 @@ jetzt die neuen Töne, Texte und Raster.
   Zeile schließt bündig an der Kante. Die rein dekorativen Pillen je Eintrag
   sind entfernt; der Mandant in der Geräteliste sitzt ab 721 px auf
   Textzeilenhöhe, am Telefon bleibt die große Touch-Höhe.
-- **Telefon-Tastatur mit festen Halbreihen**: unter 520 px bricht die Tastatur
+- **Telefon-Tastatur mit festen Halbreihen**: unter 720 px bricht die Tastatur
   nicht mehr frei um, sondern teilt sich in Sieben-Spalten-Reihen; die
   Leertaste erhält drei Spalten, die Pfeiltasten eine eigene Zeile, die
   Maustasten reichen bis zur Außenkante.
@@ -57,6 +57,15 @@ jetzt die neuen Töne, Texte und Raster.
   Kundenpaket-Suiten bereits aus (`install-script`, `test-combined-package`,
   `test-linux-installer`); die Notiz über eine unmögliche Workflow-Änderung
   beschrieb einen Stand, der inzwischen überholt ist.
+- **Die Konsole hatte kein eigenes Tor**: die CI prüfte Kundenpaket, Client-Setup
+  und Windows-Bau, aber keine der 65 Unit- und Datenbank-Suiten der Konsole,
+  ihren ESLint und den Production-Build. Der neue Job `verify-console` führt
+  dieses Quartett bei jedem Push und Pull-Request aus; lokal folgen dieselben
+  Befehle der Contribution-Anleitung und dem README.
+- **Versionsfelder ohne Bezug zur Release-Reihe**: die Konsole trug `0.1.0`, die
+  Windows-Installer trugen `1.0.0`, während die Fassung `1.0.1` heißt. Paket-
+  und Manifest-Versionen stehen jetzt auf `1.0.1` (bzw. `1.0.1.0`); die
+  winget-/scoop-Entwürfe bleiben bewusst beim Tagging-Zug.
 
 ---
 

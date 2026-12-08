@@ -7,6 +7,34 @@ on:
     branches: [main]
 
 jobs:
+  verify-console:
+    name: Console Suites & Production Build (Linux)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: console
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit Tests (no database)
+        run: npm test
+
+      - name: Database Tests (throwaway PostgreSQL on port 54329)
+        run: npm run test:db
+
+      - name: Production Build
+        run: npm run build
+
   verify-linux:
     name: Zero-Leak Gate & Node Suites (Linux)
     runs-on: ubuntu-latest

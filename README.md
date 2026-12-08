@@ -37,6 +37,8 @@ Dieses Repository liefert die **vollständige, selbstgehostete Verwaltungsschich
 
 *(Hinweis: Das frühere Gedankenexperiment `rustdesk-vr-konzept` zu nativen Headset-Clients ist eine separate, unumgesetzte Studie; die tatsächlich entwickelte VR-Fernsteuerung ist das WebXR-Steuerpult `/steuerpult` innerhalb von `console/`.)*
 
+*(Namenslogik bei den Festzugang-EXEs: `Wartung-Festzugang-Setup.exe` ist der unbehandelte C++-Stub aus dem CMake-Bau; die ausgerollten Dateien heißen `Wartung-Festzugang-Arbeitsplatz.exe` bzw. `-Server.exe`, weil der Builder Profil und Konfiguration einprägt.)*
+
 ---
 
 ## Client-Varianten im Überblick
@@ -97,6 +99,14 @@ npm --prefix deploy/client-setup test
 
 # 5. Öffentliches Zero-Leak-Gate (Working Tree & Git-Historie)
 node scripts/zero-leak-check.mjs --worktree --history
+
+# 6. Konsole: Lint, Unit-Suiten, Datenbank-Suiten (wegwerfbares PostgreSQL)
+#    und Production-Build — derselbe Fünfschritt läuft im CI-Job "verify-console"
+npm --prefix console ci
+npm --prefix console run lint
+npm --prefix console test
+npm --prefix console run test:db
+npm --prefix console run build
 ```
 
 > **Hinweis zu Windows:** `test-linux-installer.mjs` läuft großenteils auch mit Git Bash. Der eine Test, der einen nachgebauten `sha256sum` vor den echten legen muss, wird auf Windows übersprungen: Git Bash stellt `/usr/bin` bei jedem Start vor jeden PATH, ein Mock kommt dort nicht zum Zug. Dieser Test läuft im Linux-Job der CI (`verify-linux`).
@@ -112,6 +122,7 @@ node scripts/zero-leak-check.mjs --worktree --history
 - **[`docs/SSO_AND_ENTERPRISE_ADMIN.md`](docs/SSO_AND_ENTERPRISE_ADMIN.md)** — RBAC-Rollen & OIDC Domain-SSO (Entra ID, ADFS, Keycloak)
 - **[`docs/ausfallplan.md`](docs/ausfallplan.md)** — Notfall- & Wiederherstellungs-Runbook (Server, Konsole, Key-Rotation, Passkey)
 - **[`docs/vertrags-checkliste.md`](docs/vertrags-checkliste.md)** — DSGVO-/TOM-/AVV-Checkliste (Arbeitshilfe vor Produktivbetrieb)
+- **[`docs/upstream-client-audit.md`](docs/upstream-client-audit.md)** — Lese-Audit des offiziellen Clients `1.5.3` (Bug #17131, Härtungs- und Enrollment-Flags)
 - **[`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md)** & **[`NOTICE`](NOTICE)** — Urheberschaft (`@Ralle1976`, Apache-2.0) & RustDesk AGPL-3.0
 
 ### Code & Deployment

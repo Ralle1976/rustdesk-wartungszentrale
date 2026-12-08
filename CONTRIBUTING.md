@@ -19,6 +19,13 @@ node scripts/zero-leak-check.mjs --worktree --history
 node --test deploy/customer-package/tests/*.test.mjs
 node --test deploy/one-click-builder/tests/*.test.mjs
 npm --prefix deploy/client-setup test
+
+# Console suites (the CI job "verify-console" runs the same five commands):
+npm --prefix console ci
+npm --prefix console run lint
+npm --prefix console test          # unit suites, no database needed
+npm --prefix console run test:db   # database suites on a throwaway PostgreSQL
+npm --prefix console run build     # production build
 ```
 
 On Windows with MSVC / CMake:
