@@ -320,7 +320,7 @@ const ANCHOR_REGION_IDS: readonly string[] = [
   'left-device-ws-buchhaltung-04',
   'left-device-srv-db-replica-02',
   'right-qa-ctrl-alt-del',
-  'right-qa-restart-service',
+  'right-qa-lock',
   'desk-key-KeyQ',
   'desk-monitor-2',
   'center-monitor-3',
@@ -430,9 +430,10 @@ export function createXrDesk(options: XrDeskOptions): XrDesk {
   }
 
   // The offscreen pictures of the panels, made once. A panel is painted again only when what it shows has changed.
+  // The full anisotropy of the card: the cap at 4 blurred the rows of the panels at the flat angle of the room.
   const { contexts, textures } = createPanelCanvases(
     window.devicePixelRatio,
-    Math.min(4, renderer.capabilities.getMaxAnisotropy()),
+    renderer.capabilities.getMaxAnisotropy(),
   );
 
   const floorCanvas = document.createElement('canvas');
@@ -691,10 +692,6 @@ export function createXrDesk(options: XrDeskOptions): XrDesk {
             lastAction = `${chord} — ${inputOutcome(session)}`;
             appendAudit(`${chord}: ${inputOutcome(session)}`, session.status === 'online' ? 'ok' : 'warn');
           }
-        } else if (action.action === 'restart-service') {
-          // No command exists for this: the view says so instead of reporting a restart that never ran.
-          lastAction = `Dienst-Neustart nicht ausgeführt: kein Neustart-Befehl für ${dev.hostname} hinterlegt`;
-          appendAudit(`Neustart nicht ausgeführt (${dev.activeService})`, 'warn');
         } else if (action.action === 'disconnect') {
           const lineUp = session.status !== 'offline';
           lastAction = lineUp ? 'Sitzung getrennt' : 'Nichts zu trennen: keine Sitzung verbunden';

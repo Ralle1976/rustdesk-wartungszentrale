@@ -22,7 +22,7 @@ export function inputOutcome(session: DeskSession): string {
 
 // The same truth in a few words, for the line above the protocol panel.
 export function sessionNote(session: DeskSession): string {
-  if (session.readOnly) return 'Nur lesen · Fernsteuerung ist für Ihre Rolle gesperrt';
+  if (session.readOnly) return 'Nur lesen · Eingaben werden nicht gesendet';
   if (!session.hasGateway) return 'Keine Sitzung · Eingaben werden nicht gesendet';
   if (session.status === 'online') return 'Sitzung verbunden · Eingaben gehen an die Sitzung';
   if (session.status === 'connecting' || session.status === 'reconnecting') return 'Verbindung wird aufgebaut · Eingaben warten';

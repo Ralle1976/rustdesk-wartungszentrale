@@ -114,11 +114,18 @@
   gap: 0.7rem;
 }
 
+/* The head of the room is one row: title, the state of the far machine, the views and the way into the headset
+   stand beside each other and wrap only where the width runs out. A line of its own per layer made the head
+   half of the screen, and the bar of the views ended a few pixels before the button of the row above it. */
 .xrHeader {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 1rem;
+  gap: 0.5rem 0.9rem;
+}
+
+.xrHeader .studioButtonPrimary {
+  margin-left: auto;
 }
 
 .xrTitle {
@@ -166,13 +173,10 @@
   color: #f87171;
 }
 
-/* A line of its own under the readouts of the state, starting where they start; named as what it is, because
-   between them the views read as two more of them. */
+/* The views carry their name, because between them the pills of the state read as two more of them. */
 .presetBar {
-  grid-column: 2 / -1;
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-start;
   align-items: center;
   gap: 0.35rem;
 }

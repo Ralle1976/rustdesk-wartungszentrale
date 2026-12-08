@@ -72,17 +72,18 @@ test('steuerpult_theRoomAsItRendersAndAnswersHonestly', async ({ browser }) => {
   expect(loadedFaces, 'IBM Plex faces loaded').toBeGreaterThanOrEqual(2);
   await shoot(page, VR_DIR, 'steuerpult', ROOM);
 
-  // The restart button has no command behind it: the room has to say so instead of reporting a restart.
+  // The lock button sends the chord of the keyboard: the room names the chord and what became of it on the line.
   const canvas = page.locator('.xr-desk-canvas');
   await canvas.scrollIntoViewIfNeeded();
+  await expect(page.locator('.desk-transport')).toHaveAttribute('data-status', 'online', { timeout: 30_000 });
   const anchors = await settledAnchors(page, canvas);
-  const restart = Object.entries(anchors).find(([id]) => id.endsWith('qa-restart-service'))?.[1];
+  const lock = Object.entries(anchors).find(([id]) => id.endsWith('qa-lock'))?.[1];
   const box = await canvas.boundingBox();
-  if (restart === undefined || box === null) {
-    throw new Error(`3D room offers no restart anchor (anchors: ${Object.keys(anchors).join(', ')})`);
+  if (lock === undefined || box === null) {
+    throw new Error(`3D room offers no lock anchor (anchors: ${Object.keys(anchors).join(', ')})`);
   }
-  await page.mouse.click(box.x + restart.nx * box.width, box.y + restart.ny * box.height);
-  await expect(page.getByTestId('xr-last-action')).toContainText('Dienst-Neustart nicht ausgeführt');
+  await page.mouse.click(box.x + lock.nx * box.width, box.y + lock.ny * box.height);
+  await expect(page.getByTestId('xr-last-action')).toContainText('Win+L — gesendet');
   // The pointer rests on a panel that has no control under it: the readout says that, it does not ask for a move.
   await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.45);
   await expect(page.getByTestId('xr-hover-target')).toHaveText('Keine Taste, kein Befehl unter dem Zeiger');

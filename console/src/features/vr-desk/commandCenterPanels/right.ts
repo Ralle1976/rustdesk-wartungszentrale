@@ -12,36 +12,36 @@ import {
 } from './shared';
 
 // One size for every row, value and hostname of this panel, one for the headings, one for its title. In the close view
-// of the room a texture pixel is about half a screen pixel, so nothing here goes below 22.
-const ROW = 22;
-const SECTION = 28;
-const TITLE = 30;
+// of the room a texture pixel is about half a screen pixel, so nothing here goes below 24.
+const ROW = 24;
+const SECTION = 30;
+const TITLE = 32;
 const MARGIN = 20;
 const HEADER_Y = 38;
 const INNER = PANEL_TEX.right.width - MARGIN * 2;
 
-// What a quick command does in this room, in as many words as fit on its button. The panel writes it under the
-// command, so nobody has to guess what a click sends — or that it sends nothing.
+// What a quick command does in this room, in as few words as fit beside its neighbours: the panel writes it under
+// the command, so nobody has to guess what a click sends.
 const TARGETS: Record<QuickActionId, string> = {
-  'ctrl-alt-del': 'sendet das Kürzel an die Sitzung',
-  lock: 'sendet Win+L an die Sitzung',
-  'restart-service': 'nicht angebunden, wird nur protokolliert',
+  'ctrl-alt-del': 'sendet das Kürzel',
+  lock: 'sendet Win+L',
   disconnect: 'beendet die Sitzung',
 };
-// What every tile says to a reading account, whose click sends nothing: the rule of the centre, in as many words.
-const READER_RULE = 'Ihre Rolle darf nicht fernsteuern';
+// What a reading account reads once under the tile row, instead of the rule on every tile: the tiles carry no
+// click promise, the line under them says why they are closed.
+const READER_NOTE = 'Nur lesen: Ihre Rolle darf nicht fernsteuern, gesendet wird nichts.';
 
 const TELEMETRY = { y: 64, h: 148 };
 const COMMAND = { heading: 236, y: 256, h: 96, gap: 8, pad: 12 };
 const PROTOCOL = { heading: 484, y: 510, bottom: 18, line: 28 };
 
 export function buildRightRegions(): HitRegion[] {
-  const btnW = (INNER - COMMAND.gap) / 2;
+  const btnW = (INNER - COMMAND.gap * (QUICK_ACTIONS.length - 1)) / QUICK_ACTIONS.length;
   return QUICK_ACTIONS.map((command, i) => ({
     id: `right-qa-${command.id}`,
     panel: 'right',
-    x: MARGIN + (i % 2) * (btnW + COMMAND.gap),
-    y: COMMAND.y + Math.floor(i / 2) * (COMMAND.h + COMMAND.gap),
+    x: MARGIN + i * (btnW + COMMAND.gap),
+    y: COMMAND.y,
     w: btnW,
     h: COMMAND.h,
     action: { kind: 'quick-action', action: command.id, label: `Befehl: ${command.label}` },
@@ -72,8 +72,8 @@ export function paintRightPanel(
     const action = region.action;
     const spec = QUICK_ACTIONS.find((entry) => entry.id === action.action);
     if (spec === undefined) continue;
-    // A reading account sends nothing. The tile keeps its place and says so in the muted ink of a control that is
-    // out of service, and it does not light up under the pointer or on a click.
+    // A reading account sends nothing. The tile keeps its place, carries its name in the muted ink of a control
+    // out of service, and promises no click — the rule stands once under the row, not on every tile.
     const closed = model.readOnly;
     const hovered = !closed && model.hoveredRegionId === region.id;
     const pressed = !closed && model.pressedRegionId === region.id;
@@ -88,13 +88,18 @@ export function paintRightPanel(
     drawText(ctx, spec.label, region.x + COMMAND.pad, region.y + 22, {
       size: ROW, weight: 700, color: closed ? UNAVAILABLE.text : DARK_STUDIO.textStrong, maxWidth: textW,
     });
-    ctx.font = font(400, ROW);
-    const target = clampLines(ctx, wrapText(ctx, closed ? READER_RULE : TARGETS[spec.id], textW), 2, textW);
-    target.forEach((line, i) => {
-      drawText(ctx, line, region.x + COMMAND.pad, region.y + 48 + i * 26, {
-        size: ROW, color: closed ? UNAVAILABLE.text : DARK_STUDIO.text,
+    if (!closed) {
+      ctx.font = font(400, ROW);
+      const target = clampLines(ctx, wrapText(ctx, TARGETS[spec.id], textW), 2, textW);
+      target.forEach((line, i) => {
+        drawText(ctx, line, region.x + COMMAND.pad, region.y + 48 + i * 26, {
+          size: ROW, color: DARK_STUDIO.text,
+        });
       });
-    });
+    }
+  }
+  if (model.readOnly) {
+    drawText(ctx, READER_NOTE, MARGIN, COMMAND.y + COMMAND.h + 24, { size: ROW, color: DARK_STUDIO.textMuted });
   }
 
   drawText(ctx, 'Protokoll', MARGIN, PROTOCOL.heading, { size: SECTION, weight: 700, color: DARK_STUDIO.textStrong });

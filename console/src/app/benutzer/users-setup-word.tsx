@@ -34,9 +34,10 @@ export function SetupWord({ name, word, expiresAt, ledgerSeq, revoked, onClose }
         {revoked === null ? `Einmaliges Einrichtungswort für „${name}“` : `Neues Einrichtungswort für „${name}“`}
       </div>
       <code className="secret-word users-num">{word}</code>
-      <div className="cell-sub">
-        Gültig bis {formatMinute(expiresAt)} (15 Minuten) · Protokoll-Eintrag #{ledgerSeq}. Das Wort wird nur jetzt angezeigt.
-      </div>
+      {/* The validity is the fact that expires: it reads at the size of the box, and what only names the entry
+          in the ledger stays a note under it. */}
+      <div className="cell-primary">Gültig bis {formatMinute(expiresAt)} (15 Minuten)</div>
+      <div className="cell-sub">Protokoll-Eintrag #{ledgerSeq} · Das Wort wird nur jetzt angezeigt.</div>
       {revoked === 0 ? (
         <div className="cell-sub">Alle Sitzungen beendet.</div>
       ) : revoked !== null ? (

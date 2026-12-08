@@ -58,18 +58,22 @@
   color: var(--text-secondary);
 }
 
-/* Six fields, three or two or one per row: every row is full, and Von and Bis stay one time range. */
+/* Six fields on one grid of six columns: every wide field takes two columns and Von and Bis take one each, so
+   each row closes at the edge and no column border of one row misses the border of the row above it. The time
+   range itself dissolves into the grid, so its two fields are columns of the same grid, not a box in a cell. */
 .filterGrid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 0.9rem 1rem;
   align-items: end;
 }
 
+.span2 {
+  grid-column: span 2;
+}
+
 .range {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.6rem;
+  display: contents;
 }
 
 /* Two date fields share one column: at the narrow end of three columns, the usual padding is a few pixels too much.
@@ -191,10 +195,11 @@
   color: var(--text-secondary);
 }
 
-/* Below 1180px three columns leave less room than the two date fields of one time range need. */
+/* Below 1180px four columns keep the borders on one grid: Art and Aktion share the first row, the actor and the
+   device the second, and the two dates of the range sit beside the text search on the third. */
 @media (max-width: 1180px) {
   .filterGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
@@ -237,6 +242,11 @@
 
   .filterGrid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* One column holds no two-column field: a span that outran the columns would open a column of its own. */
+  .span2 {
+    grid-column: auto;
   }
 
   .filterGrid[data-open='false'] {

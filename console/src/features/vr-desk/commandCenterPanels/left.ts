@@ -12,9 +12,9 @@ import {
 } from './shared';
 
 // One size for every row, value and hostname of this panel, one for its title. In the close view of the room a
-// texture pixel is about half a screen pixel, so nothing here goes below 22.
-const ROW = 22;
-const TITLE = 30;
+// texture pixel is about half a screen pixel, so nothing here goes below 24.
+const ROW = 24;
+const TITLE = 32;
 const MARGIN = 20;
 const HEADER_Y = 38;
 
@@ -136,7 +136,8 @@ export function paintLeftPanel(
     const reach = device.status === 'offline' ? 'nicht erreichbar' : `${device.latencyMs} ms`;
     const state = selected ? `${reach} · ausgewählt` : reach;
     const stateW = drawText(ctx, state, right, top, { size: ROW, color: DARK_STUDIO.text, align: 'right' });
-    const hostX = region.x + 20;
+    // The name stands on the same left edge as the state and the role under it: one inset per card, not three.
+    const hostX = region.x + 12;
     drawText(ctx, device.hostname, hostX, top, {
       size: ROW, weight: 600, mono: true, color: DARK_STUDIO.textStrong, maxWidth: right - stateW - 12 - hostX,
     });

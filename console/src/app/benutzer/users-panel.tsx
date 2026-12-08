@@ -175,6 +175,9 @@ export function UsersPanel({ initialData, currentUserId, canManage }: Props) {
         </p>
       ) : null}
 
+      {/* The way in stands first: inviting is the action of the page, and it stood behind the whole list. */}
+      {canManage ? <InviteForm onCreated={reload} /> : null}
+
       <section className="panel users-table" aria-label="Benutzerliste">
         <div className="panel-header">
           <div>
@@ -379,8 +382,6 @@ export function UsersPanel({ initialData, currentUserId, canManage }: Props) {
           />
         </div>
       ) : null}
-
-      {canManage ? <InviteForm onCreated={reload} /> : null}
     </div>
   );
 }

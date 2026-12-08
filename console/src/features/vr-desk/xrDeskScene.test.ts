@@ -137,7 +137,7 @@ describe('xrDeskScene', () => {
       label: 'Gerät: ws-buchhaltung-04',
     });
 
-    // 3. Right wing (+32 deg): click Quick-Action Strg+Alt+Entf & Dienst neu starten
+    // 3. Right wing (+32 deg): click Quick-Action Strg+Alt+Entf & Sperren
     const qaCad = regions.right.find((r) => r.id === 'right-qa-ctrl-alt-del')!;
     const hitRightCad = raycastRegion(rig, qaCad, regions);
     expect(hitRightCad?.action).toEqual({
@@ -146,12 +146,12 @@ describe('xrDeskScene', () => {
       label: 'Befehl: Strg+Alt+Entf',
     });
 
-    const qaRestart = regions.right.find((r) => r.id === 'right-qa-restart-service')!;
-    const hitRightRestart = raycastRegion(rig, qaRestart, regions);
-    expect(hitRightRestart?.action).toEqual({
+    const qaLock = regions.right.find((r) => r.id === 'right-qa-lock')!;
+    const hitRightLock = raycastRegion(rig, qaLock, regions);
+    expect(hitRightLock?.action).toEqual({
       kind: 'quick-action',
-      action: 'restart-service',
-      label: 'Befehl: Dienst neu starten',
+      action: 'lock',
+      label: 'Befehl: Sperren',
     });
 
     // 4. Lower tilted desk (-24 deg): click QWERTZ key ü, modifier Strg, and trackpad

@@ -3,7 +3,7 @@ import type { KeyDef } from './keyboard';
 
 export type DeviceStatus = 'online' | 'warn' | 'alarm' | 'offline';
 export type DeviceFilter = 'all' | 'online' | 'alert' | 'offline';
-export type QuickActionId = 'ctrl-alt-del' | 'lock' | 'restart-service' | 'disconnect';
+export type QuickActionId = 'ctrl-alt-del' | 'lock' | 'disconnect';
 export type PanelId = 'center' | 'left' | 'right' | 'desk';
 export type CameraPresetId = 'overview' | 'center' | 'devices' | 'audit' | 'keyboard';
 export type MonitorView = number | 'all';
@@ -90,15 +90,18 @@ export const DARK_STUDIO = {
   textMuted: '#94A3B8',
 } as const;
 
+// Only commands the desk really sends stand here: a button that would only log its own click would read as a
+// control that does nothing.
 export const QUICK_ACTIONS: readonly QuickActionSpec[] = [
   { id: 'ctrl-alt-del', label: 'Strg+Alt+Entf', icon: '⚡', tone: 'accent' },
   { id: 'lock', label: 'Sperren', icon: '⛨', tone: 'neutral' },
-  { id: 'restart-service', label: 'Dienst neu starten', icon: '↻', tone: 'warn' },
   { id: 'disconnect', label: 'Trennen', icon: '✕', tone: 'danger' },
 ];
 
 export const CAMERA_PRESETS: readonly CameraPresetSpec[] = [
-  { id: 'overview', label: 'Gesamtansicht', position: [0, 0.11, 1.74], target: [0, -0.05, -0.18] },
+  // The overall view stands close enough that the rows of the panels stay readable: further away, the room
+  // showed its writing at half the height of the close views and blurred with it.
+  { id: 'overview', label: 'Gesamtansicht', position: [0, 0.1, 1.64], target: [0, -0.05, -0.18] },
   { id: 'center', label: 'Mitte', position: [0, 0.25, 0.72], target: [0, 0.24, -0.26] },
   { id: 'devices', label: 'Geräte', position: [-0.36, 0.24, 0.76], target: [-0.94, 0.24, -0.04] },
   { id: 'audit', label: 'Telemetrie', position: [0.36, 0.24, 0.76], target: [0.94, 0.24, -0.04] },

@@ -26,7 +26,7 @@ export default async function Page() {
             {readOnly ? (
               'Ihre Rolle darf nicht fernsteuern: Diese Seite zeigt nur den Stand der Leitung, gesendet wird nichts.'
             ) : (
-              <JoinedText text="Fernwartung von einem Bedienfeld aus: Tastatur, Tastfeld und Monitorwahl gehen an die verbundene Sitzung. Der 3D-Raum braucht ein Fenster ab 1200 Pixel Breite; darunter zeigt diese Seite das Bedienfeld allein." />
+              <JoinedText text="Fernwartung vom Bedienfeld aus: Tastatur, Tastfeld und Monitorwahl gehen an die Sitzung. Der 3D-Raum braucht ein Fenster ab 1200 Pixel Breite; darunter zeigt diese Seite das Bedienfeld allein." />
             )}
           </p>
         </div>

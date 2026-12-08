@@ -34,7 +34,7 @@ export function drawRemoteDesktopFeed(
     drawText(ctx, 'Nur lesen', x + w / 2, y + h / 2 - 26, {
       size: HEADING, weight: 700, color: DARK_STUDIO.textStrong, align: 'center',
     });
-    drawText(ctx, 'Ihre Rolle darf nicht fernsteuern · keine Verbindung zu diesem Gerät.', x + w / 2, y + h / 2 + 30, {
+    drawText(ctx, 'Keine Verbindung zu diesem Gerät · gesendet wird nichts.', x + w / 2, y + h / 2 + 30, {
       size: TEXT, color: DARK_STUDIO.textMuted, align: 'center',
     });
     return;

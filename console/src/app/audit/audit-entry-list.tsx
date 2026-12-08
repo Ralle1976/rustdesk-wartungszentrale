@@ -1,7 +1,7 @@
 import type { AuditEntryView } from '../../features/audit/service';
 import { roleLabel } from '../../features/auth/keyrule';
 import { ScrollingTable } from '../../components/scrolling-table';
-import { actorName, describeEntry, kindName } from './auditLabels';
+import { actorName, describeEntry } from './auditLabels';
 import { formatPageTime } from '../../lib/pageTime';
 import styles from './audit.module.css';
 
@@ -34,10 +34,9 @@ export function AuditEntryList({ entries }: { entries: AuditEntryView[] }) {
                     </td>
                     <td className={styles.eventCell}>
                       <div className="cell-primary">{text.text}</div>
+                      {/* The kind of the entry lives in the filter, not in a pill on all twenty-five rows: the
+                          same word on every line named no entry among them. */}
                       <div className={styles.entryLine}>
-                        <span className={entry.kind === 'ADMIN' ? 'pill pill-info' : 'pill pill-ok'}>
-                          {kindName(entry.kind)}
-                        </span>
                         <code className={styles.mono} title={entry.actionType}>
                           {entry.actionType}
                         </code>

@@ -149,16 +149,8 @@ export function XrDeskLayer({
           </span>
         </div>
 
-        <button
-          type="button"
-          className={styles.studioButtonPrimary}
-          onClick={() => { void sceneRef.current?.enterImmersive(); }}
-        >
-          Ins Headset
-        </button>
-
-        {/* A line of its own under the readouts of the state, starting where they start; named as what it is,
-            because between them the views read as two more of them. */}
+        {/* The views share the row with the title, the state and the way into the headset: the head of the room
+            takes one line, not one per layer, and no bar ends a few pixels before the button of the row above. */}
         <div className={`xr-preset-bar ${styles.presetBar}`} role="group" aria-label="Kamera-Ansichten">
           <span className={styles.presetLabel} aria-hidden="true">Ansicht</span>
           {CAMERA_PRESETS.map((item) => (
@@ -173,6 +165,14 @@ export function XrDeskLayer({
             </button>
           ))}
         </div>
+
+        <button
+          type="button"
+          className={styles.studioButtonPrimary}
+          onClick={() => { void sceneRef.current?.enterImmersive(); }}
+        >
+          Ins Headset
+        </button>
       </div>
 
       {/* The answer to every click stands above the picture, where it is read without looking down. */}

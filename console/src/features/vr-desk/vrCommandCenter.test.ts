@@ -70,9 +70,8 @@ describe('4-panel 3D VR Command Center', () => {
     for (const qa of QUICK_ACTIONS) {
       expect(rightRec.texts.some((t) => t === qa.label)).toBe(true);
     }
-    expect(commands).toContain('sendet das Kürzel an die Sitzung');
-    expect(commands).toContain('sendet Win+L an die Sitzung');
-    expect(commands).toContain('nicht angebunden, wird nur');
+    expect(commands).toContain('sendet das Kürzel');
+    expect(commands).toContain('sendet Win+L');
     expect(commands).toContain('beendet die Sitzung');
     // The protocol shows the lines of the protocol, never a local digest: nothing here reads like an entry of a ledger.
     expect(rightRec.texts).toContain('Taste: ü');
@@ -104,11 +103,11 @@ describe('4-panel 3D VR Command Center', () => {
 
   it('sets every line in the page fonts and keeps to the smallest size of its panel', () => {
     const model = sampleModel({
-      protocolLines: ['Taste: ü', 'Monitor 2 gewählt', 'Dienst-Neustart nicht ausgeführt: kein Befehl verbunden'],
+      protocolLines: ['Taste: ü', 'Monitor 2 gewählt', 'Sperren: Win+L — gesendet'],
       typedPreview: 'systemctl status',
     });
     const regions = buildAllRegions(model);
-    const floor = { center: 24, left: 22, right: 22, desk: 22 } as const;
+    const floor = { center: 24, left: 24, right: 24, desk: 24 } as const;
 
     for (const panel of ['center', 'left', 'right', 'desk'] as const) {
       const rec = makeMockCanvas2D();
@@ -311,7 +310,7 @@ describe('4-panel 3D VR Command Center', () => {
       'Keine Sitzung · Eingaben werden nicht gesendet',
       'Sitzung getrennt · Eingaben warten',
       'Verbindung wird aufgebaut · Eingaben warten',
-      'Nur lesen · Fernsteuerung ist für Ihre Rolle gesperrt',
+      'Nur lesen · Eingaben werden nicht gesendet',
     ];
     for (const [i, note] of notes.entries()) {
       const model = sampleModel({ sessionNote: note, disconnected: i % 2 === 1 });
@@ -325,7 +324,7 @@ describe('4-panel 3D VR Command Center', () => {
 
   it('tells a reading account that there is no line, instead of pointing at a field this role does not have', () => {
     const reader = sampleModel({
-      readOnly: true, disconnected: true, sessionNote: 'Nur lesen · Fernsteuerung ist für Ihre Rolle gesperrt',
+      readOnly: true, disconnected: true, sessionNote: 'Nur lesen · Eingaben werden nicht gesendet',
     });
     const rec = makeMockCanvas2D();
     paintCenterPanel(rec.ctx, reader, buildAllRegions(reader).center);

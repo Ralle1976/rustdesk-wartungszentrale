@@ -26,8 +26,13 @@ button:hover:not(:disabled),
   text-decoration: none;
 }
 
+/* A control that is switched off reads as its own state: neutral fill and ink with a contrast of its own
+   (5.7:1), not a thinned-out copy of the active colour. The rule outranks the colour classes, so no button
+   stays cyan while it cannot act. */
 button:disabled {
-  opacity: 0.5;
+  background: #162033;
+  border-color: var(--border-strong);
+  color: #8b9ab0;
   cursor: not-allowed;
 }
 

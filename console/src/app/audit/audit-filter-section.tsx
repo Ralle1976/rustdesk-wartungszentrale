@@ -47,7 +47,7 @@ export function AuditFilterSection({ form, setForm, open, setOpen, actions, busy
           onSubmit(scroll);
         }}
       >
-        <label>
+        <label className={styles.span2}>
           Art
           <select value={form.kind} onChange={(event) => setField('kind')(event.target.value)}>
             <option value="">Alle Arten</option>
@@ -55,7 +55,7 @@ export function AuditFilterSection({ form, setForm, open, setOpen, actions, busy
             <option value="SESSION">{kindName('SESSION')}</option>
           </select>
         </label>
-        <label>
+        <label className={styles.span2}>
           Aktion
           <select value={form.action} onChange={(event) => setField('action')(event.target.value)}>
             <option value="">Alle Aktionen</option>
@@ -66,7 +66,7 @@ export function AuditFilterSection({ form, setForm, open, setOpen, actions, busy
             ))}
           </select>
         </label>
-        <label>
+        <label className={styles.span2}>
           Ausgeführt von
           <input
             type="text"
@@ -75,7 +75,7 @@ export function AuditFilterSection({ form, setForm, open, setOpen, actions, busy
             onChange={(event) => setField('actor')(event.target.value)}
           />
         </label>
-        <label>
+        <label className={styles.span2}>
           Gerät
           <input
             type="text"
@@ -104,7 +104,7 @@ export function AuditFilterSection({ form, setForm, open, setOpen, actions, busy
             />
           </label>
         </div>
-        <label>
+        <label className={styles.span2}>
           Volltext / Hash
           <input
             type="search"

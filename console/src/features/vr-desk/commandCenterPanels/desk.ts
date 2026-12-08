@@ -8,9 +8,9 @@ type MouseButton = Extract<HitAction, { kind: 'trackpad-button' }>['button'];
 type Box = { x: number; y: number; w: number; h: number };
 
 // The smallest writing on the desk. In the close view of the room a texture pixel is about half a screen pixel, so
-// nothing here goes below 22.
-const ROW = 22;
-const TITLE = 28;
+// nothing here goes below 24.
+const ROW = 24;
+const TITLE = 30;
 const KEYBOARD = { x: 20, width: 1020 };
 const KEY = { y: 64, h: 60, rowGap: 8, gap: 6 };
 const BOTTOM = { y: 404, h: 60, w: 132, gap: 6 };
@@ -235,7 +235,7 @@ export function paintDeskPanel(
   // pointer that cannot move.
   drawText(
     ctx,
-    model.readOnly ? 'Für Ihre Rolle gesperrt' : 'Zeiger durch Ziehen bewegen',
+    model.readOnly ? 'Eingaben werden nicht gesendet' : 'Zeiger durch Ziehen bewegen',
     SIDE.x,
     368,
     { size: ROW, color: DARK_STUDIO.textMuted },
@@ -259,7 +259,7 @@ export function paintDeskPanel(
       drawText(ctx, lines[0], x + w / 2, y + h / 2 + 1, { ...style, size: ROW });
     } else {
       drawText(ctx, lines[0], x + w / 2, y + 19, { ...style, size: 28 });
-      drawText(ctx, lines[1], x + w / 2, y + 44, { ...style, size: ROW });
+      drawText(ctx, lines[1], x + w / 2, y + 45, { ...style, size: ROW });
     }
   }
 }

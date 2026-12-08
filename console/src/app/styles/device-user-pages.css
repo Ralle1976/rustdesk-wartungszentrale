@@ -94,6 +94,17 @@
   align-items: stretch;
 }
 
+/* The first line of a row is one line: the tenant select stands as tall as one line of the row's text, so its
+   words sit at the height of the name, the number and the time beside it — a select at its default height put
+   its words a row of their own below them. On a phone the select keeps its touch height, so this stays out of
+   the way of the phone rules below. */
+@media (min-width: 721px) {
+  .devices-page td[data-label='Mandant'] .inline-actions select {
+    min-height: 0;
+    padding: 0.32rem 0.6rem;
+  }
+}
+
 /* The role is text; the colour in a row belongs to the state. */
 .users-role {
   font-weight: 600;

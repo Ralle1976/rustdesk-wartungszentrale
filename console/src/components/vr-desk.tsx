@@ -92,7 +92,8 @@ export function VrDesk({
     setLines((old) => [...old, `Beispielgerät angezeigt: ${device.hostname} (${device.zone}) · Sitzung unverändert`].slice(-LOG_LINES));
   }, []);
 
-  const handleQuickAction = useCallback((action: QuickActionId, device: CommandCenterDevice) => {
+  // The chord commands go through the scene to the desk; the component only ends the session itself.
+  const handleQuickAction = useCallback((action: QuickActionId) => {
     if (action === 'disconnect') {
       // Ending a line that is not there would be a protocol line about nothing.
       if (transport.state().status === 'offline') {
@@ -101,10 +102,6 @@ export function VrDesk({
       }
       transport.disconnect();
       setLines((old) => [...old, 'Sitzung getrennt'].slice(-LOG_LINES));
-    } else if (action === 'restart-service') {
-      // Nothing sends a restart: the log must not read as if one had been requested. It names the reason in words
-      // a person can act on: no restart command is stored for this device.
-      setLines((old) => [...old, `Dienst-Neustart nicht ausgeführt: kein Neustart-Befehl für ${device.hostname} hinterlegt`].slice(-LOG_LINES));
     }
   }, [transport]);
 

@@ -67,26 +67,40 @@ button.key[aria-pressed='true'] { background: var(--accent-cyan-btn); color: #ff
 .desk-group { flex-wrap: nowrap; align-self: flex-start; }
 /* The two groups under the pad, one over the other. */
 .desk-pad-buttons { display: flex; flex-direction: column; gap: 0.75rem; }
-/* From a small laptop on, the keyboard has straight edges, as a keyboard has: the rows of letters are grids of
-   fifteen units, and a wide key takes the units a keyboard gives it — Backspace two, Tab and Enter three. The
-   arrows close the last row of letters, the modifiers share a line, and the space bar takes what is left of its
-   line. The screens fill the width of the keyboard, and the buttons of the pointer stand beside the pad. */
+/* From a small laptop on, the keyboard has straight edges, as a keyboard has: the rows of letters are grids, and
+   a wide key takes the units a keyboard gives it — Backspace two, Tab and Enter three, the space bar three of the
+   bottom row. The arrows stand in a line of their own under the letters, the modifiers share a line: the two
+   outer ones take the room of two keys, as on the keyboard. The screens fill the width of the keyboard, and the
+   buttons of the pointer stand beside the pad and fill their columns to the edge. */
 @media (min-width: 721px) {
   .desk-monitors { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
-  .desk [data-row] > .key { min-width: 0; }
+  .desk-half { display: contents; }
+  .desk [data-row] .key { min-width: 0; }
   .desk [data-row='function'] { display: grid; grid-template-columns: 1.5fr repeat(12, 1fr) 1.5fr; }
   .desk [data-row='row0'] { display: grid; grid-template-columns: repeat(13, 1fr) 2fr; }
   .desk [data-row='row1'] { display: grid; grid-template-columns: 3fr repeat(12, 1fr); }
   .desk [data-row='row2'] { display: grid; grid-template-columns: repeat(12, 1fr) 3fr; }
-  .desk [data-row='row3'] { display: grid; grid-template-columns: repeat(15, 1fr); }
-  .desk-arrows { display: contents; }
-  .desk-modifiers { display: grid; grid-template-columns: repeat(5, 1fr); }
-  .desk [data-row='chords'] .key-wide { flex: 1 1 8.5rem; }
-  /* The buttons stand beside the pad and are as wide as their column: the pad takes the height of both groups. */
+  /* The bottom row holds eleven letter keys and the space bar: its last three units are the space bar. The
+     arrows stand under the letters, over all of the row's columns — as a column of the grid they would set
+     the width of that column, and with it the width of the whole keyboard. */
+  .desk [data-row='row3'] { display: grid; grid-template-columns: repeat(11, 1fr) 3fr; }
+  .desk [data-row='row3'] .desk-arrows { grid-column: 1 / -1; }
+  .desk-arrows { display: flex; gap: 0.25rem; }
+  .desk-arrows .key { flex: 1 1 0; min-width: 0; }
+  /* The bar of switches holds its five keys as the rows hold theirs: the outer two take the room of two keys,
+     as on the keyboard, and every line of the keyboard ends at the same edges. */
+  .desk [data-row='modifiers'] { display: grid; grid-template-columns: 1.8fr repeat(3, 1fr) 1.8fr; }
+  .desk [data-row='modifiers'] .key { min-width: 0; }
+  /* The chords stand four in a line, as wide as the rows above them. */
+  .desk [data-row='chords'] { display: grid; grid-template-columns: repeat(4, 1fr); }
+  .desk [data-row='chords'] .key { min-width: 0; }
+  /* The buttons stand beside the pad and are as wide as their column: the pad takes the height of both groups,
+     and the buttons of the pointer end where the panel ends, not where their label ends. */
   .desk-pad-box { flex-direction: row; flex-wrap: wrap; }
   .desk-pad { flex: 0 1 15rem; height: auto; align-self: stretch; }
   .desk-pad-buttons { flex: 1 1 9rem; }
-  .desk-pad-box .desk-group { align-self: stretch; }
+  .desk-group { align-self: stretch; }
+  .desk-group .key { flex: 1 1 0; min-width: 0; }
   .desk-mouse { flex-direction: column; align-items: stretch; }
   .desk-scroll { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
 }
@@ -96,23 +110,21 @@ button.key[aria-pressed='true'] { background: var(--accent-cyan-btn); color: #ff
 @media (max-width: 720px) {
   .desk button { min-height: 2.75rem; font-size: 0.9rem; }
   .desk-pad-box, .desk-log-box { flex: 1 1 100%; }
-  /* The long rows are lines of a known count on a phone: fourteen keys do not fit in one line, and in a line that
-     wraps by itself the last key stands alone. A key asks for a share of the row, a wide key for nearly two shares,
-     and never for less than its label. A line breaks where the next key does not fit, and what is left is shared
-     out: every line ends at the edge of the row. */
-  .desk [data-row] .key { flex: 1 1 12%; min-width: min-content; }
-  .desk [data-row] .key-wide { flex-basis: 22%; }
-  /* The second line of these two holds a wide key: the keys before it ask for less, or the line would not close. */
-  .desk [data-row='row0'] > .key:nth-child(n + 8):not(.key-wide),
-  .desk [data-row='row1'] > .key:nth-child(n + 2):nth-child(-n + 7) { flex-basis: 10%; }
-  /* The chords stand two in a line, the space bar alone. */
-  .desk [data-row='chords'] .key { flex-basis: 40%; }
-  .desk [data-row='chords'] .key-wide { flex-basis: 100%; }
-  /* The arrows have a line of their own under the letters, the modifiers share theirs, and a group of three
-     buttons lays two in the first line and the third in the second, in full: none ends short or stands alone. */
+  /* The phone cuts each row where two hands would type: each half is a grid as wide as the units it holds —
+     wide keys take the columns of two keys, the space bar three, and no line ends short of the edge of the
+     row. A half that holds fewer units runs over fewer columns, and still fills the width. */
+  .desk-half { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.25rem; flex: 1 1 100%; }
+  .desk-half[data-units='6'] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .desk-half[data-units='8'] { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .desk-half .key { min-width: 0; }
+  .desk-half .key-wide { grid-column: span 2; min-width: 0; }
+  /* The space bar spans the room of three letter keys. */
+  .desk-half .key-space { grid-column: span 3; }
+  /* The chords stand two in a line of a grid of two columns: two lines of two, nothing stands alone. */
+  .desk [data-row='chords'] .desk-half { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* The arrows have a line of their own under the letters: four keys that share the line equally. */
   .desk-arrows { display: flex; flex: 1 1 100%; gap: 0.25rem; }
-  .desk-modifiers .key { flex: 1 1 auto; }
-  .desk-group .key:last-child:nth-child(3) { flex: 1 1 100%; }
+  .desk-arrows .key { flex: 1 1 0; min-width: 0; }
   .desk-pad { width: 100%; height: 10rem; }
   .desk-group { flex-wrap: wrap; width: 100%; }
   .desk-group .key { flex: 1 1 7rem; }
