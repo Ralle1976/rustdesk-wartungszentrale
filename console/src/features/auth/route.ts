@@ -17,6 +17,7 @@ export const REGISTRATION_FAILED = 'Der Passkey konnte nicht angelegt werden. Bi
 export const HARDWARE_KEY_NEEDED = 'Für Eigentümer und Admins ist ein Hardware-Schlüssel nötig, der sich nicht synchronisiert.';
 export const WORD_UNUSABLE = 'Dieses Wort ist unbekannt, schon benutzt oder abgelaufen.';
 export const CODE_UNUSABLE = 'Dieser Wiederherstellungscode ist unbekannt, schon benutzt oder abgelaufen.';
+export const RECOVERY_DISABLED = 'Die Web-Wiederherstellung ist auf diesem Server deaktiviert.';
 export const FLOW_EXPIRED = 'Der Ablauf ist abgelaufen. Bitte erneut beginnen.';
 export const NOT_SIGNED_IN = 'Nicht angemeldet. Bitte erneut anmelden.';
 export const NEEDS_CONFIRMATION = 'Bitte zuerst den Passkey benutzen: Erneut bestätigen.';

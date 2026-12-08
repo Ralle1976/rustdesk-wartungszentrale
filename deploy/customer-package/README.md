@@ -1,4 +1,7 @@
-# RustDesk-Kundenpaket
+# RustDesk-Kundenpaket (Linux 1-Click & Skript-Fallback)
+
+> **Windows-Empfehlung (ohne PowerShell):** Für Windows 10/11 bitte bevorzugt die nativen C++17 **1-Klick-Installer** unter [`deploy/one-click-builder/`](../one-click-builder/) (siehe [`docs/INSTALLATION_ONECLICK.md`](../../docs/INSTALLATION_ONECLICK.md)) nutzen — sie kapseln Server, Key und optional den Client direkt als `.exe` ohne PowerShell- oder Batch-Skripte.
+> Dieses Verzeichnis enthält den produktiven **Linux-Installer (`install-rustdesk-linux.sh`)** sowie die skriptbasierten Windows-Installationsskripte als Fallback/Referenz für die Hardening-Vertragstests.
 
 Richtet einen Windows-PC (Windows 10 oder 11, 64 Bit) oder einen Linux-Rechner (Ubuntu/Debian, Fedora/RHEL, openSUSE, Arch) ohne Klicks für den Fernzugriff über unseren eigenen RustDesk-Server ein.
 

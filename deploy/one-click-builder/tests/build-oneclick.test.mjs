@@ -20,16 +20,23 @@ const VALID_KEY = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
 
 test('1. validateOperatorInputs accepts valid inputs and rejects placeholders/injections', () => {
   const ok = validateOperatorInputs({
-    server: 'wartung.example.com',
+    server: 'wartung.example.com:21126',
+    relay: 'wartung.example.com:21127',
+    apiServer: 'https://intern-api.example.com',
     key: VALID_KEY,
     operator: 'Support Team',
     enrollmentUrl: 'https://console.example.com/api/enroll',
   });
-  assert.equal(ok.server, 'wartung.example.com');
+  assert.equal(ok.server, 'wartung.example.com:21126');
+  assert.equal(ok.relay, 'wartung.example.com:21127');
+  assert.equal(ok.apiServer, 'https://intern-api.example.com');
   assert.equal(ok.key, VALID_KEY);
 
   assert.throws(() => validateOperatorInputs({ server: '__RUSTDESK_SERVER__', key: VALID_KEY }));
   assert.throws(() => validateOperatorInputs({ server: 'bad,key=hack', key: VALID_KEY }));
+  assert.throws(() =>
+    validateOperatorInputs({ server: 'wartung.example.com', key: VALID_KEY, apiServer: 'http://plain.example.com' }),
+  );
   assert.throws(() => validateOperatorInputs({ server: 'wartung.example.com', key: 'short' }));
   assert.throws(() =>
     validateOperatorInputs({

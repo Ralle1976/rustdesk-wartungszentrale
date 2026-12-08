@@ -1,0 +1,77 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_SUPERUSER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERPASS:?set POSTGRES_SUPERPASS in .env}
+      POSTGRES_DB: postgres
+    volumes:
+      - console-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_SUPERUSER:-postgres}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    mem_limit: 512m
+
+  console:
+    build:
+      context: ../../console
+      target: runner
+    image: wartungszentrale-console:local
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      APP_DATABASE_URL: postgresql://wartung_app:${WARTUNG_APP_PASS:?set WARTUNG_APP_PASS in .env}@postgres:5432/${WARTUNG_DB:-wartung}
+      DEVICE_ZONES: ${DEVICE_ZONES:?set DEVICE_ZONES in .env}
+      ADDRESS_TAG_KEY: ${ADDRESS_TAG_KEY:?set ADDRESS_TAG_KEY in .env}
+      ANCHOR_FILE: /var/lib/wartung-anchor/ankers.jsonl
+      CONSOLE_ORIGIN: https://${CONSOLE_HOST:?set CONSOLE_HOST in .env}
+      REQUIRE_HARDWARE_KEY: ${REQUIRE_HARDWARE_KEY:-0}
+      ALLOW_WEB_RECOVERY: ${ALLOW_WEB_RECOVERY:-0}
+      RUSTDESK_GATEWAY_URL: ${RUSTDESK_GATEWAY_URL:-}
+      TZ: Europe/Berlin
+    volumes:
+      - console-anchor:/var/lib/wartung-anchor:ro
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.wartung-console.rule=Host(`${CONSOLE_HOST}`) || Host(`${DEVICE_API_HOST:?set DEVICE_API_HOST in .env}`) || Host(`${DEVICE_API_HOST_INTERN:-${DEVICE_API_HOST}}`)
+      - traefik.http.routers.wartung-console.entrypoints=websecure
+      - traefik.http.routers.wartung-console.tls.certresolver=letsencrypt
+      - traefik.http.services.wartung-console.loadbalancer.server.port=3000
+    mem_limit: 768m
+
+  cli:
+    build:
+      context: ../../console
+      target: cli
+    image: wartungszentrale-cli:local
+    profiles: ["ops"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_SUPERUSER:-postgres}
+      PGPASSWORD: ${POSTGRES_SUPERPASS}
+      WARTUNG_DB: ${WARTUNG_DB:-wartung}
+      WARTUNG_OWNER_PASS: ${WARTUNG_OWNER_PASS:?set WARTUNG_OWNER_PASS in .env}
+      WARTUNG_APP_PASS: ${WARTUNG_APP_PASS:?set WARTUNG_APP_PASS in .env}
+      APP_DATABASE_URL: postgresql://wartung_app:${WARTUNG_APP_PASS}@postgres:5432/${WARTUNG_DB:-wartung}
+      MIGRATION_DATABASE_URL: postgresql://wartung_owner:${WARTUNG_OWNER_PASS}@postgres:5432/${WARTUNG_DB:-wartung}
+      DEVICE_ZONES: ${DEVICE_ZONES}
+      ADDRESS_TAG_KEY: ${ADDRESS_TAG_KEY}
+      ANCHOR_FILE: /var/lib/wartung-anchor/ankers.jsonl
+      CONSOLE_ORIGIN: https://${CONSOLE_HOST}
+      REQUIRE_HARDWARE_KEY: ${REQUIRE_HARDWARE_KEY:-0}
+      ALLOW_WEB_RECOVERY: ${ALLOW_WEB_RECOVERY:-0}
+      TZ: Europe/Berlin
+    volumes:
+      - console-anchor:/var/lib/wartung-anchor
+
+volumes:
+  console-pg:
+  console-anchor:

@@ -20,6 +20,8 @@ struct OneClickConfig {
   std::string mode = "spontan";         // "spontan" | "festzugang"
   std::string profile = "workstation";  // "workstation" | "server"
   std::string server;
+  std::string relay_server;
+  std::string api_server;
   std::string key;
   std::string operator_name = "IT-Support";
   std::string enrollment_url;

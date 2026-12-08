@@ -3,17 +3,24 @@ Copyright 2026 Ralf (@Ralle1976)
 
 Attribution & Original Authorship
 ---------------------------------
-All original source code, build tooling, native Windows 1-Click installers
-(`deploy/one-click-windows`), unified builder (`deploy/one-click-builder`),
-BSI/unattended hardening profiles, QR mobile provisioning (`deploy/client-setup`),
-management console (`console`), server deployment wrappers (`deploy/rustdesk-server`),
-and documentation in this repository are original creations of Ralf (@Ralle1976),
-licensed under the Apache License, Version 2.0 (see `LICENSE`).
+All original source code, build tooling, management layer ("Wartungszentrale Pro-
+equivalent Console", PostgreSQL hash-chained audit ledger, Passkey/OIDC auth,
+WebXR 3D VR control panel `/steuerpult`, device API endpoints), container stacks
+(`deploy/console-stack`, `deploy/rustdesk-server` build/backup/alert wrappers),
+native Windows 1-Click installers (`deploy/one-click-windows`), unified builder
+(`deploy/one-click-builder`), BSI/unattended hardening profiles, and QR/Linux
+provisioning (`deploy/client-setup`, `deploy/customer-package`) in this repository
+are original creations of Ralf (@Ralle1976), licensed under the Apache License,
+Version 2.0 (see `LICENSE`).
 
-Third-Party Software — RustDesk (AGPL-3.0)
-------------------------------------------
-This project orchestrates, configures, and optionally bundles **unmodified**
-upstream RustDesk binaries as external/embedded artifacts (an aggregate work):
+Clear Boundary vs. Upstream RustDesk (AGPL-3.0)
+-----------------------------------------------
+This suite is NOT a source-code fork of RustDesk Client, Mobile App, or Server
+Core (`Ralle1976/rustdesk-server` is an unmodified upstream reference mirror of
+`rustdesk/rustdesk-server`). Instead, all management, provisioning, hardening,
+and 1-Click UX components are authored independently on top of unmodified
+upstream RustDesk binaries via official protocols, CLI interfaces, and QR/URI
+configuration contracts:
 
 - **RustDesk Client** (pinned version `1.5.3`, x86_64 Windows SHA-256 verified)
   Copyright (c) RustDesk
@@ -21,7 +28,8 @@ upstream RustDesk binaries as external/embedded artifacts (an aggregate work):
   Upstream Source: https://github.com/rustdesk/rustdesk
   Release Tag:     https://github.com/rustdesk/rustdesk/releases/tag/1.5.3
 
-- **RustDesk Server (`hbbs` / `hbbr`, OSS)** (pinned version `1.1.16`)
+- **RustDesk Server (`hbbs` / `hbbr`, OSS)** (pinned version `1.1.16`, compiled from
+  unmodified public source without build-time secret patches via `deploy/rustdesk-server/build`)
   Copyright (c) RustDesk
   Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0)
   Upstream Source: https://github.com/rustdesk/rustdesk-server

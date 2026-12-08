@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { readConsole } from './origin';
 
-const HTTPS = 'https://wartung.srv1346818.hstgr.cloud';
+const HTTPS = 'https://wartung.example.cloud';
 
 describe('readConsole', () => {
   it('readConsole_readsTheOriginAndTakesTheHostNameAsRelyingParty', () => {
     expect(readConsole({ CONSOLE_ORIGIN: HTTPS })).toEqual({
-      origin: HTTPS, rpId: 'wartung.srv1346818.hstgr.cloud', rpName: 'Wartungszentrale', requireHardwareKey: true,
+      origin: HTTPS,
+      rpId: 'wartung.example.cloud',
+      rpName: 'Wartungszentrale',
+      requireHardwareKey: true,
+      allowWebRecovery: false,
     });
     expect(readConsole({ CONSOLE_ORIGIN: 'http://localhost:3100' })).toMatchObject({ origin: 'http://localhost:3100', rpId: 'localhost' });
   });
@@ -30,5 +34,12 @@ describe('readConsole', () => {
     expect(readConsole({ CONSOLE_ORIGIN: HTTPS, REQUIRE_HARDWARE_KEY: '0' }).requireHardwareKey).toBe(false);
     expect(readConsole({ CONSOLE_ORIGIN: HTTPS, REQUIRE_HARDWARE_KEY: '1' }).requireHardwareKey).toBe(true);
     expect(() => readConsole({ CONSOLE_ORIGIN: HTTPS, REQUIRE_HARDWARE_KEY: 'false' })).toThrow('REQUIRE_HARDWARE_KEY must be 0 or 1');
+  });
+
+  it('readConsole_switchesWebRecoveryOnOnlyWithOne', () => {
+    expect(readConsole({ CONSOLE_ORIGIN: HTTPS }).allowWebRecovery).toBe(false);
+    expect(readConsole({ CONSOLE_ORIGIN: HTTPS, ALLOW_WEB_RECOVERY: '0' }).allowWebRecovery).toBe(false);
+    expect(readConsole({ CONSOLE_ORIGIN: HTTPS, ALLOW_WEB_RECOVERY: '1' }).allowWebRecovery).toBe(true);
+    expect(() => readConsole({ CONSOLE_ORIGIN: HTTPS, ALLOW_WEB_RECOVERY: 'true' })).toThrow('ALLOW_WEB_RECOVERY must be 0 or 1');
   });
 });

@@ -1,4 +1,6 @@
-# Kombiniertes Windows + Linux RustDesk 1.5.3 Kundenpaket
+# Kombiniertes Windows + Linux RustDesk 1.5.3 Kundenpaket (Skript-Archiv)
+
+> **Hinweis:** Für eine reine Windows-Auslieferung ohne PowerShell/CMD siehe den nativen Builder [`deploy/one-click-builder/`](../one-click-builder/) (`Wartung-Spontan.exe`, `Wartung-Festzugang-Arbeitsplatz.exe`, `Wartung-Festzugang-Server.exe`). Dieser Builder erzeugt zusätzlich ein plattformübergreifendes ZIP-Archiv für Linux + Skript-Fallback.
 
 Dieses Verzeichnis enthaelt einen reproduzierbaren, abhaengigkeitsfreien Paket-Builder (`build-combined-package.mjs` sowie den Windows-PowerShell-Wrapper `build-combined-package.ps1`), der ein gemeinsames Kundenarchiv fuer Windows und Linux erzeugt:
 

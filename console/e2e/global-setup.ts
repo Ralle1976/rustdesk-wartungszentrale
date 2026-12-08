@@ -63,6 +63,7 @@ export default async function setup(): Promise<() => Promise<void>> {
           APP_DATABASE_URL: db.appUrl, ANCHOR_FILE: anchorFile, ADDRESS_TAG_KEY: randomBytes(24).toString('hex'),
           DEVICE_ZONES: 'wartung-dev-kunden.test=kunden,wartung-dev-intern.test=intern',
           CONSOLE_ORIGIN: `http://localhost:${port}`, REQUIRE_HARDWARE_KEY: index === 0 ? '1' : '0',
+          ALLOW_WEB_RECOVERY: '1',
           // The door to the far machine for the run: the frames of the desk go out through it.
           RUSTDESK_GATEWAY_URL: gateway?.url ?? '',
         },

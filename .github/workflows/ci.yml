@@ -17,7 +17,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
 
       - name: Run Zero-Leak Check (Worktree + History)
         run: node scripts/zero-leak-check.mjs --worktree --history
@@ -38,7 +38,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
 
       - name: Configure & Build Native 1-Click Stubs (MSVC)
         shell: pwsh
@@ -52,4 +52,4 @@ jobs:
 
       - name: Run 1-Click Builder Tests
         shell: pwsh
-        run: node --test deploy/one-click-builder/tests/*.test.mjs
+        run: node --test (Get-ChildItem deploy/one-click-builder/tests -Filter *.test.mjs).FullName

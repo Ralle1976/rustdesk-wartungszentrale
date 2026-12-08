@@ -26,7 +26,13 @@ let pool!: Pool;
 let prisma!: PrismaClient;
 let anchors!: Anchors;
 
-const CONSOLE = { origin: 'http://localhost:3100', rpId: 'localhost', rpName: 'Wartungszentrale', requireHardwareKey: true };
+const CONSOLE = {
+  origin: 'http://localhost:3100',
+  rpId: 'localhost',
+  rpName: 'Wartungszentrale',
+  requireHardwareKey: true,
+  allowWebRecovery: true,
+};
 // A documentation address of TEST-NET-3: the limit counts it like any address, and no real host
 // appears in a test.
 const ADDRESS = '203.0.113.7';
@@ -278,4 +284,13 @@ it('recovery_countsTheAddressAndTheWholeProcess', async () => {
   });
   expect(await caught(beginRecovery(other(), ctx))).toBeInstanceOf(Refused);
   expect(await caught(beginRecovery(other(), ctx))).toBeInstanceOf(RateLimited);
+});
+
+it('recovery_refusesImmediatelyWhenWebRecoveryIsDisabledWithoutTouchingRateLimit', async () => {
+  const limits = new LoginLimits({ recovery: { points: 1, duration: 60 }, recoveryAll: { points: 1, duration: 60 } });
+  const closedCtx: Context = { ...contextWith(limits), console: { ...CONSOLE, allowWebRecovery: false } };
+  for (let i = 0; i < 3; i++) {
+    const err = await refused(beginRecovery(request('/wiederherstellung/options', { code: 'egal' }, null), closedCtx));
+    expect(err.status).toBe(404);
+  }
 });
