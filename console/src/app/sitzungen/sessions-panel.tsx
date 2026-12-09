@@ -24,6 +24,9 @@ const ZONES = [
 export function SessionsPanel({ initial, initialFilter }: Props) {
   const [data, setData] = useState<SessionPage>(initial);
   const [filter, setFilter] = useState<SessionFilterValues>(initialFilter);
+  // The filter the list on screen was read with. The line above the list names it, so that a typed but not yet
+  // applied filter does not pretend to be the one of the rows.
+  const [applied, setApplied] = useState<SessionFilterValues>(initialFilter);
   const [page, setPage] = useState(initial.page);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -37,6 +40,7 @@ export function SessionsPanel({ initial, initialFilter }: Props) {
     try {
       const result = await readSessions(values, target);
       setData(result);
+      setApplied(values);
       setPage(target);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Abfrage fehlgeschlagen.');
@@ -51,8 +55,8 @@ export function SessionsPanel({ initial, initialFilter }: Props) {
   };
 
   const pageCount = Math.max(1, Math.ceil(data.total / data.limit));
-  const applied = describeSessionFilter(filter);
-  const filtered = applied.length > 0;
+  const appliedRows = describeSessionFilter(applied);
+  const filtered = appliedRows.length > 0;
 
   return (
     <div className={styles.page}>
@@ -140,13 +144,13 @@ export function SessionsPanel({ initial, initialFilter }: Props) {
         </form>
 
         <p className="panel-desc">
-          {applied.map((row, index) => (
+          {appliedRows.map((row, index) => (
             <span key={row.label}>
               {index > 0 ? ' · ' : ''}
               {row.label}: <code>{row.value}</code>
             </span>
           ))}
-          {applied.length > 0 ? ' · ' : ''}
+          {appliedRows.length > 0 ? ' · ' : ''}
           Zeiten in MEZ/MESZ.
         </p>
 
