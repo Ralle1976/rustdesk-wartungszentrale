@@ -247,10 +247,11 @@ geschlossen — beides verifizierte Funktions-Fixes, keine Meta-Arbeit:
    Anfrage lehnt eine nicht aktive Person ab), die bis zum Idle-Ablauf in der
    Liste steht. Dasselbe Muster wie oben anwenden: Sperre an die
    Abschlusstransaktion der Einlösung.
-2. **`users-panel.tsx` 383 Zeilen**, `userActions.ts` nach dem Umzug 119
+2. **`users-panel.tsx` 381 Zeilen**, `userActions.ts` nach dem Umzug 119
    Zeilen, `userState.ts` 150 Zeilen: der Zeilen-Block (`<tr>`) der
    Benutzerliste ist der nächste Auszugskandidat; die Feature-Dateien sind
-   damit wieder unter der 300er-Marke.
+   damit wieder unter der 300er-Marke (die neue `stateLock.db.test.ts` liegt
+   mit 303 Zeilen knapp darüber — bei weiteren Sperren-Tests teilen).
 3. **View `verbindung` messen, dann entscheiden** (unverändert aus Welle 4):
    `EXPLAIN (ANALYZE, BUFFERS)` auf ~50 000 Meldungen, erst danach
    materialisierte Sicht oder Umbau.
