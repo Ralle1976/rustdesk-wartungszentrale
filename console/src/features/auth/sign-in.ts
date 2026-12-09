@@ -44,7 +44,7 @@ export async function finishSignIn(request: Request, ctx: Context, now = new Dat
       await lockPerson(tx, key.person_id);
       const current = await tx.passkey.findUnique({ where: { id: key.id } });
       const person = await tx.person.findUnique({ where: { id: key.person_id } });
-      // An unknown or withdrawn key, or a switched-off person, gets the same answer as a wrong signature.
+      // The answer is the pre-check's: what changed while this sign-in waited for the lock stays out of the reason.
       if (!current || current.revoked_at !== null || !person || person.state !== 'active') throw new Refused(SIGN_IN_FAILED, 401);
       await tx.passkey.update({ where: { id: key.id }, data: { counter: BigInt(assertion.newCounter), last_used_at: now } });
       return openSession({ prisma: tx }, key.person_id, request.headers.get('user-agent'), now);

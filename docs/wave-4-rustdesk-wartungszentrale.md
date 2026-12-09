@@ -259,6 +259,9 @@ geschlossen — beides verifizierte Funktions-Fixes, keine Meta-Arbeit:
 5. **Release-Gates unverändert**: v1.0.1/v1.0.2 Tag & Release nach Tangos Go
    (`waiting_go`); Upstream-Patch #17131 bleibt `waiting_go`.
 6. **Zweitmeinung**: Die externen Zweitmeinungs-Provider (MiniMax/Qwen) sind
-   auf diesem Node nicht registriert; geprüft wurde stattdessen mit einem
-   separaten Reviewer-Agent mit eigenem Kontext (Ergebnis im Job-Protokoll).
-   Keine fremde Modellfamilie — ehrlich benannt.
+   auf diesem Node nicht registriert (ListModels: nur Z.ai); geprüft wurde
+   stattdessen mit einem separaten Reviewer-Agent mit eigenem Kontext. Sein
+   Urteil: **merge-ready, kein Blocker, kein Major**; seine vier machbaren
+   Befunde (Race-Test-Asserts, ACCEPTANCE_TESTS-Drift, fehlender Zeilenumbruch,
+   doppelter Kommentar) sind im selben Zug behoben. Keine fremde Modellfamilie —
+   ehrlich benannt.

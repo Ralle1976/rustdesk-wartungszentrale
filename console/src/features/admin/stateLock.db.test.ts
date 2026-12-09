@@ -268,15 +268,18 @@ it('endsTheSessionTheSignInOpenedWhenTheResetRacesIt', async () => {
     const resetting = resetUserPasskeys(ctx, actor(admin), { personId: who.id });
     await holder.query('COMMIT');
     const [login, reset] = await Promise.allSettled([signingIn, resetting]);
-    expect(login.status).toBe('fulfilled');
     expect(reset.status).toBe('fulfilled');
-    // The sign-in either came first (then the reset ended exactly the session it opened and names it) or the reset
-    // came first (then the sign-in read its key as revoked and was turned away). No third outcome.
+    // The sign-in either won the lock (then the reset ended exactly the session it opened and its count names the
+    // key) or lost it (then it read its key as revoked and opened nothing). PostgreSQL grants a waited lock about in
+    // order, so in practice the sign-in wins; the other outcome is tolerated here, not assumed away.
     const sessions = await prisma.console_session.findMany({ where: { person_id: who.id } });
-    if (sessions.length > 0) {
+    if (login.status === 'fulfilled') {
       expect(reset.status === 'fulfilled' ? reset.value.revoked : null).toBe(1);
-      for (const session of sessions) expect(session.ended_at).not.toBeNull();
+      expect(sessions).toHaveLength(1);
+      expect(sessions[0].ended_at).not.toBeNull();
     } else {
+      expect(sessions).toHaveLength(0);
+      expect(login.status === 'rejected' ? login.reason : null).toBeInstanceOf(Refused);
       expect((await prisma.passkey.findUniqueOrThrow({ where: { id: key.id } })).revoked_at).not.toBeNull();
     }
   } finally {

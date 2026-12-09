@@ -30,12 +30,21 @@ beendet; eine Entziehung, die zuerst abschließt, weist den Login mit
 `sso_revoked` ab. Die beiden Fälle stehen als DB-Tests in
 `callbackLock.db.test.ts` (B4, B5).
 
-**Verbleibend, bewusst akzeptiert:** (i) Eine Anmeldung per Passkey nimmt die
-Personensperre nicht; sie kann zwischen Zählung und Update einer Entziehung eine
-Sitzung öffnen. Das Update beendet sie, die gemeldete Zahl
-(`sessions_ended`) nennt sie aber möglicherweise nicht — sie bleibt eine
-Momentaufnahme. (ii) Das Sperren einer Person (`changeUserState`) nimmt die
-Sperre ebenfalls nicht; dort besteht derselbe Wettlauf wie bisher (Wave 5).
+**Geschlossen in der PR-Bereitschaft:** Auch Sperren und Freischalten einer
+Person, der Passkey-Reset und die Passkey-Anmeldung nehmen dieselbe
+Personensperre; Sperren/Freischalten lesen Zustand und Sackgassen-Zahlen unter
+der Sperre erneut und schreiben bedingt, die Passkey-Anmeldung liest Schlüssel
+und Person unter der Sperre und antwortet auf einen inzwischen entzogenen
+Schlüssel oder eine gesperrte Person wie auf eine falsche Signatur. Die Fälle
+stehen als DB-Tests in `stateLock.db.test.ts`; mit entfernter Sperre scheitern
+vier davon. Die Zahl `sessions_ended` des Sperrens ist damit keine
+Momentaufnahme mehr, sondern genau, und die Audit-Seite zeigt sie.
+
+**Verbleibend, bewusst akzeptiert:** Eine Anmeldung mit einem Einrichtungswort
+(Erstanmeldung nach Einladung oder Reset, `setup.ts`) nimmt die Sperre nicht;
+im schmalen Fenster hinterlässt eine gleichzeitige Sperre eine wertlose Sitzung
+(jede Anfrage lehnt eine nicht aktive Person ab), die bis zum Idle-Ablauf in
+der Liste steht (Wave 5).
 
 ## B. Wirkung auf die Anmeldung (Sicherheitskern)
 
