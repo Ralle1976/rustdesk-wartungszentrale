@@ -14,7 +14,7 @@ Dieses Repository liefert die **vollständige, selbstgehostete Verwaltungsschich
    - Implementiert die HTTP-Geräteschnittstellen des RustDesk-Clients (`/api/heartbeat`, `/api/sysinfo`, `/api/audit/conn`, `/api/audit/file`, `/api/audit/alarm`, `/api/herkunft`).
    - **Passkey-Anmeldung (WebAuthn) & OIDC Domain-SSO**, Mandantentrennung (`kunden` / `intern`), Rollenmodell (`owner`, `admin`, `technician`, `observer`).
    - **Manipulationssicher hash-verkettetes PostgreSQL-Audit-Ledger** (`ledger_entry`) mit externem Anker-Volume.
-   - **Fernwartungs-Verlauf (`/sitzungen`)**: die Sitzungen aus der Protokollkette im Browser — Sitzungs-Nr., Gerät, Mandant, Zone, Beginn, Ende und Dauer; der Nachweis einer Sitzung führt in das Audit-Log des Geräts.
+   - **Fernwartungs-Verlauf (`/sitzungen`)**: die Sitzungen aus der Protokollkette im Browser — Sitzungs-Nr., Gerät, Mandant, Zone, Beginn, Ende und Dauer; der Nachweis einer Sitzung führt in das Audit-Log des Geräts. Die gefilterte Liste lässt sich als CSV oder JSON als Nachweis exportieren; jeder Export steht selbst in der Kette.
    - **WebXR-3D-VR-Steuerpult (`/steuerpult`)** mit deutscher QWERTZ-Tastatur, Trackpad und RustDesk-Protokoll-Transport.
 2. **Gehärteter Self-Hosted Server-Stack ([deploy/rustdesk-server/](deploy/rustdesk-server/)):**
    - Baut `hbbs` / `hbbr` (`v1.1.16`) **aus dem öffentlichen Quellcode ohne Build-Time-Secret-Patches** (gegen das offizielle Docker-Hub-Image, das bei Build ein nicht einsehbares `COMMON_PATCH`-Secret einspielt), ergänzt um Zwei-Zonen-Trennung, automatisierte Key-Backups/Restore-Tests und Relay-Missbrauchs-Alarme.

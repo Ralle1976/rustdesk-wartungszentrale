@@ -43,6 +43,15 @@ berechnet, waren in der Weboberfläche nicht erreichbar.
   Audit-Log liest seinen Filter jetzt aus der Adresse (server-side, vor dem
   ersten Rendering), damit der Link aus der Sitzungsliste greift.
 - **Navi**: eigener Eintrag „Sitzungen“ in der Gruppe „Betrieb“.
+- **Export als Nachweis** (Nachtrag, Fleet-Job `job-mxgakb6o-55ad10`):
+  unter dem Seitentitel exportieren Eigentümer, Admins und Auditoren die
+  gefilterte Liste als CSV (öffnet direkt in Excel, deutsche Spalten) oder
+  JSON (nennt, wer las, und welcher Ketteneintrag ihn deckt). Der Export
+  folgt dem angewendeten Filter, nimmt die ganze Liste bis 500 Sitzungen
+  (das Paging des Aufrufers wird übergangen; gelesen wird seitenweise über
+  den Seitenleser, dessen Klemme bei 100 je Seite sonst schneiden würde)
+  und steht selbst als `session_export` in der Kette
+  (`src/features/devices/sessionExport.ts`).
 
 ### Verifizierte Funktions-Fehler (behoben)
 
@@ -115,33 +124,40 @@ angemeldeten Rollen offen, wie das Audit-Log auch.
 - `tsc --noEmit`: sauber.
 - `lint`: siehe Job-Protokoll.
 - Unit-Suite: `sessions.test.ts` (Filter, Adress-Zeilen), `sessions-labels.test.ts`
-  (Worte der Seite), `users-labels.test.ts` (Weg zurück eines gesperrten Kontos).
+  (Worte der Seite), `users-labels.test.ts` (Weg zurück eines gesperrten Kontos),
+  `sessionExport.test.ts` (CSV-Aufbau: BOM, Zeile je Sitzung, leere Zellen,
+  Quoting und Formel-Schutz), `auditLabels.test.ts` (neue Aktion
+  `session_export`), `auditIntegrityLabels.test.ts` (Anker- und Bruchtexte,
+  aus der Labels-Datei herausgezogen, damit sie unter 300 Zeilen bleibt).
 - DB-Suite: `sessions.db.test.ts` (View, Reihenfolge, Filter, Kennzahlen,
   Gerätename und Mandant, Seiten), `sso-and-admin.db.test.ts` (Zuordnung nur
   wartender Geräte, Freischalten mit offenem Wort), `personen-cli.db.test.ts`
-  (Rolle `auditor` über die CLI).
+  (Rolle `auditor` über die CLI), `sessionExport.db.test.ts` (Rollen ohne
+  Export dürfen ohne Eintrag abgewiesen werden; CSV und JSON mit ihrem
+  Ketteneintrag; der Filter steht im Eintrag; die ganze Liste bis 500).
 - E2E: `e2e/11-sitzungen.spec.ts` (Gerät meldet eine Sitzung, Liste zeigt sie,
-  Filter, Verknüpfung Gerät → Sitzungen, Nachweis → Audit-Log).
+  Filter, Verknüpfung Gerät → Sitzungen, Nachweis → Audit-Log; Export-Buttons
+  sichtbar, die Datei über die Route mit BOM und ihrem Ketteneintrag).
 
 ## Restlücken für Wave 4
 
-1. **Sitzungen im Audit-Export**: Der Export der Protokolleinträge ist
-   weiterhin roh (ein Eintrag je Meldung). Ein Export der zusammengefassten
-   Sitzungen (CSV/JSON) fehlt noch.
+1. **Audit-Export bleibt roh**: Der Export der Protokolleinträge zeigt
+   weiterhin einen Eintrag je Meldung. Der zusammengefasste Sitzungs-Export
+   (CSV/JSON) steht jetzt unter `/sitzungen` bereit; was noch fehlt, wäre ein
+   zusammengefasster Modus im Audit-Export selbst, falls gewünscht.
 2. **CLI und Seite in der Reihenfolge:** `connection list` liest die View vom
    Anfang (Seite 1 = älteste), die Seite die neuesten zuerst. Das ist gewollt
    (die Seite ist der „letzte Vorgang“-Blick) und steht jetzt in der Hilfe der
    Kommandozeile.
-3. **Sitzungs-Export als Nachweis für Kunden** fehlt (siehe 1.).
-4. **Roadmap weiter offen:** nach Merge → v1.0.2 Tag/Release nach Tangos Go
+3. **Roadmap weiter offen:** nach Merge → v1.0.2 Tag/Release nach Tangos Go
    (waiting_go); Upstream-Patch #17131 bleibt waiting_go.
-5. **Die View `verbindung` materialisiert die ganze Verbindungshistorie je
+4. **Die View `verbindung` materialisiert die ganze Verbindungshistorie je
    Abfrage** — die Seite liest sie wie die Kommandozeile. Auf einer Kette mit
    sehr vielen Sitzungen wird die Seite langsam; ein Index auf die View oder
    eine materialisierte Sicht mit eigener Zählung wäre der nächste Schritt.
    Die Kennzahlen der Seite kosten keinen zweiten Durchgang: sie kommen über
    Fensterfunktionen mit den Zeilen derselben Abfrage.
-6. **`sso_identity.revoked_at` wird nie geschrieben** (aus der Gap-Analyse):
+5. **`sso_identity.revoked_at` wird nie geschrieben** (aus der Gap-Analyse):
    Der Audit-Grund „Zugang über das Domänenkonto entzogen“ und die Ablehnung
    `sso_revoked` sind unerreichbar. Kein Fehler, aber eine tote Regel.
 

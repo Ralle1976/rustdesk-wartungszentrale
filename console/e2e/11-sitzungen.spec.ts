@@ -69,6 +69,30 @@ test('sitzungen_showTheSessionsOfTheLedger', async ({ browser }) => {
   await expect(page.getByRole('heading', { name: 'Sitzungen (1 von 1)' })).toBeVisible();
   await expect(page.locator('tr', { hasText: DEVICE_ID })).toHaveCount(1);
 
+  // The export of the applied filter: an admin sees the two buttons of the page head, and the file the
+  // route hands over carries the rows of the list and names its entry in the chain.
+  await expect(page.getByRole('button', { name: 'CSV exportieren' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'JSON exportieren' })).toBeVisible();
+  const exported = await page.evaluate(async (deviceId) => {
+    const res = await fetch('/api/admin/sessions/export', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ format: 'csv', device: deviceId, zone: '', from: '', to: '' }),
+    });
+    // Read the bytes, not text(): a decoded text drops the BOM, and the BOM is the point.
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    return {
+      status: res.status,
+      seq: res.headers.get('x-session-export-seq'),
+      bom: bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf,
+      text: new TextDecoder().decode(bytes),
+    };
+  }, DEVICE_ID);
+  expect(exported.status).toBe(200);
+  expect(Number(exported.seq)).toBeGreaterThan(0);
+  expect(exported.bom).toBe(true);
+  expect(exported.text).toContain('SITZ-01');
+
   // The device list leads to the sessions of the device, with the device in the filter.
   await page.goto(`${WITH_RULE}/geraete`);
   await page.locator('tr', { hasText: DEVICE_ID }).getByRole('link', { name: DEVICE_ID }).click();

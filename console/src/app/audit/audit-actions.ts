@@ -1,4 +1,5 @@
 import type { AuditIntegrityReport, AuditQueryResult } from '../../features/audit/service';
+import { downloadResponse } from '../../lib/download';
 import type { AuditFilterValues } from './auditLabels';
 
 // The list grows with every change: it is read a page at a time (limit and offset of /api/admin/audit).
@@ -59,16 +60,7 @@ export async function exportAudit(format: 'csv' | 'json', filter: AuditFilterVal
     throw new Error(body.error || `Export fehlgeschlagen (HTTP ${res.status}).`);
   }
   const seq = res.headers.get('x-audit-export-seq') ?? '?';
-  const fileMatch = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '');
-  const blob = await res.blob();
-  const downloadUrl = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = downloadUrl;
-  link.download = fileMatch?.[1] ?? `wartungszentrale-audit.${format}`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(downloadUrl);
+  await downloadResponse(res, `wartungszentrale-audit.${format}`);
   return seq;
 }
 

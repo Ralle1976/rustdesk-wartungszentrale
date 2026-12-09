@@ -3,8 +3,6 @@ import {
   EMPTY_FILTER,
   actionName,
   actorName,
-  describeAnchor,
-  describeBreak,
   describeEntry,
   describeFilter,
   kindName,
@@ -15,7 +13,7 @@ const STORED_ACTIONS = [
   'tenant_add', 'device_assign', 'device_enable', 'device_disable',
   'person_add', 'person_enable', 'person_disable', 'person_role_change',
   'passkey_add', 'passkey_reset', 'recovery_codes_created', 'recovery',
-  'hardware_key_exception', 'audit_export',
+  'hardware_key_exception', 'audit_export', 'session_export',
   'sso_login_denied', 'sso_person_provisioned', 'sso_login',
   'connection', 'file', 'alarm',
 ];
@@ -104,6 +102,13 @@ describe('describeEntry', () => {
     });
   });
 
+  it('names format and rows of a session export', () => {
+    expect(describeEntry({ actionType: 'session_export', payload: { format: 'csv', row_count: 3 } })).toEqual({
+      text: 'Sitzungen exportiert',
+      detail: 'CSV · 3 Sitzungen',
+    });
+  });
+
   it('keeps the stored name of an action it does not know', () => {
     expect(describeEntry({ actionType: 'something_new', payload: {} })).toEqual({ text: 'something_new', detail: null });
   });
@@ -121,43 +126,6 @@ describe('actorName', () => {
   it('names the device where nobody acted', () => {
     expect(actorName({ actor: null, kind: 'SESSION' })).toBe('Gerät');
     expect(actorName({ actor: null, kind: 'ADMIN' })).toBe('System');
-  });
-});
-
-describe('describeAnchor', () => {
-  it('names an anchor that fits the chain without a break in its label', () => {
-    // Number 0 is in order on an empty chain, where there is nothing to secure.
-    expect(describeAnchor({ present: true, seq: '0', createdAt: null, status: 'ok' }, '0')).toMatchObject({ tone: 'ok', label: '✓ Anker #0' });
-    expect(describeAnchor({ present: true, seq: '51', createdAt: null, status: 'ok' }, '51')).toMatchObject({
-      tone: 'ok',
-      label: '✓ Anker #51',
-      meta: 'sichert bis Eintrag #51',
-    });
-  });
-
-  it('gives no green mark to an anchor on number 0 beside entries: it secures none of them', () => {
-    expect(describeAnchor({ present: true, seq: '0', createdAt: null, status: 'ok' }, '51')).toMatchObject({
-      tone: 'warn',
-      label: 'Anker #0',
-      meta: 'sichert noch keinen Eintrag',
-    });
-  });
-
-  it('names a missing anchor and a chain that ends before its anchor', () => {
-    expect(describeAnchor({ present: false, seq: null, createdAt: null, status: 'missing' })).toMatchObject({ tone: 'warn', label: 'Kein Anker' });
-    expect(describeAnchor({ present: true, seq: '12', createdAt: null, status: 'behind' })).toMatchObject({ tone: 'danger', label: '⚠ Anker #12' });
-  });
-});
-
-describe('describeBreak', () => {
-  it('names the entry and the kind of a break', () => {
-    expect(describeBreak({ ok: false, checked: 12, brokenSeq: '12', reason: 'LINK' })).toBe(
-      'Eintrag #12: Ein Eintrag verweist nicht auf seinen Vorgänger.',
-    );
-  });
-
-  it('says nothing about a chain that is whole', () => {
-    expect(describeBreak({ ok: true, checked: 12, brokenSeq: null, reason: null })).toBeNull();
   });
 });
 

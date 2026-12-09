@@ -33,6 +33,21 @@
   color: var(--text-secondary);
 }
 
+/* What the last action resulted in, in a row under the subtitle. Empty until an export says
+   something. A long answer wraps after 90ch like any text of a page, in lines of even length. */
+.actionStatus {
+  flex: 1 1 100%;
+  margin: 0;
+  max-width: 90ch;
+  font-size: 0.85rem;
+  color: #a7f3d0;
+  text-wrap: balance;
+}
+
+.actionStatus:not(:empty) {
+  margin-top: 0.4rem;
+}
+
 @media (max-width: 720px) {
   /* Up to this width the list is no longer a table: every row becomes a block with label and value pairs, read
      from top to bottom. */

@@ -27,6 +27,15 @@ AGPL-3.0-Kerne (RustDesk Client & Server) stehen in
   führt in das Audit-Log des Geräts. Die Daten kommen aus derselben View
   `verbindung`, die auch `connection list` liest — die Kette bleibt die
   einzige Quelle.
+- **Sitzungs-Nachweis als Datei (`/sitzungen`)**: die gefilterte
+  Sitzungsliste lässt sich als CSV (öffnet direkt in Excel, deutsche
+  Spalten) oder als JSON (nennt, wer las, und welcher Ketteneintrag ihn
+  deckt) herunterladen — der Nachweis für den Kunden ist damit ein Klick.
+  Der Export folgt dem angewendeten Filter und nimmt die ganze Liste bis
+  500 Sitzungen, ohne sich von Paging zu schneiden; er darf, wer auch
+  Audit-Exporte darf (Eigentümer, Admins, Auditoren), und jeder Export
+  trägt sich selbst mit Format, Zeilenzahl und Filter in die
+  Protokollkette.
 - **Notfall-CLI: Konto- und Gerätesperre ohne Weboberfläche** (Ausfallplan
   Fall 1 und Fall 4): `device lock`/`device unlock` sperrt ein Gerät über
   RustDesk-ID und UUID-Anfang mit denselben Regeln wie die Benutzer- und

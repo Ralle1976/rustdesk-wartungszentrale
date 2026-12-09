@@ -5,13 +5,8 @@ import { Icon } from '../../components/icons';
 import { AuditEntryList } from './audit-entry-list';
 import { AuditFilterSection } from './audit-filter-section';
 import { PAGE_SIZE, describeVerifyResult, exportAudit, readAuditPage, verifyAudit } from './audit-actions';
-import {
-  describeAnchor,
-  describeBreak,
-  describeFilter,
-  EMPTY_FILTER,
-  type AuditFilterValues,
-} from './auditLabels';
+import { describeFilter, EMPTY_FILTER, type AuditFilterValues } from './auditLabels';
+import { describeAnchor, describeBreak } from './auditIntegrityLabels';
 import { DISPLAY_ZONE_LABEL, displayZoneLabel, formatPageTime } from '../../lib/pageTime';
 import { CopyBox } from '../server/copy-box';
 import styles from './audit.module.css';

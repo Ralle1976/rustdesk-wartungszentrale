@@ -5,13 +5,14 @@ import { EMPTY_SESSION_FILTER, type SessionFilterValues, type SessionPage } from
 import { Icon } from '../../components/icons';
 import { ScrollingTable } from '../../components/scrolling-table';
 import { formatPageTime } from '../../lib/pageTime';
-import { readSessions } from './sessions-actions';
+import { exportSessions, readSessions } from './sessions-actions';
 import { describeSessionFilter, durationText, humanDuration, sessionState, zoneLabel } from './sessions-labels';
 import styles from './sitzungen.module.css';
 
 type Props = {
   initial: SessionPage;
   initialFilter: SessionFilterValues;
+  canExport: boolean;
 };
 
 // The zones of the filter, in the words of the page.
@@ -21,14 +22,17 @@ const ZONES = [
   { value: 'intern', label: 'Intern' },
 ];
 
-export function SessionsPanel({ initial, initialFilter }: Props) {
+export function SessionsPanel({ initial, initialFilter, canExport }: Props) {
   const [data, setData] = useState<SessionPage>(initial);
   const [filter, setFilter] = useState<SessionFilterValues>(initialFilter);
   // The filter the list on screen was read with. The line above the list names it, so that a typed but not yet
-  // applied filter does not pretend to be the one of the rows.
+  // applied filter does not pretend to be the one of the rows. The export takes it as well: a file must carry
+  // the filter of the rows it holds, not the one someone typed into the empty field.
   const [applied, setApplied] = useState<SessionFilterValues>(initialFilter);
   const [page, setPage] = useState(initial.page);
   const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState<'csv' | 'json' | null>(null);
+  const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
 
   const setField = (key: keyof SessionFilterValues) => (value: string) =>
@@ -54,6 +58,20 @@ export function SessionsPanel({ initial, initialFilter }: Props) {
     void load(1, EMPTY_SESSION_FILTER);
   };
 
+  const handleExport = async (format: 'csv' | 'json'): Promise<void> => {
+    setError('');
+    setNotice('');
+    setExporting(format);
+    try {
+      const seq = await exportSessions(format, applied);
+      setNotice(`Sitzungen als ${format.toUpperCase()}-Datei exportiert und als Eintrag #${seq} protokolliert.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Export fehlgeschlagen.');
+    } finally {
+      setExporting(null);
+    }
+  };
+
   const pageCount = Math.max(1, Math.ceil(data.total / data.limit));
   const appliedRows = describeSessionFilter(applied);
   const filtered = appliedRows.length > 0;
@@ -62,9 +80,27 @@ export function SessionsPanel({ initial, initialFilter }: Props) {
     <div className={styles.page}>
       <div className="page-header" id="uebersicht">
         <h1>Sitzungen</h1>
+        {canExport ? (
+          <div className="page-actions">
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => void handleExport('csv')}
+              disabled={exporting !== null}
+            >
+              <Icon name="download" /> {exporting === 'csv' ? 'Exportiere CSV…' : 'CSV exportieren'}
+            </button>
+            <button type="button" onClick={() => void handleExport('json')} disabled={exporting !== null}>
+              <Icon name="download" /> {exporting === 'json' ? 'Exportiere JSON…' : 'JSON exportieren'}
+            </button>
+          </div>
+        ) : null}
         <p className="page-subtitle">
           Die Fernwartungs-Sitzungen aus der Protokollkette: welches Gerät war verbunden, wie lange, und wann. Der
           Nachweis zu einer Sitzung steht im Audit-Log.
+        </p>
+        <p className={styles.actionStatus} role="status">
+          {notice}
         </p>
       </div>
 

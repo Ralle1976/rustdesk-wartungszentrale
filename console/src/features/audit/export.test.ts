@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { escapeCsvCell } from '../../lib/csv';
 import type { AuditEntryView } from './service';
-import { escapeCsvCell, formatAuditCsv } from './export';
+import { formatAuditCsv } from './export';
 
 describe('audit CSV formatting', () => {
   it('neutralizes CSV spreadsheet formula injection and escapes special characters', () => {

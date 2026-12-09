@@ -53,7 +53,14 @@ export type SessionFilterValues = { device: string; zone: string; from: string; 
 export const EMPTY_SESSION_FILTER: SessionFilterValues = { device: '', zone: '', from: '', to: '' };
 
 export const SESSIONS_PER_PAGE = 25;
-const SESSIONS_MAX_PER_PAGE = 100;
+export const SESSIONS_MAX_PER_PAGE = 100;
+
+// The state of a session in words. The page and the export read the same words from one place.
+export function sessionStateWord(complete: boolean | null): string {
+  if (complete === true) return 'beendet';
+  if (complete === null) return 'noch offen';
+  return 'ohne Ende';
+}
 
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 

@@ -1,12 +1,9 @@
 import type { SessionFilterValues } from '../../features/devices/sessions';
+import { sessionStateWord } from '../../features/devices/sessions';
 import { formatDateInput } from '../../lib/pageTime';
+import { zoneLabel } from '../../lib/zones';
 
-// The zone of a session, in the words of the page.
-export function zoneLabel(zone: string): string {
-  if (zone === 'kunden') return 'Kunden';
-  if (zone === 'intern') return 'Intern';
-  return zone;
-}
+export { zoneLabel };
 
 // A duration in seconds, read as a person reads it: seconds below a minute, minutes below an hour, hours above.
 export function humanDuration(seconds: number): string {
@@ -25,9 +22,8 @@ export function durationText(seconds: number | null, complete: boolean | null): 
 
 // The state of a session: with an end, still open, or without an end after a day.
 export function sessionState(complete: boolean | null): { label: string; tone: 'ok' | 'warn' | 'danger' } {
-  if (complete === true) return { label: 'beendet', tone: 'ok' };
-  if (complete === null) return { label: 'noch offen', tone: 'warn' };
-  return { label: 'ohne Ende', tone: 'danger' };
+  const label = sessionStateWord(complete);
+  return { label, tone: label === 'beendet' ? 'ok' : label === 'noch offen' ? 'warn' : 'danger' };
 }
 
 // The filter that was applied, in words. The empty state names it, so that the reader sees why nothing is left.

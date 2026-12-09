@@ -2,7 +2,7 @@
 
 > **Schnellstart & Produktivbetrieb:** Siehe [`deploy/console-stack/README.md`](../deploy/console-stack/README.md) für das fertige Docker-Compose-Deployment inkl. PostgreSQL-Härtung, Traefik-TLS und Initial-Bootstrap, sowie [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md) und [`docs/SUPPORT_HANDBUCH.md`](../docs/SUPPORT_HANDBUCH.md).
 
-Die Konsole der Wartungszentrale: die Nachweis-Kette in PostgreSQL mit Hash-Verkettung und externen Kettenständen, die Schnittstelle, über die RustDesk-Geräte Lebenszeichen, Inventar und Sitzungen melden, fünf Seiten für die Menschen, die die Geräte verwalten (`/geraete`, `/audit`, `/benutzer`, `/server`, `/steuerpult`), und die Anmeldung mit Passkeys. Personen melden sich mit einem Passkey an; ist die Domänen-Anmeldung eingerichtet, auch mit einem Domänenkonto. Die Regeln der Rollen und des Hardware-Schlüssels stehen in `src/features/auth/keyrule.ts`.
+Die Konsole der Wartungszentrale: die Nachweis-Kette in PostgreSQL mit Hash-Verkettung und externen Kettenständen, die Schnittstelle, über die RustDesk-Geräte Lebenszeichen, Inventar und Sitzungen melden, sechs Seiten für die Menschen, die die Geräte verwalten (`/geraete`, `/sitzungen`, `/audit`, `/benutzer`, `/server`, `/steuerpult`), und die Anmeldung mit Passkeys. Personen melden sich mit einem Passkey an; ist die Domänen-Anmeldung eingerichtet, auch mit einem Domänenkonto. Die Regeln der Rollen und des Hardware-Schlüssels stehen in `src/features/auth/keyrule.ts`.
 
 ## Befehle
 
@@ -37,11 +37,12 @@ Eine Sitzung in der Kette: Der Eintrag mit `action: new` ist das Anklopfen, der 
 
 ## Die Seiten
 
-Jede angemeldete Person öffnet alle fünf Seiten. Ändern dürfen nur Eigentümer und Admins (`mayChange` in `src/features/auth/keyrule.ts`): die beiden Auditor-Rollen („Auditor mit Export“, „Auditor ohne Export“) sehen dieselben Seiten ohne die Knöpfe, die etwas verändern, und im Steuerpult ohne die Adresse des Gateways.
+Jede angemeldete Person öffnet alle sechs Seiten. Ändern dürfen nur Eigentümer und Admins (`mayChange` in `src/features/auth/keyrule.ts`): die beiden Auditor-Rollen („Auditor mit Export“, „Auditor ohne Export“) sehen dieselben Seiten ohne die Knöpfe, die etwas verändern, und im Steuerpult ohne die Adresse des Gateways.
 
 | Seite | Was dort steht |
 | --- | --- |
 | `/geraete` | Übersicht; die Geräte aller RustDesk-Zonen mit dem Stand ihrer letzten Meldung und ihre Mandanten-Zuordnung. „Sperren“ fragt zuerst nach: Meldungen eines gesperrten Geräts kommen nicht mehr in die Kette (`src/features/devices/endpoints.ts`), bis es wieder freigegeben wird. |
+| `/sitzungen` | Der Sitzungs-Verlauf: jede Fernwartungs-Sitzung der Kette mit Nummer, Gerät, Mandant, Zone, Beginn, Ende, Dauer und Zustand, dazu vier Kennzahlen über die Liste. Filter nach RustDesk-ID, Zone und Zeitraum; die RustDesk-ID in der Geräteliste führt hierher mit gesetztem Filter, „Protokoll“ führt in das Audit-Log des Geräts. Export der gefilterten Liste als CSV (öffnet in Excel, deutsche Spalten) oder JSON (nennt, wer las und welcher Ketteneintrag ihn deckt) für Eigentümer, Admins und Auditoren; jeder Export steht selbst in der Kette (`src/features/devices/sessionExport.ts`). |
 | `/steuerpult` | Das VR-Steuerpult: Tastatur, Tastfeld, Monitorwahl und Protokoll (eigener Abschnitt unten). |
 | `/benutzer` | Personen und Rollen: sperren, freischalten, Rolle ändern, Passkeys zurücksetzen. |
 | `/audit` | Das Audit-Log mit Filter und Integritätsprüfung; Export als CSV oder JSON für Eigentümer, Admins und Auditoren. Die Integritätsprüfung sagt in einem Satz, wann sie lief, wie viele Einträge sie sah und was die Kette wert ist: „Geprüft um <Zeit> MEZ/MESZ: 51 Einträge bis #51, Kette und Anker stimmen überein.“ sagt sie nur, wo der Anker Einträge sichert; steht der Anker noch auf Nr. 0, sagt sie „…, die Kette ist intakt. Ein Anker, der Einträge sichert, fehlt noch.“, und die Seite nennt den Befehl, den ersten zu setzen, in einem Kasten zum Kopieren (`src/app/audit/audit-actions.ts`). |

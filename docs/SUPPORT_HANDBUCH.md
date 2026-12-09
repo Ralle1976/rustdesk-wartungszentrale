@@ -32,7 +32,7 @@ Praxisleitfaden für Support-Mitarbeiter und Administratoren: Welches Paket beko
 3. Nach Beenden der Sitzung werden temporäre Startdateien sauber aufgeräumt.
 
 ### C. Nachweis & Audit prüfen
-1. Unter `/sitzungen` stehen die Fernwartungs-Sitzungen: Gerät, Mandant, Zone, Beginn, Ende und Dauer. Filter nach RustDesk-ID, Zone und Zeitraum; von dort führt „Protokoll“ in das Audit-Log des Geräts.
+1. Unter `/sitzungen` stehen die Fernwartungs-Sitzungen: Gerät, Mandant, Zone, Beginn, Ende und Dauer. Filter nach RustDesk-ID, Zone und Zeitraum; von dort führt „Protokoll“ in das Audit-Log des Geräts. Die gefilterte Liste lässt sich oben als **CSV** (öffnet direkt in Excel) oder **JSON** exportieren — als Nachweis für den Kunden; jeder Export wird selbst protokolliert.
 2. Unter `/audit` nach Mandant, Gerät oder Zeitraum (MEZ/MESZ) filtern.
 3. Mit **„Integrität prüfen“** die komplette SHA-256-Kette gegen den externen Anker verifizieren.
 4. Monatsbericht bei Bedarf als CSV oder JSON exportieren (jeder Export wird selbst protokolliert).

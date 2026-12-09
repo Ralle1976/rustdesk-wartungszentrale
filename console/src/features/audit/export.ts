@@ -2,18 +2,10 @@ import type { Context } from '../auth/context';
 import { mayExportAudit } from '../auth/keyrule';
 import { Refused } from '../auth/route';
 import type { SignedIn } from '../auth/sessions';
+import { escapeCsvCell } from '../../lib/csv';
 import { appendLedger } from '../ledger/ledger';
 import { actorOf, carrierOf } from '../persons/entry';
 import { queryAuditLedger, type AuditEntryView, type AuditFilter } from './service';
-
-// Neutralizes spreadsheet formula injection (CWE-1236) and escapes RFC 4180 CSV cells.
-export function escapeCsvCell(value: string): string {
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-  if (/[",\r\n]/.test(safe)) {
-    return `"${safe.replaceAll('"', '""')}"`;
-  }
-  return safe;
-}
 
 export function formatAuditCsv(entries: readonly AuditEntryView[]): string {
   const header = ['seq', 'created_at', 'kind', 'action', 'actor', 'actor_role', 'device', 'hash', 'prev_hash', 'payload'];

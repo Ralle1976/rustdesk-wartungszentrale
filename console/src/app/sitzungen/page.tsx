@@ -1,6 +1,7 @@
 import { Shell } from '../../components/shell';
 import { context } from '../../features/auth/context';
 import { requireSession } from '../../features/auth/guard';
+import { mayExportAudit } from '../../features/auth/keyrule';
 import { listSessions, parseSessionFilter, sessionFilterValues } from '../../features/devices/sessions';
 import { SessionsPanel } from './sessions-panel';
 
@@ -19,7 +20,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
 
   return (
     <Shell me={me} active="sitzungen">
-      <SessionsPanel initial={initial} initialFilter={values} />
+      <SessionsPanel initial={initial} initialFilter={values} canExport={mayExportAudit(me.role)} />
     </Shell>
   );
 }

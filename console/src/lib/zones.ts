@@ -1,6 +1,14 @@
 // The zone of a device is the RustDesk instance it belongs to. On the device interface one host name stands for one zone.
 export type Zone = 'kunden' | 'intern';
 export const ZONES: readonly Zone[] = ['kunden', 'intern'];
+
+// The zone in the words of the sessions page and its export. A name the list does not know stands as it is.
+export function zoneLabel(zone: string): string {
+  if (zone === 'kunden') return 'Kunden';
+  if (zone === 'intern') return 'Intern';
+  return zone;
+}
+
 // A host name as a request carries it: letters, digits, dots and hyphens, a letter or digit first and last.
 const HOST = /^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/;
 
