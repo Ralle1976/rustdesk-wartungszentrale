@@ -57,3 +57,6 @@ SHA256SUMS.txt
 
 # scratch of the subagent-driven workflow (task briefs, reports, review packages)
 /.superpowers/
+
+# the pictures of the visual proof: every run of the E2E suite writes them anew
+/docs/qa_visual_proof/

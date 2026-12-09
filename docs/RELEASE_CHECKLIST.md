@@ -47,16 +47,21 @@ ihr Status für die Release-Vorbereitung:
 
 1. **Zweig prüfen & mergen:** Pull Request auf `main` — die CI
    läuft auf jedem PR und führt erstmals `verify-console` aus.
-2. **Windows-Installer neu bauen** (CMake trägt jetzt `1.0.1`/`1.0.1.0`),
+2. **Showcase-Bilder neu rendern:** `npm --prefix console run build`, dann
+   `npm --prefix console run showcase:shots` — der Lauf schreibt die Bilder
+   unter `docs/showcase/screenshots/` neu (Desktop, Laptop und Telefon) und
+   prüft sie dabei auf abgeschnittene Elemente. Die geänderten Bilder gehören
+   mit ins Release: sonst zeigt die Release-Seite eine ältere Oberfläche.
+3. **Windows-Installer neu bauen** (CMake trägt jetzt `1.0.1`/`1.0.1.0`),
    `SHA256SUMS.txt` vom Builder erzeugen lassen.
-3. **winget/scoop-Entwürfe füllen:** `PackageVersion`/`version` und Release-URLs
+4. **winget/scoop-Entwürfe füllen:** `PackageVersion`/`version` und Release-URLs
    auf `1.0.1` setzen, die echten SHA-256-Werte aus `SHA256SUMS.txt` eintragen.
-4. **Tag setzen:** annotierter Tag `v1.0.1` auf dem `main`-Kopf nach dem Merge,
+5. **Tag setzen:** annotierter Tag `v1.0.1` auf dem `main`-Kopf nach dem Merge,
    pushen.
-5. **GitHub-Release** aus dem Tag anlegen: Release-Notes aus dem
+6. **GitHub-Release** aus dem Tag anlegen: Release-Notes aus dem
    [CHANGELOG 1.0.1](../CHANGELOG.md) übernehmen, Installer-EXEs +
    `SHA256SUMS.txt` anhängen.
-6. **Danach:** Separater Upstream-Client-Patch (#17131) bei Bedarf nachreichen.
+7. **Danach:** Separater Upstream-Client-Patch (#17131) bei Bedarf nachreichen.
 
 ## C. Release-Grundsätze
 
