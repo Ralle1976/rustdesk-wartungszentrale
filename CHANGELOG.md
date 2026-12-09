@@ -64,6 +64,22 @@ AGPL-3.0-Kerne (RustDesk Client & Server) stehen in
 
 #### Konsole (`console/`, Apache-2.0)
 
+- **Ein Domain-Login konnte eine gerade entzogene Verknüpfung noch passieren**:
+  Entziehung und SSO-Callback liefen ohne gemeinsame Sperre. Ein Callback, der
+  die Verknüpfung vor der Entziehung gelesen hatte, öffnete seine Sitzung,
+  nachdem die Entziehung alle zu diesem Zeitpunkt sichtbaren Sitzungen beendet
+  hatte — der Domänenweg blieb trotz Entziehung offen. Beide nehmen jetzt
+  dieselbe Personensperre in der Datenbank; der Callback liest Verknüpfung und
+  Person darunter erneut und weist eine inzwischen entzogene Verknüpfung mit
+  `sso_revoked` ab. Im selben Zug ist das Wiederherstellen serialisiert und
+  bedingt (es hebt nur den Zustand, den es gelesen hat, und kann eine frische
+  Entziehung nicht mehr still rückgängig machen), und ein Domain-Login weckt
+  keine zwischenzeitlich gesperrte Person mehr. Fünf DB-Tests erzwingen die
+  Fälle, darunter den Wettlauf in beide Richtungen.
+- **Die Spalte „Domänen-SSO“ behauptete „Nur Passkey“**, auch für eingeladene
+  Personen und nach einem Passkey-Reset, die gar keinen Passkey haben. Sie
+  nennt jetzt den tatsächlichen Weg: Passkey, Einrichtungswort oder keine
+  Verknüpfung.
 - **Ein gesperrtes Konto kam über die Weboberfläche nicht zurück**: ein Konto
   ohne Passkey und ohne Domänen-SSO ließ sich sperren, dann aber weder
   freischalten noch mit einem neuen Einrichtungswort versorgen — beide Knöpfe

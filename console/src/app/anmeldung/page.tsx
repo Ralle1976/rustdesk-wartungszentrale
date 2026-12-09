@@ -1,7 +1,7 @@
 import { Public } from '../../components/shell';
 import { SignIn } from '../../components/sign-in';
 import { getSsoPublicStatus } from '../../features/sso/config';
-import { SSO_ERROR_MESSAGES, type SsoErrorKey } from '../../features/sso/service';
+import { SSO_ERROR_MESSAGES, type SsoErrorKey } from '../../features/sso/errors';
 
 export const metadata = { title: 'Anmeldung – Wartungszentrale' };
 

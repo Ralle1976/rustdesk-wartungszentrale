@@ -164,6 +164,15 @@ SSO-Callback mit demselben Aussteller und Subjekt wird abgewiesen
 (`sso_error=account_disabled`) und schreibt `sso_login_denied` mit dem Grund
 `sso_revoked` in die Kette. Der Passkey-Weg der Person bleibt unberührt.
 
+**Gleichzeitige Anmeldung.** Entziehung und Domain-Login nehmen dieselbe
+Personensperre in der Datenbank (`console/src/features/persons/lock.ts`); der
+Callback liest Verknüpfung und Person unter der Sperre erneut. Ein Login, der
+die Sperre zuerst hält, öffnet seine Sitzung, die die wartende Entziehung
+danach beendet; eine Entziehung, die zuerst abschließt, weist den Login mit
+`sso_revoked` ab. Ein Callback kann damit keine Sitzung mehr anlegen, die eine
+gleichzeitige Entziehung nicht sieht. Die Sperre kostet einen zusätzlichen
+Datenbank-Roundtrip je Domain-Login.
+
 **Wiederherstellen.** Der zweite Knopf löscht den Entziehungszeitpunkt
 (`sso_link_restore` in der Kette). Er öffnet nichts von selbst: der nächste
 SSO-Login durchläuft wieder das Gruppen-Mapping, die Rollenregeln und die
@@ -181,9 +190,14 @@ Step-Up-Bestätigung. Eine gesperrte Person bleibt gesperrt, bis sie unter
 | Nicht entzogen / bereits entzogen | Die Aktion wird mit einer Meldung abgewiesen. |
 
 **Nachweis.** Beide Vorgänge stehen mit Person, Anbieter, Aussteller, Zahl der
-beendeten Sitzungen und Akteur in der Kette. Die Kette enthält bewusst keine
-E-Mail-Adresse und kein externes Subjekt der Person. Ein Export des Audit-Logs
-nennt die neuen Aktionen wie jede andere.
+beendeten Sitzungen und Akteur in der Kette. Die beiden Einträge
+`sso_link_revoke`/`sso_link_restore` enthalten bewusst **keine** E-Mail-Adresse
+als eigenes Feld und kein externes Subjekt; sie nennen den Anzeigenamen der
+Konsole, der bei SSO-Personen die UPN sein kann. Die älteren
+SSO-Anmeldeeinträge (`sso_login_denied`, `sso_person_provisioned`) führen das
+Subjekt aus Forensik-Gründen unverändert — bestehendes Verhalten, nicht Teil
+dieses Schnitts. Ein Export des Audit-Logs nennt die neuen Aktionen wie jede
+andere.
 
 **Betrieb ohne Weboberfläche.** Die Entziehung ist kein Ausfallfall; für den
 Notfall bleibt `person lock` (Ausfallplan Fall 4) der Weg, der ebenfalls alle

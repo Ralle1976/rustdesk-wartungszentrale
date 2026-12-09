@@ -177,17 +177,31 @@ Ein separater Reviewer-Agent prüfte den Diff gegen Code und Spezifikation:
 3. **`users-panel.tsx` 383 Zeilen** (vor dieser Welle 388): nächster
    Refactor-Kandidat ist die Zeilen-Darstellung (`<tr>`-Block) als eigene
    Komponente; die SSO-Zelle ist bereits ausgezogen.
-4. **Personen-Lock über Anmeldung und Admin-Aktion** (Review-Major 2): ein
-   gemeinsamer Advisory-Lock auf die Person in `finishSsoCallback` und in den
-   Admin-Aktionen schließt das Callback-Fenster; die Entscheidung kostet
-   Login-Latenz und braucht einen eigenen Test für den Wettlauf.
-5. **`sessions_ended` bleibt eine Momentaufnahme** vor der Änderung: eine
-   Sitzung, die zwischen Zählung und Update beginnt, endet mit, steht aber
-   nicht in der Zahl. Wer die Zahl exakt braucht, liest den Rückgabewert des
-   `updateMany` nach der Änderung.
+4. **Personen-Lock über Anmeldung und Admin-Aktion** (Review-Major 2): für
+   Entziehung und Domain-Login in der Wave-4-Abnahme umgesetzt
+   (`console/src/features/persons/lock.ts`, `callbackLock.db.test.ts`). Offen
+   bleibt derselbe Lock in `changeUserState` (Sperren/Freischalten einer
+   Person); dort besteht der Wettlauf mit einem laufenden Callback weiterhin.
+5. **`sessions_ended` bleibt eine Momentaufnahme** vor der Änderung. Nach dem
+   Callback-Lock betrifft das nur noch eine gleichzeitige **Passkey**-Anmeldung:
+   sie nimmt die Personensperre nicht; das Update beendet ihre Sitzung, die
+   gemeldete Zahl nennt sie aber möglicherweise nicht.
 6. **Release-Gates unverändert**: v1.0.1/v1.0.2 Tag & Release nach Tangos Go
    (`waiting_go`); Upstream-Patch #17131 bleibt `waiting_go`.
 7. **Zweitmeinung**: Die externen Zweitmeinungs-Provider (MiniMax/Qwen) sind auf
    diesem Node nicht registriert. Stattdessen prüfte ein separater
    Reviewer-Agent mit eigenem Kontext den Diff (Ergebnis oben). Das ist keine
    fremde Modellfamilie und wird hier ehrlich so benannt.
+
+## Nachtrag: Wave-4-Abnahme (`job-mxgkyuh3-4cbcd8`)
+
+Der Abnahme-Job hat diesen Stand vollständig nachgeprüft und das im Review
+akzeptierte Restrisiko (Major 2) geschlossen: Entziehung, Wiederherstellung und
+SSO-Callback nehmen jetzt dieselbe Personensperre
+(`console/src/features/persons/lock.ts`, an der jeweiligen Transaktion); der
+Callback liest Verknüpfung und Person unter der Sperre erneut
+(`console/src/features/sso/complete.ts`). Fünf DB-Tests in
+`callbackLock.db.test.ts` decken den Wettlauf in beide Richtungen, die
+gesperrte Person und die doppelte Wiederherstellung. Die Nachweise, die
+Befundklassifikation des Cross-Audits und die verbleibenden Fenster stehen in
+`docs/wave-4-abnahme-cross-audit.md`.

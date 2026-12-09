@@ -4,14 +4,12 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { Client, type Pool } from 'pg';
 import { PrismaClient } from '../../generated/prisma/client';
 import { rolledOut, resetLedger, type Anchors } from '../../../tests/db/helpers';
-import { makeMockIdp, makeSsoContext, ssoConfig, SSO_CONSOLE, SSO_ISSUER } from '../../../tests/db/sso-harness';
+import { makeSsoContext, signInThroughIdp, SSO_ISSUER } from '../../../tests/db/sso-harness';
 import { startTestDb, testPool, type TestDb } from '../../../tests/db/testdb';
 import { Refused } from '../auth/route';
-import { SSO_FLOW_COOKIE, type SignedIn } from '../auth/sessions';
+import type { SignedIn } from '../auth/sessions';
 import { checkAuditIntegrity, queryAuditLedger } from '../audit/service';
 import { clearDiscoveryCache } from '../sso/oidc';
-import { beginSsoLogin, finishSsoCallback } from '../sso/service';
-import { SsoStateStore } from '../sso/store';
 import { restoreSsoLink, revokeSsoLink } from './ssoActions';
 
 let db!: TestDb;
@@ -96,29 +94,6 @@ const actor = (person: { id: string; name: string }, role = 'admin'): SignedIn =
 });
 
 // One domain login end to end, with the mock provider of the harness: the answer of the callback and nothing else.
-async function signInThroughIdp(subject: string) {
-  const ctx = context();
-  const store = new SsoStateStore();
-  const idp = makeMockIdp(['Wartung-Admins'], subject, 'Ziel Person');
-  const config = ssoConfig(true);
-  const start = await beginSsoLogin(
-    new Request(`${SSO_CONSOLE.origin}/api/auth/sso/login`, { headers: { 'x-real-ip': '203.0.113.10' } }),
-    ctx,
-    { config, store, fetcher: idp.fetcher },
-  );
-  const location = new URL(start.headers.get('location')!);
-  idp.setNonce(location.searchParams.get('nonce')!);
-  const flow = /__Host-wartung-sso=([0-9a-f]{32})/.exec(start.headers.get('set-cookie') ?? '')?.[1] ?? '';
-  return finishSsoCallback(
-    new Request(
-      `${SSO_CONSOLE.origin}/api/auth/sso/callback?code=code-1&state=${encodeURIComponent(location.searchParams.get('state')!)}`,
-      { headers: { cookie: `${SSO_FLOW_COOKIE}=${flow}`, 'x-real-ip': '203.0.113.10' } },
-    ),
-    ctx,
-    { config, store, fetcher: idp.fetcher },
-  );
-}
-
 it('withdrawingALinkEndsSessionsAndRefusesTheLoginUntilItIsRestored', async () => {
   const ctx = context();
   const ownerPerson = await makePerson('Chefin', 'owner', true);
@@ -154,18 +129,20 @@ it('withdrawingALinkEndsSessionsAndRefusesTheLoginUntilItIsRestored', async () =
   expect(JSON.stringify(entry.payload)).not.toContain('sub-ziel');
 
   // The domain login is refused with the reason the callback has always known and nothing new opens.
-  const refused = await signInThroughIdp('sub-ziel');
+  const refused = await signInThroughIdp(ctx, 'sub-ziel');
   expect(refused.status).toBe(302);
   expect(refused.headers.get('location')).toContain('sso_error=account_disabled');
   const denied = (await queryAuditLedger(pool, { action: 'sso_login_denied' })).entries[0];
   expect(denied.payload).toMatchObject({ reason: 'sso_revoked' });
   expect(await prisma.console_session.count({ where: { person_id: target.id, ended_at: null } })).toBe(0);
 
-  // Giving the link back opens the way again, and the login names the person it belongs to.
+  // Giving the link back opens the way again, and the login names the person it belongs to. Restoring lifts the
+  // withdrawal only: the session the withdrawal ended stays ended.
   await restoreSsoLink(ctx, ownerActor, { personId: target.id, linkId: link.id });
+  expect((await prisma.console_session.findUniqueOrThrow({ where: { id: session.id } })).ended_at).not.toBeNull();
   expect((await prisma.sso_identity.findUniqueOrThrow({ where: { id: link.id } })).revoked_at).toBeNull();
 
-  const allowed = await signInThroughIdp('sub-ziel');
+  const allowed = await signInThroughIdp(ctx, 'sub-ziel');
   expect(allowed.status).toBe(200);
   expect((await queryAuditLedger(pool, { action: 'sso_login' })).entries).toHaveLength(1);
   expect(await prisma.console_session.count({ where: { person_id: target.id, ended_at: null } })).toBe(1);

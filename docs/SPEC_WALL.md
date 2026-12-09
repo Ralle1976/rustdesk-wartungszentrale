@@ -90,7 +90,7 @@ Sitzung:      offen  --entziehen-->  beendet
 | Nur einmal entziehen | Eine bereits entzogene Verknüpfung wird nicht erneut entzogen; Wiederherstellen verlangt eine entzogene Verknüpfung. |
 | Zugehörigkeit | Verknüpfung und Person müssen zusammengehören; eine fremde Kennung wird wie eine unbekannte behandelt (404). |
 | Malformed Eingaben | Kennungen, die keine UUID sind, werden abgewiesen, bevor die Datenbank gefragt wird. |
-| Keine personenbezogenen Daten in der Kette | Der Ledger-Eintrag nennt Person (id, Name, Rolle), Verknüpfung (id, Anbieter, Aussteller), Zahl der beendeten Sitzungen und den Akteur. **Nicht** in die Kette gehen E-Mail-Adresse und externes Subjekt. |
+| Keine personenbezogenen Daten in der Kette | Der Ledger-Eintrag nennt Person (id, Name, Rolle), Verknüpfung (id, Anbieter, Aussteller), Zahl der beendeten Sitzungen und den Akteur. **Nicht** in die Kette gehen die E-Mail-Adresse als eigenes Feld und das externe Subjekt. Der Anzeigename der Konsole steht im Eintrag und kann bei SSO-Personen die UPN sein (offengelegt, nicht versteckt). |
 
 ## 5. Invarianten
 
@@ -100,7 +100,10 @@ Sitzung:      offen  --entziehen-->  beendet
    Versuchs stehen.
 2. Eine entzogene Verknüpfung öffnet keine neue Sitzung; eine aktive Verknüpfung
    öffnet nur nach den bestehenden Regeln (Gruppen-Mapping, fail-closed). Jede
-   Sitzung, die im Moment der Entziehung offen ist, endet mit ihr.
+   über den SSO-Callback geöffnete Sitzung, die im Moment der Entziehung offen
+   ist, endet mit ihr. Eine gleichzeitige Anmeldung per Passkey oder
+   Einrichtungswort nimmt die Personensperre nicht und kann eine Sitzung
+   öffnen, die das Update nicht mehr sieht (Restrisiko unten).
 3. Kein Konto der Konsole wird durch dieses Feature unerreichbar: die
    Sackgassen-Regel gilt für jede Entziehung, und Entziehungen derselben Person
    sind serialisiert (Datenbank-Sperre), damit zwei gleichzeitige Entziehungen
@@ -109,14 +112,29 @@ Sitzung:      offen  --entziehen-->  beendet
 5. Kein neues Datenfeld, keine neue Tabelle: der Entziehungszeitpunkt existiert
    seit der SSO-Migration und wird erstmals geschrieben.
 
-**Bewusst akzeptiertes Restrisiko (dokumentiert, nicht verschwiegen).** Ein
-SSO-Callback, der die Verknüpfung unmittelbar vor der Entziehung gelesen hat,
-kann in dem schmalen Fenster bis zur Sitzungseröffnung noch eine Sitzung
-anlegen; die Entziehung beendet nur die zu ihrem Zeitpunkt sichtbaren
-Sitzungen. Dieselbe Klasse von Wettlauf besteht beim Sperren einer Person
-(`changeUserState`). Ein gemeinsamer Personen-Lock über Anmeldung und
-Admin-Aktion ist der Folgeschritt (Wave 5); er ändert die Latenz des Logins und
-ist deshalb eine eigene Architekturentscheidung.
+**Personensperre (Wave-4-Abnahme).** Entziehung, Wiederherstellung und
+SSO-Callback laufen in einer Transaktion, die zuerst dieselbe Datenbank-Sperre
+auf die Person nimmt (`console/src/features/persons/lock.ts`); der Callback
+liest Verknüpfung und Person unter der Sperre erneut. Ein Login, der die Sperre
+zuerst hält, öffnet seine Sitzung, die eine wartende Entziehung danach beendet;
+eine Entziehung, die zuerst abschließt, weist den Login mit `sso_revoked` ab.
+Damit legt kein Callback mehr eine Sitzung an, die eine gleichzeitige Entziehung
+nicht sieht (Nachweis: `callbackLock.db.test.ts`). Die Sperre hängt an der
+Transaktion des Logins, nicht an einer zweiten Pool-Verbindung; sie wirkt
+clusterweit und wartet höchstens fünf Sekunden (`lock_timeout`).
+
+**Bewusst akzeptiertes Restrisiko (dokumentiert, nicht verschwiegen).** Zwei
+Fenster bleiben: (i) Eine Anmeldung per Passkey oder mit einem
+Einrichtungswort nimmt die Personensperre nicht; sie kann eine Sitzung öffnen,
+die das Update der Entziehung nicht mehr sieht (READ COMMITTED). Die Sitzung
+bleibt dann bis zum Idle-/Zwölf-Stunden-Ablauf offen, und die gemeldete Zahl
+`sessions_ended` nennt sie nicht. (ii) Das Sperren einer Person
+(`changeUserState`) nimmt die Sperre ebenfalls nicht; ein Callback kann eine
+Person in dem schmalen Fenster nach seiner Prüfung noch aktivieren — der
+Callback schreibt den Zustand inzwischen nur noch bedingt (`invited` →
+`active`) und weckt keine gesperrte Person mehr, aber ein Fenster bleibt bis
+zur gemeinsamen Sperre. Beide Punkte stehen als Folgeschritt (Wave 5) in
+`docs/wave-4-rustdesk-wartungszentrale.md`.
 
 ## 6. Nicht-Ziele
 

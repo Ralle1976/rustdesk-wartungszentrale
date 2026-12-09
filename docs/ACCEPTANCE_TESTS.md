@@ -11,8 +11,8 @@ Stand Wave 4. Jede Zeile nennt den Nachweis, der sie prüft. „Unit“ = `npm t
 | A1 | Entziehen setzt `revoked_at` der Verknüpfung auf den übergebenen Zeitpunkt; andere Verknüpfungen derselben Person bleiben unverändert. | DB |
 | A2 | Entziehen beendet alle offenen Konsolen-Sitzungen der Person (`ended_at` gesetzt) und meldet deren Zahl. | DB |
 | A3 | Entziehen schreibt einen ADMIN-Eintrag `sso_link_revoke` mit Person, Verknüpfung (id, Anbieter, Aussteller), Zahl der beendeten Sitzungen und Akteur; der Eintrag enthält weder E-Mail noch externes Subjekt. Die Reihenfolge Eintrag → Änderung ist Code-Reihenfolge (`appendLedger` vor dem Update); der Test prüft Inhalt und Kettenintegrität. | DB |
-| A4 | Wiederherstellen löscht `revoked_at` und schreibt `sso_link_restore`; Sitzungen bleiben unberührt. | DB |
-| A5 | Entziehen einer bereits entzogenen Verknüpfung wird abgewiesen; Wiederherstellen einer aktiven ebenso. | DB |
+| A4 | Wiederherstellen löscht `revoked_at` und schreibt `sso_link_restore`; Sitzungen werden nicht geöffnet, eine von der Entziehung beendete Sitzung bleibt beendet. | DB |
+| A5 | Entziehen einer bereits entzogenen Verknüpfung wird abgewiesen; Wiederherstellen einer aktiven ebenso. Zwei gleichzeitige Wiederherstellungen ergeben genau eine Wiederherstellung und einen Ketteneintrag. | DB |
 | A6 | Verknüpfung und Person müssen zusammengehören: eine Verknüpfung einer anderen Person wird wie eine unbekannte abgewiesen (404). | DB |
 | A7 | Nicht-UUID-Kennungen werden abgewiesen, ohne die Datenbank zu fragen. | DB |
 | A8 | Der Eigentümer kann seine Verknüpfung nicht entziehen (403); Wiederherstellen bleibt erlaubt. | DB |
@@ -20,12 +20,22 @@ Stand Wave 4. Jede Zeile nennt den Nachweis, der sie prüft. „Unit“ = `npm t
 | A10 | Entziehen wird abgewiesen, wenn danach kein Weg hinein bleibt (kein aktiver Passkey, keine andere aktive Verknüpfung, kein offenes Einrichtungswort). Mit einem offenen Einrichtungswort oder einer zweiten aktiven Verknüpfung ist es erlaubt; die andere Verknüpfung bleibt unverändert. | DB |
 | A11 | Ein gesperrtes Konto darf seine letzte Verknüpfung entzogen bekommen, wenn ein offenes Einrichtungswort besteht; das Konto bleibt gesperrt. | DB |
 | A12 | Zwei gleichzeitige Entziehungen der beiden letzten Verknüpfungen einer Person lassen genau einen Weg hinein übrig (eine Aktion erfolgreich, eine abgewiesen). | DB |
+| A13 | Entziehen und Wiederherstellen laufen mit einem Ketten-Pool von genau einer Verbindung durch; die Personensperre hängt an der Transaktion und verbraucht keine zweite Pool-Verbindung. | DB (`callbackLock`) |
 
-**Bewusst akzeptiert:** Der SSO-Callback kann in einem schmalen Fenster
-zwischen Lesen und Sitzungseröffnung eine Sitzung anlegen, die eine
-gleichzeitige Entziehung nicht mehr sieht (dieselbe Klasse wie beim Sperren
-einer Person). Kein Test kann diesen Wettlauf deterministisch erzwingen; er
-steht in `docs/SPEC_WALL.md` §5 als Restrisiko und als Folgeschritt.
+**Geschlossen in der Wave-4-Abnahme:** Der SSO-Callback nimmt dieselbe
+Personensperre wie die Entziehung (`console/src/features/persons/lock.ts`) und
+liest Verknüpfung und Person **unter** der Sperre erneut. Ein Login, der die
+Sperre zuerst hat, öffnet die Sitzung, die eine wartende Entziehung danach
+beendet; eine Entziehung, die zuerst abschließt, weist den Login mit
+`sso_revoked` ab. Die beiden Fälle stehen als DB-Tests in
+`callbackLock.db.test.ts` (B4, B5).
+
+**Verbleibend, bewusst akzeptiert:** (i) Eine Anmeldung per Passkey nimmt die
+Personensperre nicht; sie kann zwischen Zählung und Update einer Entziehung eine
+Sitzung öffnen. Das Update beendet sie, die gemeldete Zahl
+(`sessions_ended`) nennt sie aber möglicherweise nicht — sie bleibt eine
+Momentaufnahme. (ii) Das Sperren einer Person (`changeUserState`) nimmt die
+Sperre ebenfalls nicht; dort besteht derselbe Wettlauf wie bisher (Wave 5).
 
 ## B. Wirkung auf die Anmeldung (Sicherheitskern)
 
@@ -33,7 +43,9 @@ steht in `docs/SPEC_WALL.md` §5 als Restrisiko und als Folgeschritt.
 | --- | --- | --- |
 | B1 | SSO-Callback mit entzogener Verknüpfung: Weiterleitung mit `sso_error=account_disabled`, Ledger-Eintrag `sso_login_denied` mit Grund `sso_revoked`, keine Sitzung, keine neue Person. | DB |
 | B2 | Nach Wiederherstellen öffnet derselbe Aussteller/dasselbe Subjekt wieder eine Sitzung (`sso_login`), die Verknüpfung trägt einen neuen letzten Login. | DB |
-| B3 | Eine aktive Verknüpfung einer gesperrten Person bleibt abgewiesen (`person_disabled`), unabhängig von der Entziehung. | DB (bestehend) |
+| B3 | Eine aktive Verknüpfung einer gesperrten Person bleibt abgewiesen (`person_disabled`), das Konto bleibt gesperrt. | DB (`callbackLock`) |
+| B4 | Ein Callback, der auf die Personensperre wartet, liest die Verknüpfung erneut: wird sie währenddessen entzogen, antwortet er mit `account_disabled`/`sso_revoked` und öffnet keine Sitzung. | DB (`callbackLock`) |
+| B5 | Gleichzeitig gestartete Entziehung und Callback derselben Person lassen danach keine offene Sitzung übrig: gewinnt der Callback, endet die Entziehung genau seine Sitzung (`sessionsEnded = 1`); gewinnt die Entziehung, gibt es keinen `sso_login`-Eintrag. | DB (`callbackLock`) |
 
 ## C. Oberfläche (`/benutzer`)
 

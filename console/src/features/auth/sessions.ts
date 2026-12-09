@@ -19,6 +19,8 @@ const tokenHash = (token: string): string => createHash('sha256').update(token, 
 
 // Every function of this file needs the models alone.
 type Store = Pick<Context, 'prisma'>;
+// The session writer: the client of the process, or the transaction of a person lock (persons/lock.ts).
+type SessionWriter = { prisma: Pick<Context['prisma'], 'console_session'> };
 
 // The value of a cookie as it arrives in the header of a request.
 export function cookieValue(header: string | null, name: string): string | null {
@@ -47,7 +49,7 @@ export function sessionIsLive(row: Times, now: Date = new Date()): boolean {
 // Opens a session and gives the token for the cookie. Only its hash is stored. verified_at is now for Passkey sign-ins
 // (a WebAuthn assertion counts as confirmation for five minutes) or null when SSO step-up confirmation is enforced.
 export async function openSession(
-  db: Store,
+  db: SessionWriter,
   personId: string,
   userAgent: string | null,
   now = new Date(),

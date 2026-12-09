@@ -191,8 +191,8 @@ export function UsersPanel({ initialData, currentUserId, canManage }: Props) {
             </h2>
             {canManage ? (
               <p className="panel-desc">
-                Rolle ändern, Konto sperren oder Passkey zurücksetzen verlangt eine Passkey-Bestätigung, die keine fünf
-                Minuten alt ist.
+                Rolle ändern, Konto sperren, Passkey zurücksetzen und eine Domänen-Verknüpfung entziehen verlangt eine
+                Passkey-Bestätigung, die keine fünf Minuten alt ist.
               </p>
             ) : null}
           </div>

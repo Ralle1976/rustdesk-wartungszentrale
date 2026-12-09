@@ -57,7 +57,11 @@ export function SsoCell({ user, canEdit, isSelf, reload, onMessage }: Props) {
   };
 
   if (user.ssoLinks.length === 0) {
-    return <div className="cell-sub">Nur Passkey</div>;
+    // The column says what the way in is; "Nur Passkey" would be wrong for an invited person or after a reset.
+    if (user.passkeyCount > 0) return <div className="cell-sub">Nur Passkey</div>;
+    return (
+      <div className="cell-sub">{user.openWordCount > 0 ? 'Nur Einrichtungswort' : 'Keine Domänen-Verknüpfung'}</div>
+    );
   }
 
   return (

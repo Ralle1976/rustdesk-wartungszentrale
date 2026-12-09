@@ -4,10 +4,13 @@ import type { PrismaClient } from '../../src/generated/prisma/client';
 import { Challenges } from '../../src/features/auth/challenges';
 import type { Context } from '../../src/features/auth/context';
 import { LoginLimits } from '../../src/features/auth/limits';
+import { SSO_FLOW_COOKIE } from '../../src/features/auth/sessions';
 import type { AnchorSource } from '../../src/features/ledger/ledger';
 import type { SsoConfig } from '../../src/features/sso/config';
 import { parseGroupRoleMap } from '../../src/features/sso/groupMapping';
 import type { FetchLike, JwksDocument } from '../../src/features/sso/oidc';
+import { beginSsoLogin, finishSsoCallback } from '../../src/features/sso/service';
+import { SsoStateStore } from '../../src/features/sso/store';
 
 // The pieces of a domain login for the DB suites: a console context with the test database, a mock identity provider
 // that signs its tokens with a fresh RSA key, and the SSO configuration the routes read. Both SSO suites share them,
@@ -106,3 +109,27 @@ export const ssoConfig = (stepUpPasskey = true): SsoConfig => ({
   groupRoleMap: parseGroupRoleMap('Wartung-Admins=admin,Wartung-Tech=technician,Wartung-Audit=auditor'),
   stepUpPasskey,
 });
+
+// One domain login end to end, with the mock provider: the answer of the callback and nothing else. A store per call,
+// as a browser flow has one.
+export async function signInThroughIdp(ctx: Context, subject: string, name = 'Ziel Person'): Promise<Response> {
+  const store = new SsoStateStore();
+  const idp = makeMockIdp(['Wartung-Admins'], subject, name);
+  const config = ssoConfig(true);
+  const start = await beginSsoLogin(
+    new Request(`${SSO_CONSOLE.origin}/api/auth/sso/login`, { headers: { 'x-real-ip': '203.0.113.10' } }),
+    ctx,
+    { config, store, fetcher: idp.fetcher },
+  );
+  const location = new URL(start.headers.get('location')!);
+  idp.setNonce(location.searchParams.get('nonce')!);
+  const flow = /__Host-wartung-sso=([0-9a-f]{32})/.exec(start.headers.get('set-cookie') ?? '')?.[1] ?? '';
+  return finishSsoCallback(
+    new Request(
+      `${SSO_CONSOLE.origin}/api/auth/sso/callback?code=code-1&state=${encodeURIComponent(location.searchParams.get('state')!)}`,
+      { headers: { cookie: `${SSO_FLOW_COOKIE}=${flow}`, 'x-real-ip': '203.0.113.10' } },
+    ),
+    ctx,
+    { config, store, fetcher: idp.fetcher },
+  );
+}
