@@ -5,6 +5,7 @@ import { AdminError, type AdminDb } from '../devices/admin';
 import { describeFailure } from '../../lib/failure';
 import { appendLedger, type AnchorSource } from '../ledger/ledger';
 import { actorOf, brief, toRecord, type Carrier, type PersonRecord } from './entry';
+import { lockPerson } from './lock';
 
 // A person and the word with which they register their key. The word exists in the memory of the call and nowhere else.
 export type Worded = { person: PersonRecord; word: string; expiresAt: Date };
@@ -131,8 +132,9 @@ export async function setPersonState(
   return { ...person, state: args.state };
 }
 
-// Withdraws every key of the person, ends their sessions and gives a new word for the setup page. The owner keeps the
-// keys: for the owner there are the recovery codes.
+// Withdraws every key of the person, ends their sessions, withdraws every open setup word and gives a new word for
+// the setup page — under the person lock, like the console. The owner keeps the keys: for the owner there are the
+// recovery codes.
 export async function resetPasskey(db: AdminDb, args: { personId: string }, carrier: Carrier, anchors: AnchorSource, now = new Date()): Promise<Worded> {
   await requireCarrier(db, carrier);
   const row = looksLikeUuid(args.personId) ? await db.prisma.person.findUnique({ where: { id: args.personId } }) : null;
@@ -141,14 +143,24 @@ export async function resetPasskey(db: AdminDb, args: { personId: string }, carr
   if (person.role === 'owner') throw new AdminError('Den Passkey des Eigentümers setzt nichts zurück. Der Eigentümer kommt mit einem Wiederherstellungscode zurück.');
   const word = newWord();
   const expiresAt = new Date(now.getTime() + WORD_MS);
-  const revoked = await db.prisma.passkey.count({ where: { person_id: person.id, ...unusedKeys } });
-  await appendLedger(db.pool, { kind: 'ADMIN', payload: { type: 'passkey_reset', person: brief(person), revoked, ...actorOf(carrier) } }, anchors);
-  await db.prisma.$transaction([
-    db.prisma.passkey.updateMany({ where: { person_id: person.id, ...unusedKeys }, data: { revoked_at: now } }),
-    db.prisma.invitation.create({ data: { kind: 'invite', person_id: person.id, word_hash: hashSecret(word), created_at: now, expires_at: expiresAt } }),
-    // A session ends with the key it was opened with.
-    db.prisma.console_session.updateMany({ where: { person_id: person.id, ended_at: null }, data: { ended_at: now } }),
-  ]);
+  await db.prisma.$transaction(
+    async (tx) => {
+      await lockPerson(tx, person.id);
+      // Counted under the lock: keys that appear in between are keys the reset still withdraws, and the entry names
+      // exactly the number it withdrew.
+      const revoked = await tx.passkey.count({ where: { person_id: person.id, ...unusedKeys } });
+      await appendLedger(db.pool, { kind: 'ADMIN', payload: { type: 'passkey_reset', person: brief(person), revoked, ...actorOf(carrier) } }, anchors);
+      await tx.passkey.updateMany({ where: { person_id: person.id, ...unusedKeys }, data: { revoked_at: now } });
+      // An open setup word is a way in: `used_at` and not `expires_at`, because a setup that read its word before this
+      // reset carries its own `now`. The word this reset hands out is created after, so it stays open.
+      await tx.invitation.updateMany({ where: { person_id: person.id, used_at: null }, data: { used_at: now } });
+      await tx.invitation.create({ data: { kind: 'invite', person_id: person.id, word_hash: hashSecret(word), created_at: now, expires_at: expiresAt } });
+      // A session ends with the key it was opened with.
+      await tx.console_session.updateMany({ where: { person_id: person.id, ended_at: null }, data: { ended_at: now } });
+    },
+    // Waiting for the person lock (at most 5 s, lock_timeout) and the ledger append need more than the default.
+    { timeout: 10_000 },
+  );
   return { person, word, expiresAt };
 }
 

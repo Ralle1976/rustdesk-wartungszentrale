@@ -100,7 +100,8 @@ export async function changeUserState(
 
 // Revokes every active passkey, hands out a new setup word, and ends every open session — all under the person lock.
 // A passkey sign-in that is still travelling when this commits meets the same lock: it reads its key as revoked and
-// answers like a wrong signature.
+// answers like a wrong signature. An older setup word that is still open falls with the keys, so a setup can not
+// register a new key for a person whose passkeys were just withdrawn.
 export async function resetUserPasskeys(
   ctx: Pick<Context, 'prisma' | 'pool' | 'anchors'>,
   me: SignedIn,
@@ -137,6 +138,10 @@ export async function resetUserPasskeys(
       );
 
       await tx.passkey.updateMany({ where: { person_id: person.id, revoked_at: null }, data: { revoked_at: now } });
+      // An open setup word is a way in, and the reset withdraws it with the keys. `used_at` and not `expires_at`: a
+      // setup that read its word before this reset carries its own `now`, and a word that expires at this time could
+      // still look valid to it. The word the reset hands out comes after, so it stays open.
+      await tx.invitation.updateMany({ where: { person_id: person.id, used_at: null }, data: { used_at: now } });
       await tx.invitation.create({
         data: { kind: 'invite', person_id: person.id, word_hash: hashSecret(word), created_at: now, expires_at: expiresAt },
       });
