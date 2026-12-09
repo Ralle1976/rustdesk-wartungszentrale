@@ -23,7 +23,8 @@ export function auditFilterValues(params: Record<string, string | string[] | und
 }
 
 // The filter as /api/admin/audit and /api/admin/audit/export read it.
-export function toParams(filter: AuditFilterValues): URLSearchParams {  const params = new URLSearchParams();
+export function toParams(filter: AuditFilterValues): URLSearchParams {
+  const params = new URLSearchParams();
   if (filter.kind) params.set('kind', filter.kind);
   if (filter.action) params.set('action', filter.action);
   if (filter.actor.trim()) params.set('actor', filter.actor.trim());

@@ -73,7 +73,7 @@ async function deviceRow(rustdeskId: string, uuid: string, tenantId: string | nu
 it('cli_locksAndGivesBackDevices', async () => {
   const tenant = await prisma.tenant.create({ data: { name: 'Praxis Suedstern', kind: 'customer', contract_status: 'active' } });
   const A = await deviceRow('9000000001', 'QUFBQUFBQUFBQUFBQUFBQUFBQUFB', tenant.id);
-  const B = await deviceRow('9000000001', 'QkJCQkJCQkJCQkJCQkJCQkJCQkJC', null);
+  await deviceRow('9000000001', 'QkJCQkJCQkJCQkJCQkJCQkJCQkJC', null);
   const C = await deviceRow('9000000009', 'Q0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0ND', null);
 
   const boot = await cli('person', 'bootstrap', '--name', 'Ralle');

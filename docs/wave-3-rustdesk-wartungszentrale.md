@@ -144,3 +144,29 @@ angemeldeten Rollen offen, wie das Audit-Log auch.
 6. **`sso_identity.revoked_at` wird nie geschrieben** (aus der Gap-Analyse):
    Der Audit-Grund „Zugang über das Domänenkonto entzogen“ und die Ablehnung
    `sso_revoked` sind unerreichbar. Kein Fehler, aber eine tote Regel.
+
+## Abnahme (QA-Gegenaudit, Fleet-Job `job-mxg9xsey-83d078`)
+
+Cross-Audit und Gesamtabnahme auf `fleet/job-mxg9xsey-83d078`, Stand
+2026-12-09. Ergebnis: **abnahmebereit**, Klassifikation Local-Patch (kein
+architectural_ripple, kein Rollback).
+
+- Suites auf dem Finalstand: Unit 469/469, DB 153/153 (Einzelnachreich
+  `notfall-cli` 3/3 nach dem letzten Edit), E2E 22/22 (1 skipped, der
+  Showcase-Lauf), Lint 0 Errors — die 3 verbleibenden Warnings sind die
+  alten `window.location`-Muster in den Auth-Komponenten, vor dieser Welle.
+- Gegen-Audit einer fremden Modellfamilie (subq-snap-latest, 16 Kerndateien):
+  keine Blocker/Major-Befunde, alle drei Fixes als vollständig verdrahtet
+  bestätigt, AI-Slop „clean", Merge-Gate auf Local-Patch-Niveau.
+- Drei Local-Patches auf dem Weg:
+  1. Die Filterzeile über der Sitzungsliste nennt den **angewandten** Filter,
+     nicht den getippten.
+  2. Der Pager blättert mit dem angewandten Filter — ein nur getippter
+     Filter wird nicht durch reine Seitennavigation wirksam.
+  3. Format-Glue in `toParams` (`audit-actions.ts`) und das ungenutzte
+     Binding `B` in `notfall-cli.db.test.ts` (die Zeile selbst bleibt: der
+     Test braucht das zweite Gerät derselben RustDesk-ID).
+- Visual-Proof auf dem Finalstand neu geschrieben:
+  `docs/qa_visual_proof/wave3_sitzungen/` (Desktop 1280, Fold 1280×720,
+  Fold 390×844, Mobile 390). Käufer-Veto bestanden: kein Layout-Overflow,
+  Menü-Chip nennt die offene Seite, durchgehend deutsche Texte.
