@@ -240,13 +240,13 @@ export function SessionsPanel({ initial, initialFilter }: Props) {
 
         {pageCount > 1 ? (
           <nav className={styles.pager} aria-label="Seiten der Liste">
-            <button type="button" disabled={busy || page <= 1} onClick={() => void load(page - 1, filter)}>
+            <button type="button" disabled={busy || page <= 1} onClick={() => void load(page - 1, applied)}>
               Zurück
             </button>
             <span>
               Seite {page} von {pageCount}
             </span>
-            <button type="button" disabled={busy || page >= pageCount} onClick={() => void load(page + 1, filter)}>
+            <button type="button" disabled={busy || page >= pageCount} onClick={() => void load(page + 1, applied)}>
               Weiter
             </button>
           </nav>
