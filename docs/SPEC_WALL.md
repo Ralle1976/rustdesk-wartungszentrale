@@ -7,7 +7,8 @@ Entra ID Admin Center: Konto deaktivieren, Anmeldemethoden entziehen). Kein
 Quellcode, keine internen Bezeichner und keine Gestaltungselemente dieser
 Produkte werden übernommen.
 
-Stand: Wave 4, Branch `fleet/job-mxgjdu1x-2a922f`. Geltungsbereich: der
+Stand: Wave 5, Branch `fleet/job-mxgojlsz-159042` (Wave 4:
+`fleet/job-mxgjdu1x-2a922f`). Geltungsbereich: der
 Lebenszyklus einer Domänen-Verknüpfung im Enterprise-Betrieb der Konsole
 (`/benutzer`). Die übrigen Fähigkeiten der Konsole (Geräte, Sitzungen, Audit,
 Steuerpult) sind in `ROADMAP.md`, `docs/ARCHITECTURE.md` und
@@ -101,9 +102,9 @@ Sitzung:      offen  --entziehen-->  beendet
 2. Eine entzogene Verknüpfung öffnet keine neue Sitzung; eine aktive Verknüpfung
    öffnet nur nach den bestehenden Regeln (Gruppen-Mapping, fail-closed). Jede
    über den SSO-Callback geöffnete Sitzung, die im Moment der Entziehung offen
-   ist, endet mit ihr. Eine gleichzeitige Anmeldung per Passkey oder
-   Einrichtungswort nimmt die Personensperre nicht und kann eine Sitzung
-   öffnen, die das Update nicht mehr sieht (Restrisiko unten).
+   ist, endet mit ihr. Jede Anmeldung — Passkey, Domänen-Login und
+   Einrichtungswort — nimmt die Personensperre und kann deshalb keine Sitzung
+   öffnen, die eine gleichzeitige Weg-Entscheidung nicht sieht.
 3. Kein Konto der Konsole wird durch dieses Feature unerreichbar: die
    Sackgassen-Regel gilt für jede Entziehung, und Entziehungen derselben Person
    sind serialisiert (Datenbank-Sperre), damit zwei gleichzeitige Entziehungen
@@ -112,30 +113,34 @@ Sitzung:      offen  --entziehen-->  beendet
 5. Kein neues Datenfeld, keine neue Tabelle: der Entziehungszeitpunkt existiert
    seit der SSO-Migration und wird erstmals geschrieben.
 
-**Personensperre (Wave-4-Abnahme).** Entziehung, Wiederherstellung, SSO-Callback,
-Sperren und Freischalten einer Person, Passkey-Reset und Passkey-Anmeldung
-laufen jeweils in einer Transaktion, die zuerst dieselbe Datenbank-Sperre auf
-die Person nimmt (`console/src/features/persons/lock.ts`); der Callback und die
-Passkey-Anmeldung lesen Schlüssel bzw. Verknüpfung und Person unter der Sperre
-erneut. Ein Login, der die Sperre zuerst hält, öffnet seine Sitzung, die eine
-wartende Sperre oder Entziehung danach beendet; eine Entscheidung, die zuerst
-abschließt, weist den Login ab (Passkey mit der üblichen Antwort wie auf eine
-falsche Signatur, Domänen-Login mit `sso_revoked`/`person_disabled`). Damit
-legt keine Anmeldung mehr eine Sitzung an, die eine gleichzeitige
-Weg-Entscheidung nicht sieht (Nachweis: `callbackLock.db.test.ts`,
-`stateLock.db.test.ts`). Die Sperre hängt an der Transaktion des Logins, nicht
-an einer zweiten Pool-Verbindung; sie wirkt clusterweit und wartet höchstens
-fünf Sekunden (`lock_timeout`).
+**Personensperre (Wave-4-Abnahme, Wave 5 vollständig).** Entziehung,
+Wiederherstellung, SSO-Callback, Sperren und Freischalten einer Person,
+Passkey-Reset (Konsole und `person passkey-reset`), Passkey-Anmeldung und die
+Einlösung eines Einrichtungsworts (`finishSetup`) laufen jeweils in einer
+Transaktion, die zuerst dieselbe Datenbank-Sperre auf die Person nimmt
+(`console/src/features/persons/lock.ts`); der Callback, die Passkey-Anmeldung
+und die Einrichtung lesen Schlüssel bzw. Verknüpfung, Person und Wort unter der
+Sperre erneut. Ein Login, der die Sperre
+zuerst hält, öffnet seine Sitzung, die eine wartende Sperre oder Entziehung
+danach beendet; eine Entscheidung, die zuerst abschließt, weist den Login ab
+(Passkey mit der üblichen Antwort wie auf eine falsche Signatur, Domänen-Login
+mit `sso_revoked`/`person_disabled`, Einrichtungswort mit „unbekannt, schon
+benutzt oder abgelaufen“). Damit legt keine Anmeldung mehr eine Sitzung an,
+die eine gleichzeitige Weg-Entscheidung nicht sieht (Nachweis:
+`callbackLock.db.test.ts`, `stateLock.db.test.ts`, `setupLock.db.test.ts`). Die
+Sperre hängt an der Transaktion des Logins, nicht an einer zweiten
+Pool-Verbindung; sie wirkt clusterweit und wartet höchstens fünf Sekunden
+(`lock_timeout`).
 
-**Bewusst akzeptiertes Restrisiko (dokumentiert, nicht verschwiegen).** Ein
-Fenster bleibt: Eine Anmeldung mit einem Einrichtungswort (Erstanmeldung nach
-Einladung oder Passkey-Reset, `setup.ts`) nimmt die Personensperre nicht. Im
-schmalen Fenster nach ihrer Prüfung kann eine gleichzeitige Sperre der Person
-eine wertlose Sitzung hinterlassen — die Konsole lehnt jede Anfrage einer nicht
-aktiven Person ab, die Sitzung erscheint aber bis zum Idle-Ablauf in der Liste.
-Wiederherstellungscodes gehören dem Eigentümer, der weder gesperrt noch
-entzogen werden kann; dort gibt es kein Fenster. Der Punkt steht als
-Folgeschritt (Wave 5) in `docs/wave-4-rustdesk-wartungszentrale.md`.
+**Kein Restrisiko mehr im Einrichtungswort (Wave 5).** Das in Wave 4
+dokumentierte Fenster ist geschlossen: die Einlösung öffnet ihre Sitzung in
+derselben Transaktion, in der sie die Sperre hält, und ein zweites Rennen um
+dasselbe Wort bekommt die übliche Absage statt eines Serverfehlers. Ein
+Passkey-Reset zieht offene Einrichtungsworte mit den Schlüsseln ein — in der
+Konsole und über `person passkey-reset` —, sodass ein altes Wort nach einem
+Reset keine neue Sitzung und keinen neuen Schlüssel mehr öffnet. Der
+Wiederherstellungscode bleibt der Weg des Eigentümers; die Konsole sperrt und
+entzieht ihn nicht, deshalb entsteht dort im Konsolenbetrieb kein Fenster.
 
 ## 6. Nicht-Ziele
 
@@ -147,7 +152,10 @@ Folgeschritt (Wave 5) in `docs/wave-4-rustdesk-wartungszentrale.md`.
 - Keine Änderung am Notfall-CLI: eine Entziehung ist kein Ausfallfall; die
   Sperre der Person (`person lock`) bleibt der Notfallweg und beendet die
   Sitzungen ebenfalls.
-- Keine Änderung an der Sitzungs-View `verbindung` oder am Audit-Export.
+- Keine Änderung an der Sitzungs-View `verbindung` oder am Audit-Export. (Der
+  Wave-5-Index `ledger_entry_connection_ordnung` beschleunigt den Filter der
+  View; die Sicht selbst bleibt unverändert — siehe `CHANGELOG.md` und
+  `docs/wave-5-rustdesk-wartungszentrale.md`.)
 
 ## 7. Referenzvergleich (öffentlich beobachtbares Verhalten)
 

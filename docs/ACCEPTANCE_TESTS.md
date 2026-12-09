@@ -1,7 +1,7 @@
 # ACCEPTANCE_TESTS — Schnitt „Domänen-Verknüpfung entziehen und wiederherstellen“
 
 Deterministische, schwarzkastenfähige Abnahmekriterien zu `docs/SPEC_WALL.md`,
-Stand Wave 4. Jede Zeile nennt den Nachweis, der sie prüft. „Unit“ = `npm test`,
+Stand Wave 5. Jede Zeile nennt den Nachweis, der sie prüft. „Unit“ = `npm test`,
 „DB“ = `npm run test:db`, „E2E“ = `npm run test:e2e`.
 
 ## A. Verhalten der Datenschicht
@@ -40,11 +40,19 @@ stehen als DB-Tests in `stateLock.db.test.ts`; mit entfernter Sperre scheitern
 vier davon. Die Zahl `sessions_ended` des Sperrens ist damit keine
 Momentaufnahme mehr, sondern genau, und die Audit-Seite zeigt sie.
 
-**Verbleibend, bewusst akzeptiert:** Eine Anmeldung mit einem Einrichtungswort
-(Erstanmeldung nach Einladung oder Reset, `setup.ts`) nimmt die Sperre nicht;
-im schmalen Fenster hinterlässt eine gleichzeitige Sperre eine wertlose Sitzung
-(jede Anfrage lehnt eine nicht aktive Person ab), die bis zum Idle-Ablauf in
-der Liste steht (Wave 5).
+**Geschlossen in Wave 5:** Auch die Einlösung eines Einrichtungsworts
+(Erstanmeldung nach Einladung oder Reset, `setup.ts`) nimmt die Personensperre,
+liest Person und Wort unter der Sperre erneut und öffnet ihre Sitzung in
+derselben Transaktion. Eine Sperre, die während der Einlösung abschließt, weist
+die Einlösung ab („unbekannt, schon benutzt oder abgelaufen“) und hinterlässt
+weder Schlüssel noch Sitzung; eine Sperre danach beendet die Sitzung und nennt
+sie in `sessions_ended`. Zwei Einlösungen desselben Worts ergeben genau eine
+Sitzung und eine Absage. Ein Passkey-Reset zieht offene Einrichtungsworte mit
+den Schlüsseln ein; die Kommandozeile (`person passkey-reset`) nimmt dafür
+dieselbe Sperre wie die Konsole. Die Fälle stehen als DB-Tests in
+`setupLock.db.test.ts` (G1–G5) und `setupReset.db.test.ts` (G7–G8); mit
+entfernter Sperre scheitern drei der fünf Einlöse-Tests, ohne
+Wort-Einziehung und CLI-Sperre je einer der Reset-Tests.
 
 ## B. Wirkung auf die Anmeldung (Sicherheitskern)
 
@@ -89,4 +97,17 @@ der Liste steht (Wave 5).
 | --- | --- | --- |
 | F1 | `tsc --noEmit`, `eslint .`, Unit-, DB- und E2E-Suite grün. | Kommandoprotokoll |
 | F2 | Zero-Leak: keine Secrets, keine absoluten lokalen Pfade, keine privaten IPs/Hostnamen, keine KI-Artefakte im Diff. | Scan |
-| F3 | Keine Migration, kein neues Feld: der Entziehungszeitpunkt ist bestehendes Schema. | Diff-Prüfung |
+| F3 | Wave 4: keine Migration, kein neues Feld (der Entziehungszeitpunkt ist bestehendes Schema). Wave 5: genau eine Migration, ein reiner Index ohne Feld- oder Sichtänderung (G6). | Diff-Prüfung |
+
+## G. Wave 5 — Einrichtungswort unter der Sperre, Verbindungsliste
+
+| Nr. | Kriterium | Nachweis |
+| --- | --- | --- |
+| G1 | Eine Einlösung, die auf die Personensperre trifft, wartet nachweislich (ein zweiter Prozess hält die Sperre; der Test sieht den Wartenden in `pg_locks`) und schließt nach dem Commit mit Sitzung, gespeichertem Schlüssel, verbrauchtem Wort und wacher Person ab. | DB (`setupLock`) |
+| G2 | Sperrt eine gleichzeitige Entscheidung die Person, während die Einlösung wartet, wird die Einlösung abgewiesen (gleicher Text wie ein unbekanntes Wort), ohne Schlüssel, ohne Sitzung, ohne verbrauchtes Wort. | DB (`setupLock`) |
+| G3 | Zwei Einlösungen desselben Worts ergeben genau eine Sitzung und einen Schlüssel; die zweite bekommt die Wort-Absage, keinen Serverfehler. | DB (`setupLock`) |
+| G4 | Die Einlösung läuft mit einem Ketten-Pool von genau einer Verbindung durch (die Sperre hängt an der Transaktion, nicht am Pool). | DB (`setupLock`) |
+| G5 | Eine Sperre unmittelbar nach der Einlösung beendet deren Sitzung und nennt sie in `sessions_ended`; die Kette trägt `passkey_add` und `person_enable`. | DB (`setupLock`) |
+| G6 | Der Filter der View `verbindung` nach RustDesk-ID steht in der Reihenfolge der Fenster-Partition als partieller Index (`ledger_entry_connection_ordnung`); die Definition nennt alle vier Partitionsteile in dieser Reihenfolge und den Ketten-Teil. Gemessen an 50 000 Meldungen: Geräteansicht 47,3 ms → 1,0 ms. | DB (`connections`) + Messprotokoll |
+| G7 | Ein Passkey-Reset (Weboberfläche) zieht offene Einrichtungsworte ein: eine Einlösung, deren Ablauf vor dem Reset begann, wird danach mit der Wort-Absage abgewiesen; kein Schlüssel, keine Sitzung; nur das neue Wort des Resets ist offen. | DB (`setupReset`) |
+| G8 | Dasselbe über `person passkey-reset`, und die Kommandozeile wartet dabei nachweislich auf dieselbe Personensperre wie die Konsole. | DB (`setupReset`) |

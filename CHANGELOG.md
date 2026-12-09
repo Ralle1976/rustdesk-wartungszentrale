@@ -118,6 +118,46 @@ AGPL-3.0-Kerne (RustDesk Client & Server) stehen in
   der Sperrung entstanden sein (die Sperre lässt offene Worte verfallen) und
   zählt jetzt als Weg zurück. Weboberfläche und CLI teilen sich dieselbe
   Regel; die Sperre selbst ändert sich nicht.
+- **Ein Passkey-Reset ließ alte Einrichtungsworte offen**: der Reset entzog die
+  Schlüssel und beendete die Sitzungen, aber ein früher ausgegebenes,
+  unbenutztes Einrichtungswort blieb einlösbar — wer es hielt, konnte nach dem
+  Reset einen **neuen** Schlüssel registrieren. Das widersprach dem Zweck des
+  Resets. Beide Reset-Wege (Weboberfläche und `person passkey-reset`) nehmen
+  jetzt die Personensperre, ziehen offene Worte mit den Schlüsseln ein
+  (`used_at`, damit auch eine bereits laufende Einlösung sie als verbraucht
+  liest) und geben erst danach das neue Wort aus. Die Kommandozeile nimmt die
+  Sperre damit erstmals überhaupt; drei DB-Tests in `setupReset.db.test.ts`
+  erzwingen Einziehung, beide Reset-Wege und den Warte-Nachweis.
+- **Einrichtungswort öffnete neben einer gleichzeitigen Sperre eine wertlose
+  Sitzung**: die Erstanmeldung nach Einladung oder Passkey-Reset nahm die
+  Personensperre nicht. Eine Sperre, die zwischen Prüfung und Abschluss
+  abschloss, ließ Schlüssel und Sitzung für ein gesperrtes Konto zurück; die
+  Konsole lehnte danach jede Anfrage ab, die Sitzung stand aber bis zum
+  Idle-Ablauf in der Liste. Die Einlösung läuft jetzt in einer Transaktion mit
+  derselben Sperre wie jede andere Weg-Entscheidung, liest Person und Wort
+  darunter erneut und öffnet die Sitzung im selben Zug. Ein zweites
+  Einrichtungswort-Rennen um dasselbe Wort bekommt die übliche Absage
+  („unbekannt, schon benutzt oder abgelaufen“) statt eines Serverfehlers.
+  Fünf DB-Tests in `setupLock.db.test.ts` erzwingen den Warte-Nachweis, beide
+  Wettlauf-Richtungen, das einmalige Wort und den Ketten-Pool; mit entfernter
+  Sperre scheitern drei davon.
+
+### Geändert
+
+#### Konsole (`console/`, Apache-2.0)
+
+- **Die Verbindungsliste liest ein Gerät über einen Index**: die Sitzungs-View
+  `verbindung` filtert nach RustDesk-ID, der Index der ersten Fassung stand
+  aber in der Reihenfolge der Kette — eine Geräteansicht las alle
+  Verbindungsmeldungen und sortierte sie. Ein zweiter partieller Index in der
+  Reihenfolge der Fenster-Partition (RustDesk-ID, Gerät, Verbindung, Zone,
+  Kette) macht die Geräteansicht zur Indexsuche; gemessen an 50 000 Meldungen
+  (25 000 Sitzungen, 500 Geräte): 47,3 ms → 1,0 ms. Die ungefilterte erste
+  Seite bleibt bei rund 440 ms (die Auswertung des Fensters selbst kostet rund
+  300 ms); eine materialisierte Sicht wurde nach der Messung verworfen, weil
+  sie eine Refresh-Strategie bräuchte und Read-your-writes bräche. Die Sicht
+  selbst bleibt unverändert.
+
 
 ---
 
