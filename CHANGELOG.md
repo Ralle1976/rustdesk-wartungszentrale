@@ -34,7 +34,8 @@ jetzt die neuen Töne, Texte und Raster.
   Leertaste erhält drei Spalten, die Pfeiltasten eine eigene Zeile, die
   Maustasten reichen bis zur Außenkante.
 - **3D-Steuerpult**: Mindestschriftgröße 24 px in allen vier Tafeln, volle
-  Textur-Anisotropie, die Gesamtansicht steht näher (Kamera 1,74 → 1,64), der
+  Textur-Anisotropie, die Gesamtansicht steht so weit, dass beide Flügel mit
+  ihrem Rand im Bild bleiben (Kamera 1,74 → 1,78), der
   nur scheinbare Befehl „Dienst neu starten“ ist entfernt — die Schnellbefehle
   enthalten nur noch Kommandos, die das Steuerpult wirklich sendet. Der
   Nur-lesen-Hinweis steht einmal unter der Befehlsreihe statt auf jeder
@@ -52,6 +53,11 @@ jetzt die neuen Töne, Texte und Raster.
   Zeilenhöhe). Drei neue Bilder zeigen die Geräteliste, das Audit-Log und das
   Bedienfeld des Steuerpults auf 390 × 844 px. Der 3D-Raum fehlt dort, weil er
   ab 1200 px gebaut wird — auf einem Telefon steht das Bedienfeld allein.
+- **Die grünen Nullen**: die Kennzahlen „Online" und „Aktiv" standen in Grün,
+  auch wenn die Zahl 0 war. Eine Null ist aber kein gesunder Zustand, sondern
+  ein neutraler — ein Gerät, das online ist, ist gut, aber keines online ist
+  kein Lob. Die Tönung folgt jetzt dem Wert, wie es „Gesperrt" und „Adresse
+  geändert" schon tun.
 
 ### Behoben
 
@@ -95,6 +101,32 @@ jetzt die neuen Töne, Texte und Raster.
   Jeder Pool einer Testdatei kommt jetzt aus einem gemeinsamen Helfer: er
   nimmt die Meldung einer Session, die endet, während sein Pool am Ende ist,
   und wirft jeden anderen Fehler weiter, damit ein echter Fehler laut bleibt.
+- **Der 3D-Raum schnitt den Titel seiner Flügel ab**: in der Gesamtansicht
+  stand die Kamera so nah am Raum, dass die seitlichen Tafeln aus dem Bild
+  liefen. Die Canvas schnitt ihren Außenrand ab und nahm den ersten Buchstaben
+  mit — „Geräte" las sich als „eräte", bei den Hostnamen der Geräte fehlte das
+  erste Zeichen. Die Gesamtansicht steht jetzt so weit, dass beide Flügel mit
+  ihrem Rahmen vollständig im Bild stehen; die an der gerenderten Übersicht
+  nachgewiesene Kante ist weg.
+
+### Bekannte Grenzen
+
+- **Die Bilder der Konsole laufen nicht in der CI.** Der Showcase-Lauf schreibt die Bilder unter
+  `docs/showcase/screenshots/` neu, läuft aber nur auf Zuruf (`SHOWCASE=1`) und nicht im CI-Lauf.
+  Ein abgeschnittener Text im 3D-Raum blieb deshalb unentdeckt, bis die Bilder dieser Welle von Hand
+  angesehen wurden. Ein Bildvergleich im CI — die Bilder neu rendern und gegen die eingecheckten
+  halten — wäre das Tor, das eine solche Kante künftig selbst schlägt.
+- **Der Abstand der Gesamtansicht ist eine Zahl, keine Rechnung.** Dass die Flügel des Raums mit
+  ihrem Rand im Bild bleiben, hängt am Kamerapreset (`console/src/features/vr-desk/commandCenterState.ts`).
+  Wer die Tafeln größer, schräger oder weiter außen setzt, schiebt sie wieder aus dem Bild. Ein
+  Test, der die Flügelkanten gegen den Bildrand rechnet, wäre die dauerhafte Absicherung.
+- **Die Datumsfelder folgen dem Browser, nicht der Seite.** Die Filter des Audit-Logs nehmen ein
+  Datum über das native `<input type="date">`; dessen Format gibt der Browser nach seiner eigenen
+  Sprache vor (auf einem englischen Browser `mm/dd/yyyy`). Die Seite spricht Deutsch, das Feld
+  trotzdem nicht — ohne ein eigenes Datumsfeld ist das nicht zu ändern.
+- **Die Showcase-Bilder sind nicht bitweise reproduzierbar.** Die Wiederherstellungscodes sind
+  zufällig und die Zeiten relativ („vor 2 Minuten"), deshalb ändert jeder Showcase-Lauf die Bilder
+  und macht den Arbeitsbaum schmutzig. Eine festgehaltene Uhr im Showcase-Lauf würde das beheben.
 
 ---
 

@@ -139,3 +139,7 @@ Ohne `SHOWCASE=1` überspringt sich die Datei selbst; sie ist kein Teil des CI-L
 - **Keine Geheimnisse.** Es sind keine Schlüssel, Passwörter oder echten Adressen zu sehen. Das
   Zero-Leak-Gate (`node scripts/zero-leak-check.mjs --worktree --history`) prüft die Bilder als
   Binärdateien mit und schlägt bei einem Verstoß an.
+- **Lokale Adressen in den Bildern.** Die Weiterleitungs-Adresse der SSO-Karte zeigt
+  `localhost:3100`, weil der Lauf gegen den lokalen Testserver geht. In einer echten Installation
+  steht dort die Adresse der Konsole; der Wert kommt aus `CONSOLE_ORIGIN`, und `SSO_REDIRECT_URI`
+  überschreibt ihn.

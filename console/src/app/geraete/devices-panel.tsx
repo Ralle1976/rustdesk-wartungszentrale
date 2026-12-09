@@ -198,11 +198,11 @@ export function DevicesPanel({ initialData, canManage, mayUseDesk }: Props) {
           <span className="kpi-label">Geräte gesamt</span>
           <span className="kpi-value">{data.summary.total}</span>
         </div>
-        <div className="kpi-card" data-tone="ok">
+        <div className="kpi-card" data-tone={data.summary.online > 0 ? 'ok' : undefined}>
           <span className="kpi-label">Online</span>
           <span className="kpi-value">{data.summary.online}</span>
         </div>
-        <div className="kpi-card" data-tone="warn">
+        <div className="kpi-card" data-tone={data.summary.pending > 0 ? 'warn' : undefined}>
           <span className="kpi-label">Wartend auf Freigabe</span>
           <span className="kpi-value">{data.summary.pending}</span>
         </div>

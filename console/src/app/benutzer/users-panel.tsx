@@ -151,11 +151,11 @@ export function UsersPanel({ initialData, currentUserId, canManage }: Props) {
           <span className="kpi-label">Konten gesamt</span>
           <span className="kpi-value">{data.summary.total}</span>
         </div>
-        <div className="kpi-card" data-tone="ok">
+        <div className="kpi-card" data-tone={data.summary.active > 0 ? 'ok' : undefined}>
           <span className="kpi-label">Aktiv</span>
           <span className="kpi-value">{data.summary.active}</span>
         </div>
-        <div className="kpi-card" data-tone="warn">
+        <div className="kpi-card" data-tone={data.summary.invited > 0 ? 'warn' : undefined}>
           <span className="kpi-label">Eingeladen</span>
           <span className="kpi-value">{data.summary.invited}</span>
         </div>
