@@ -41,6 +41,12 @@ Praxisleitfaden für Support-Mitarbeiter und Administratoren: Welches Paket beko
 - Ab `1200 px` Viewport-Breite steht neben dem Bedienfeld der **WebXR-3D-Raum** mit deutscher QWERTZ-Tastatur, Trackpad und Monitorwahl bereit (benötigt `RUSTDESK_GATEWAY_URL=wss://...` für Live-Übertragung; ohne gesetztes Gateway läuft der Raum im sicheren Vorschau-/Protokollmodus).
 - Rollen mit reinem Leserecht (`auditor`, `observer`) sehen das Raum-Interface im Read-Only-Modus und erhalten aus Sicherheitsgründen **keine** Gateway-Adresse.
 
+### E. Mitarbeiter-Austritt oder Domänenkonto verloren
+1. Unter `/benutzer` in der Zeile der Person, Spalte **„Domänen-SSO“**, beim Anbieter **„Entziehen“** wählen und die Rückfrage bestätigen. Alle offenen Sitzungen der Person enden sofort; jeder spätere SSO-Login wird abgewiesen und im Audit-Log als `sso_login_denied` mit dem Grund „der Zugang über das Domänenkonto wurde entzogen“ geführt.
+2. Der Passkey der Person bleibt gültig. Soll auch dieser Weg enden, zusätzlich **„Sperren“** oder **„Passkey zurücksetzen“** wählen.
+3. Kommt die Person zurück (oder war die Entziehung ein Irrtum), beim selben Eintrag **„Wiederherstellen“** wählen. Der nächste SSO-Login funktioniert dann wieder; eine zwischenzeitliche Kontosperre bleibt bestehen und wird separat über **„Aktivieren“** aufgehoben.
+4. Hätte die Person danach keinen Weg mehr hinein (kein Passkey, keine andere Verknüpfung, kein offenes Einrichtungswort), verweigert die Konsole die Entziehung und nennt den Weg: erst **„Passkey zurücksetzen“** (neues Einrichtungswort), dann entziehen. Der Eigentümer ist von der Entziehung ausgenommen; sein Weg zurück sind die Wiederherstellungscodes.
+
 ---
 
 ## 3. Troubleshooting-Playbook (Support-Kurzcheck)

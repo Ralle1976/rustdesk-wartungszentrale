@@ -7,6 +7,7 @@ import {
   inviteEnterpriseUser,
   resetUserPasskeys,
 } from '../../../../features/admin/userActions';
+import { restoreSsoLink, revokeSsoLink } from '../../../../features/admin/ssoActions';
 
 export const dynamic = 'force-dynamic';
 
@@ -51,6 +52,20 @@ export function POST(request: Request): Promise<Response> {
     if (action === 'reset_passkey') {
       const personId = textField(body, 'personId', 64);
       const result = await resetUserPasskeys(ctx, me, { personId });
+      return Response.json({ ok: true, ...result });
+    }
+
+    if (action === 'revoke_sso') {
+      const personId = textField(body, 'personId', 64);
+      const linkId = textField(body, 'linkId', 64);
+      const result = await revokeSsoLink(ctx, me, { personId, linkId });
+      return Response.json({ ok: true, ...result });
+    }
+
+    if (action === 'restore_sso') {
+      const personId = textField(body, 'personId', 64);
+      const linkId = textField(body, 'linkId', 64);
+      const result = await restoreSsoLink(ctx, me, { personId, linkId });
       return Response.json({ ok: true, ...result });
     }
 

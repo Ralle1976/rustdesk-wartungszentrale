@@ -16,6 +16,21 @@ AGPL-3.0-Kerne (RustDesk Client & Server) stehen in
 
 #### Konsole (`console/`, Apache-2.0)
 
+- **Domänen-Verknüpfung entziehen und wiederherstellen (`/benutzer`)**: eine
+  Verknüpfung mit dem Domänenkonto lässt sich jetzt sperren, ohne die Person
+  zu löschen oder zu deaktivieren — der Weg für Austritte, verlorene
+  Domänenkonten und IdP-Umzüge. „Entziehen“ setzt den Entziehungszeitpunkt,
+  beendet alle offenen Sitzungen der Person und schreibt `sso_link_revoke` in
+  die Protokollkette; jeder spätere SSO-Login wird mit
+  `sso_error=account_disabled` abgewiesen und als `sso_login_denied` mit dem
+  Grund `sso_revoked` protokolliert. „Wiederherstellen“ hebt die Sperre auf
+  (`sso_link_restore`); der nächste Login durchläuft wieder Gruppen-Mapping,
+  Rollenregeln und Step-Up. Die Konsole verweigert die Entziehung, wenn die
+  Person danach keinen Weg mehr hinein hätte (kein Passkey, keine andere
+  aktive Verknüpfung, kein offenes Einrichtungswort), und nimmt Eigentümer
+  sowie die eigene Person aus. Der Ledger-Eintrag nennt Person, Anbieter,
+  Aussteller und Zahl der beendeten Sitzungen — keine E-Mail-Adresse und kein
+  externes Subjekt.
 - **Sitzungs-Verlauf in der Weboberfläche (`/sitzungen`)**: die
   Fernwartungs-Sitzungen aus der Protokollkette stehen im Browser und nicht
   mehr nur in der Kommandozeile. Die Seite zeigt je Sitzung die Nummer, das

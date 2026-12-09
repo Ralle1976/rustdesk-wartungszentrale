@@ -14,7 +14,7 @@ const STORED_ACTIONS = [
   'person_add', 'person_enable', 'person_disable', 'person_role_change',
   'passkey_add', 'passkey_reset', 'recovery_codes_created', 'recovery',
   'hardware_key_exception', 'audit_export', 'session_export',
-  'sso_login_denied', 'sso_person_provisioned', 'sso_login',
+  'sso_login_denied', 'sso_person_provisioned', 'sso_login', 'sso_link_revoke', 'sso_link_restore',
   'connection', 'file', 'alarm',
 ];
 
@@ -69,6 +69,18 @@ describe('describeEntry', () => {
     expect(describeEntry({ actionType: 'sso_login_denied', payload })).toEqual({
       text: 'Anmeldung mit Domänenkonto abgelehnt: Person ohne Zuordnung',
       detail: 'Grund: keine passende Gruppe im Domänenkonto',
+    });
+  });
+
+  it('names the provider and the ended sessions of a withdrawn domain link', () => {
+    const link = { id: 'l1', provider: 'Microsoft Entra ID', issuer: 'https://idp.example/v2.0' };
+    expect(describeEntry({ actionType: 'sso_link_revoke', payload: { person, link, sessions_ended: 2 } })).toEqual({
+      text: 'Domänen-Verknüpfung entzogen: Anna Beispiel',
+      detail: 'Anbieter Microsoft Entra ID · 2 Sitzungen beendet',
+    });
+    expect(describeEntry({ actionType: 'sso_link_restore', payload: { person, link } })).toEqual({
+      text: 'Domänen-Verknüpfung wiederhergestellt: Anna Beispiel',
+      detail: 'Anbieter Microsoft Entra ID',
     });
   });
 

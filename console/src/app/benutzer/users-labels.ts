@@ -1,4 +1,5 @@
 import type { AdminUserRow } from '../../features/admin/users';
+import type { AdminSsoLink } from '../../features/admin/ssoLinks';
 import { STATE_NAMES, roleLabel, type AnyRole } from '../../features/auth/keyrule';
 
 export type InviteRole = Exclude<AnyRole, 'owner'>;
@@ -22,11 +23,15 @@ export function statePill(state: AdminUserRow['state']): { className: string; la
   return { className: 'pill pill-danger', label: `✕ ${STATE_NAMES.disabled}` };
 }
 
-// The search goes over the name, the role and the mail addresses of the domain links.
+// The search goes over the name, the role, the mail addresses and the provider of the domain links.
 export function matchesSearch(user: AdminUserRow, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (q === '') return true;
-  const hay = [user.name, assignableLabel(user.role), ...user.ssoLinks.map((link) => link.email ?? '')]
+  const hay = [
+    user.name,
+    assignableLabel(user.role),
+    ...user.ssoLinks.map((link) => `${link.email ?? ''} ${link.provider}`),
+  ]
     .join(' ')
     .toLowerCase();
   return hay.includes(q);
@@ -99,4 +104,57 @@ export function wordAction(user: Pick<AdminUserRow, 'name' | 'state' | 'passkeyC
     };
   }
   return { label: 'Neues Einrichtungswort', question: '', reason: '' };
+}
+
+export type SsoLinkAction = {
+  kind: 'revoke' | 'restore';
+  label: string;
+  // The question the admin answers before the action runs; empty when there is nothing to ask.
+  question: string;
+  // Set when the rules forbid the action; the link then shows the reason instead of a failing call.
+  reason: string;
+};
+
+// What a row offers for one domain link. The reasons repeat the refusals of features/admin/ssoActions.ts
+// (revokeSsoLink, restoreSsoLink) and of the SSO callback: the owner keeps the recovery code, and nobody cuts or
+// restores their own way in.
+export function ssoLinkAction(
+  user: Pick<AdminUserRow, 'name' | 'role' | 'passkeyCount' | 'openWordCount' | 'ssoLinks'>,
+  link: AdminSsoLink,
+  isSelf: boolean,
+): SsoLinkAction {
+  if (link.revokedAt !== null) {
+    return {
+      kind: 'restore',
+      label: 'Wiederherstellen',
+      question: '',
+      reason: isSelf ? 'Die eigene Verknüpfung stellt ein anderer Admin wieder her.' : '',
+    };
+  }
+  if (user.role === 'owner') {
+    return {
+      kind: 'revoke',
+      label: 'Entziehen',
+      question: '',
+      reason: 'Der Zugang des Eigentümers wird nicht über die Konsole entzogen.',
+    };
+  }
+  if (isSelf) {
+    return { kind: 'revoke', label: 'Entziehen', question: '', reason: 'Die eigene Verknüpfung entzieht ein anderer Admin.' };
+  }
+  const otherActive = user.ssoLinks.some((other) => other.id !== link.id && other.revokedAt === null);
+  if (user.passkeyCount === 0 && !otherActive && user.openWordCount === 0) {
+    return {
+      kind: 'revoke',
+      label: 'Entziehen',
+      question: '',
+      reason: 'Letzter Weg hinein: erst einen Passkey anlegen oder ein Einrichtungswort ausgeben.',
+    };
+  }
+  return {
+    kind: 'revoke',
+    label: 'Entziehen',
+    question: `„${link.provider}“ von „${user.name}“ entziehen? Alle Sitzungen werden beendet, eine Anmeldung über dieses Domänenkonto ist danach nicht mehr möglich.`,
+    reason: '',
+  };
 }

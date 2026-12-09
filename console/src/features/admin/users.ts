@@ -78,6 +78,11 @@ export async function listAdminUsers(
     });
     ssoByPerson.set(row.person_id, list);
   }
+  // Active links first, the withdrawn ones after them: a row shows what still counts without scrolling. The order
+  // within the two groups stays the order of the query (newest first).
+  for (const list of ssoByPerson.values()) {
+    list.sort((a, b) => Number(a.revokedAt !== null) - Number(b.revokedAt !== null));
+  }
 
   const users: AdminUserRow[] = persons
     .map((p) => ({

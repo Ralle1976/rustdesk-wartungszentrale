@@ -110,6 +110,27 @@
   font-weight: 600;
 }
 
+/* The domain links of a row stand under each other, each with its own action. A hairline keeps two links apart where
+   a person has more than one; the pill of a withdrawn link keeps a word's distance to the provider. */
+.sso-links {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.sso-link + .sso-link {
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.sso-link .pill {
+  margin-left: 0.35rem;
+}
+
+.sso-link .inline-actions {
+  margin-top: 0.35rem;
+}
+
 /* The confirm step of a row (RowConfirm): the question, then the two answers, in the width of a few words. */
 .row-confirm {
   display: flex;

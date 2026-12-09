@@ -8,11 +8,13 @@ const PROOF_ROOT = join(fileURLToPath(new URL('../../docs/qa_visual_proof', impo
 export const DASHBOARD_DIR = join(PROOF_ROOT, 'stage3_dashboard');
 export const VR_DIR = join(PROOF_ROOT, 'stage3_vr_command_center');
 export const SESSIONS_DIR = join(PROOF_ROOT, 'wave3_sitzungen');
+export const SSO_LINKS_DIR = join(PROOF_ROOT, 'wave4_sso_verknuepfung');
 
 export function ensureProofDirs(): void {
   mkdirSync(DASHBOARD_DIR, { recursive: true });
   mkdirSync(VR_DIR, { recursive: true });
   mkdirSync(SESSIONS_DIR, { recursive: true });
+  mkdirSync(SSO_LINKS_DIR, { recursive: true });
 }
 
 // What no page of this console may produce while a test looks at it: script errors, CSP reports and answers

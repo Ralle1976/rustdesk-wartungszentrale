@@ -32,6 +32,8 @@ const ACTION_NAMES: Record<string, string> = {
   sso_login_denied: 'Anmeldung mit Domänenkonto abgelehnt',
   sso_person_provisioned: 'Person aus dem Domänenkonto angelegt',
   sso_login: 'Anmeldung mit Domänenkonto',
+  sso_link_revoke: 'Domänen-Verknüpfung entzogen',
+  sso_link_restore: 'Domänen-Verknüpfung wiederhergestellt',
   connection: 'Fernverbindung',
   file: 'Dateiübertragung gemeldet',
   alarm: 'Alarm gemeldet',
@@ -181,6 +183,22 @@ export function describeEntry(entry: Pick<AuditEntryView, 'actionType' | 'payloa
           ? 'kritische Aktionen verlangen eine Passkey-Bestätigung'
           : 'ohne zusätzliche Passkey-Bestätigung',
       };
+    case 'sso_link_revoke':
+    case 'sso_link_restore': {
+      const provider = text(object(payload.link)?.provider);
+      const ended = count(payload.sessions_ended);
+      const action =
+        entry.actionType === 'sso_link_revoke'
+          ? 'Domänen-Verknüpfung entzogen'
+          : 'Domänen-Verknüpfung wiederhergestellt';
+      return {
+        text: withTarget(action, person),
+        detail: joined([
+          provider ? `Anbieter ${provider}` : null,
+          entry.actionType === 'sso_link_revoke' && ended ? `${ended} Sitzungen beendet` : null,
+        ]),
+      };
+    }
     case 'connection': {
       const peer = text(reported?.peer_id);
       return {

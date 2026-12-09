@@ -1,13 +1,10 @@
-import { generateKeyPairSync, sign } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Client, type Pool } from 'pg';
 import { PrismaClient } from '../../generated/prisma/client';
 import { rolledOut, resetLedger, type Anchors } from '../../../tests/db/helpers';
 import { startTestDb, testPool, type TestDb } from '../../../tests/db/testdb';
-import { Challenges } from '../auth/challenges';
-import type { Context } from '../auth/context';
-import { LoginLimits } from '../auth/limits';
+import { makeMockIdp, makeSsoContext, ssoConfig, SSO_CONSOLE } from '../../../tests/db/sso-harness';
 import { Refused } from '../auth/route';
 import { SSO_FLOW_COOKIE, type SignedIn } from '../auth/sessions';
 import { assignDeviceTenant, createCustomerTenant, listAdminDevices, updateDeviceState } from '../admin/devices';
@@ -15,27 +12,15 @@ import { listAdminUsers } from '../admin/users';
 import { changeUserRole, changeUserState, inviteEnterpriseUser, resetUserPasskeys } from '../admin/userActions';
 import { exportAuditLedger } from '../audit/export';
 import { checkAuditIntegrity, queryAuditLedger } from '../audit/service';
-import { parseGroupRoleMap } from './groupMapping';
-import { clearDiscoveryCache, type FetchLike, type JwksDocument } from './oidc';
+import { clearDiscoveryCache } from './oidc';
 import { beginSsoLogin, finishSsoCallback } from './service';
 import { SsoStateStore } from './store';
-import type { SsoConfig } from './config';
 
 let db!: TestDb;
 let owner!: Client;
 let pool!: Pool;
 let prisma!: PrismaClient;
 let anchors!: Anchors;
-
-const ISSUER = 'https://idp.corp.test/v2.0';
-const CLIENT_ID = 'wartung-enterprise';
-const CONSOLE = {
-  origin: 'http://localhost:3100',
-  rpId: 'localhost',
-  rpName: 'Wartungszentrale',
-  requireHardwareKey: true,
-  allowWebRecovery: true,
-};
 
 beforeAll(async () => {
   db = await startTestDb();
@@ -60,92 +45,14 @@ beforeEach(async () => {
   await owner.query("DELETE FROM public.tenant WHERE kind <> 'internal'");
 });
 
-function makeContext(): Context {
-  return { pool, prisma, anchors, console: CONSOLE, challenges: new Challenges(), limits: new LoginLimits() };
-}
-
-function makeMockIdp(groups: string[], subject = 'entra-sub-1', name = 'Clara Audit') {
-  const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
-  const kid = 'idp-key-1';
-  const jwks: JwksDocument = {
-    keys: [{ ...(publicKey.export({ format: 'jwk' }) as JwksDocument['keys'][number]), kid, use: 'sig', alg: 'RS256' }],
-  };
-
-  let capturedNonce = '';
-  let capturedVerifier = '';
-
-  const signToken = (nonce: string) => {
-    const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid })).toString('base64url');
-    const nowSec = Math.floor(Date.now() / 1000);
-    const payload = Buffer.from(
-      JSON.stringify({
-        iss: ISSUER,
-        sub: subject,
-        aud: CLIENT_ID,
-        exp: nowSec + 300,
-        iat: nowSec,
-        nonce,
-        name,
-        email: 'clara@corp.test',
-        groups,
-      }),
-    ).toString('base64url');
-    const sig = sign('sha256', Buffer.from(`${header}.${payload}`, 'ascii'), privateKey).toString('base64url');
-    return `${header}.${payload}.${sig}`;
-  };
-
-  const fetcher: FetchLike = async (input, init) => {
-    const url = typeof input === 'string' ? input : input.toString();
-    if (url === `${ISSUER}/.well-known/openid-configuration`) {
-      return Response.json({
-        issuer: ISSUER,
-        authorization_endpoint: `${ISSUER}/authorize`,
-        token_endpoint: `${ISSUER}/token`,
-        jwks_uri: `${ISSUER}/jwks`,
-      });
-    }
-    if (url === `${ISSUER}/token`) {
-      const form = new URLSearchParams(String(init?.body ?? ''));
-      capturedVerifier = form.get('code_verifier') ?? '';
-      return Response.json({ id_token: signToken(capturedNonce), token_type: 'Bearer' });
-    }
-    if (url === `${ISSUER}/jwks`) {
-      return Response.json(jwks);
-    }
-    return new Response('not found', { status: 404 });
-  };
-
-  return {
-    fetcher,
-    setNonce(n: string) {
-      capturedNonce = n;
-    },
-    getVerifier() {
-      return capturedVerifier;
-    },
-  };
-}
-
-const ssoConfig = (stepUpPasskey = true): SsoConfig => ({
-  providerName: 'Microsoft Entra ID',
-  issuerUrl: ISSUER,
-  clientId: CLIENT_ID,
-  clientSecret: null,
-  redirectUri: `${CONSOLE.origin}/api/auth/sso/callback`,
-  scopes: 'openid profile email',
-  groupsClaims: ['groups', 'roles'],
-  groupRoleMap: parseGroupRoleMap('Wartung-Admins=admin,Wartung-Tech=technician,Wartung-Audit=auditor'),
-  stepUpPasskey,
-});
-
 it('sso_provisionsAuditorFromDomainGroupAndEnforcesStepUpAndFailClosed', async () => {
-  const ctx = makeContext();
+  const ctx = makeSsoContext({ pool, prisma, anchors });
   const store = new SsoStateStore();
   const idp = makeMockIdp(['Wartung-Audit'], 'sub-audit-1', 'Clara Auditor');
 
   // 1. Begin login -> redirect to IdP with PKCE + state + nonce + HttpOnly Lax cookie
   const start = await beginSsoLogin(
-    new Request(`${CONSOLE.origin}/api/auth/sso/login`, { headers: { 'x-real-ip': '203.0.113.10' } }),
+    new Request(`${SSO_CONSOLE.origin}/api/auth/sso/login`, { headers: { 'x-real-ip': '203.0.113.10' } }),
     ctx,
     { config: ssoConfig(true), store, fetcher: idp.fetcher },
   );
@@ -162,7 +69,7 @@ it('sso_provisionsAuditorFromDomainGroupAndEnforcesStepUpAndFailClosed', async (
 
   // 2. Callback succeeds, provisions person as auditor + sso_identity + session with verified_at = null (step-up)
   const done = await finishSsoCallback(
-    new Request(`${CONSOLE.origin}/api/auth/sso/callback?code=auth-code-1&state=${encodeURIComponent(state)}`, {
+    new Request(`${SSO_CONSOLE.origin}/api/auth/sso/callback?code=auth-code-1&state=${encodeURIComponent(state)}`, {
       headers: { cookie: `${SSO_FLOW_COOKIE}=${flowCookie}`, 'x-real-ip': '203.0.113.10' },
     }),
     ctx,
@@ -181,7 +88,7 @@ it('sso_provisionsAuditorFromDomainGroupAndEnforcesStepUpAndFailClosed', async (
 
   // 3. Replaying the exact same callback flow fails closed
   const replay = await finishSsoCallback(
-    new Request(`${CONSOLE.origin}/api/auth/sso/callback?code=auth-code-1&state=${encodeURIComponent(state)}`, {
+    new Request(`${SSO_CONSOLE.origin}/api/auth/sso/callback?code=auth-code-1&state=${encodeURIComponent(state)}`, {
       headers: { cookie: `${SSO_FLOW_COOKIE}=${flowCookie}`, 'x-real-ip': '203.0.113.10' },
     }),
     ctx,
@@ -193,7 +100,7 @@ it('sso_provisionsAuditorFromDomainGroupAndEnforcesStepUpAndFailClosed', async (
   // 4. Unknown AD group is rejected fail-closed and writes sso_login_denied
   const unknownIdp = makeMockIdp(['Unrelated-Group'], 'sub-unauth-2', 'Fremder Nutzer');
   const start2 = await beginSsoLogin(
-    new Request(`${CONSOLE.origin}/api/auth/sso/login`, { headers: { 'x-real-ip': '203.0.113.11' } }),
+    new Request(`${SSO_CONSOLE.origin}/api/auth/sso/login`, { headers: { 'x-real-ip': '203.0.113.11' } }),
     ctx,
     { config: ssoConfig(true), store, fetcher: unknownIdp.fetcher },
   );
@@ -201,7 +108,7 @@ it('sso_provisionsAuditorFromDomainGroupAndEnforcesStepUpAndFailClosed', async (
   unknownIdp.setNonce(auth2.searchParams.get('nonce')!);
   const flow2 = /__Host-wartung-sso=([0-9a-f]{32})/.exec(start2.headers.get('set-cookie') ?? '')?.[1] ?? '';
   const denied = await finishSsoCallback(
-    new Request(`${CONSOLE.origin}/api/auth/sso/callback?code=c2&state=${encodeURIComponent(auth2.searchParams.get('state')!)}`, {
+    new Request(`${SSO_CONSOLE.origin}/api/auth/sso/callback?code=c2&state=${encodeURIComponent(auth2.searchParams.get('state')!)}`, {
       headers: { cookie: `${SSO_FLOW_COOKIE}=${flow2}`, 'x-real-ip': '203.0.113.11' },
     }),
     ctx,
@@ -213,7 +120,7 @@ it('sso_provisionsAuditorFromDomainGroupAndEnforcesStepUpAndFailClosed', async (
 });
 
 it('adminAndAudit_fullLifecycleWritesImmutableLedgerAndAuditsExports', async () => {
-  const ctx = makeContext();
+  const ctx = makeSsoContext({ pool, prisma, anchors });
   const ownerRow = await prisma.person.create({
     data: { name: 'Chef', role: 'owner', state: 'active', created_at: new Date() },
   });

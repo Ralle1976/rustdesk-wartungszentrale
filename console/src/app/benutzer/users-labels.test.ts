@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AdminUserRow } from '../../features/admin/users';
-import { accountAction, assignableLabel, matchesSearch, wordAction } from './users-labels';
+import { accountAction, assignableLabel, matchesSearch, ssoLinkAction, wordAction } from './users-labels';
 
 const SSO_LINK = { id: 's1', provider: 'ExampleAD', issuer: 'https://sso.example', email: 'lena@example.com', mappedGroups: [], lastLoginAt: null, revokedAt: null };
 
@@ -76,13 +76,50 @@ describe('wordAction', () => {
 });
 
 describe('matchesSearch', () => {
-  it('finds by name, role and mail address of the domain link', () => {
+  it('finds by name, role, mail address and provider of the domain link', () => {
     const withSso = user({ role: 'observer', ssoLinks: [SSO_LINK] });
     expect(matchesSearch(withSso, '')).toBe(true);
     expect(matchesSearch(withSso, '  weber ')).toBe(true);
     expect(matchesSearch(withSso, 'ohne export')).toBe(true);
     expect(matchesSearch(withSso, 'LENA@EXAMPLE.COM')).toBe(true);
+    expect(matchesSearch(withSso, 'examplead')).toBe(true);
     expect(matchesSearch(withSso, 'schulz')).toBe(false);
+  });
+});
+
+describe('ssoLinkAction', () => {
+  it('asks before it withdraws a link and names provider and person', () => {
+    const action = ssoLinkAction(user({ ssoLinks: [SSO_LINK] }), SSO_LINK, false);
+    expect(action).toMatchObject({ kind: 'revoke', label: 'Entziehen', reason: '' });
+    expect(action.question).toContain('ExampleAD');
+    expect(action.question).toContain('Lena Weber');
+    expect(action.question).toContain('Alle Sitzungen werden beendet');
+  });
+
+  it('keeps the owner and the own person out of it', () => {
+    expect(ssoLinkAction(user({ role: 'owner', ssoLinks: [SSO_LINK] }), SSO_LINK, false).reason).toContain('Eigentümers');
+    expect(ssoLinkAction(user({ ssoLinks: [SSO_LINK] }), SSO_LINK, true).reason).toContain('anderer Admin');
+  });
+
+  it('refuses the last way in unless a passkey, another live link or an open word stays', () => {
+    const second = { ...SSO_LINK, id: 's2' };
+    const solo = user({ passkeyCount: 0, ssoLinks: [SSO_LINK] });
+    expect(ssoLinkAction(solo, SSO_LINK, false).reason).toContain('Letzter Weg');
+    expect(ssoLinkAction({ ...solo, passkeyCount: 1 }, SSO_LINK, false).reason).toBe('');
+    expect(ssoLinkAction({ ...solo, openWordCount: 1 }, SSO_LINK, false).reason).toBe('');
+    expect(ssoLinkAction({ ...solo, ssoLinks: [SSO_LINK, second] }, SSO_LINK, false).reason).toBe('');
+  });
+
+  it('offers the way back for a withdrawn link', () => {
+    const revoked = { ...SSO_LINK, revokedAt: '2026-12-09T10:00:00.000Z' };
+    const withRevoked = user({ ssoLinks: [revoked] });
+    expect(ssoLinkAction(withRevoked, revoked, false)).toEqual({
+      kind: 'restore',
+      label: 'Wiederherstellen',
+      question: '',
+      reason: '',
+    });
+    expect(ssoLinkAction(withRevoked, revoked, true).reason).toContain('anderer Admin');
   });
 });
 

@@ -1,0 +1,71 @@
+# ACCEPTANCE_TESTS — Schnitt „Domänen-Verknüpfung entziehen und wiederherstellen“
+
+Deterministische, schwarzkastenfähige Abnahmekriterien zu `docs/SPEC_WALL.md`,
+Stand Wave 4. Jede Zeile nennt den Nachweis, der sie prüft. „Unit“ = `npm test`,
+„DB“ = `npm run test:db`, „E2E“ = `npm run test:e2e`.
+
+## A. Verhalten der Datenschicht
+
+| Nr. | Kriterium | Nachweis |
+| --- | --- | --- |
+| A1 | Entziehen setzt `revoked_at` der Verknüpfung auf den übergebenen Zeitpunkt; andere Verknüpfungen derselben Person bleiben unverändert. | DB |
+| A2 | Entziehen beendet alle offenen Konsolen-Sitzungen der Person (`ended_at` gesetzt) und meldet deren Zahl. | DB |
+| A3 | Entziehen schreibt einen ADMIN-Eintrag `sso_link_revoke` mit Person, Verknüpfung (id, Anbieter, Aussteller), Zahl der beendeten Sitzungen und Akteur; der Eintrag enthält weder E-Mail noch externes Subjekt. Die Reihenfolge Eintrag → Änderung ist Code-Reihenfolge (`appendLedger` vor dem Update); der Test prüft Inhalt und Kettenintegrität. | DB |
+| A4 | Wiederherstellen löscht `revoked_at` und schreibt `sso_link_restore`; Sitzungen bleiben unberührt. | DB |
+| A5 | Entziehen einer bereits entzogenen Verknüpfung wird abgewiesen; Wiederherstellen einer aktiven ebenso. | DB |
+| A6 | Verknüpfung und Person müssen zusammengehören: eine Verknüpfung einer anderen Person wird wie eine unbekannte abgewiesen (404). | DB |
+| A7 | Nicht-UUID-Kennungen werden abgewiesen, ohne die Datenbank zu fragen. | DB |
+| A8 | Der Eigentümer kann seine Verknüpfung nicht entziehen (403); Wiederherstellen bleibt erlaubt. | DB |
+| A9 | Die eigene Person kann ihre Verknüpfung weder entziehen noch wiederherstellen (403). | DB |
+| A10 | Entziehen wird abgewiesen, wenn danach kein Weg hinein bleibt (kein aktiver Passkey, keine andere aktive Verknüpfung, kein offenes Einrichtungswort). Mit einem offenen Einrichtungswort oder einer zweiten aktiven Verknüpfung ist es erlaubt; die andere Verknüpfung bleibt unverändert. | DB |
+| A11 | Ein gesperrtes Konto darf seine letzte Verknüpfung entzogen bekommen, wenn ein offenes Einrichtungswort besteht; das Konto bleibt gesperrt. | DB |
+| A12 | Zwei gleichzeitige Entziehungen der beiden letzten Verknüpfungen einer Person lassen genau einen Weg hinein übrig (eine Aktion erfolgreich, eine abgewiesen). | DB |
+
+**Bewusst akzeptiert:** Der SSO-Callback kann in einem schmalen Fenster
+zwischen Lesen und Sitzungseröffnung eine Sitzung anlegen, die eine
+gleichzeitige Entziehung nicht mehr sieht (dieselbe Klasse wie beim Sperren
+einer Person). Kein Test kann diesen Wettlauf deterministisch erzwingen; er
+steht in `docs/SPEC_WALL.md` §5 als Restrisiko und als Folgeschritt.
+
+## B. Wirkung auf die Anmeldung (Sicherheitskern)
+
+| Nr. | Kriterium | Nachweis |
+| --- | --- | --- |
+| B1 | SSO-Callback mit entzogener Verknüpfung: Weiterleitung mit `sso_error=account_disabled`, Ledger-Eintrag `sso_login_denied` mit Grund `sso_revoked`, keine Sitzung, keine neue Person. | DB |
+| B2 | Nach Wiederherstellen öffnet derselbe Aussteller/dasselbe Subjekt wieder eine Sitzung (`sso_login`), die Verknüpfung trägt einen neuen letzten Login. | DB |
+| B3 | Eine aktive Verknüpfung einer gesperrten Person bleibt abgewiesen (`person_disabled`), unabhängig von der Entziehung. | DB (bestehend) |
+
+## C. Oberfläche (`/benutzer`)
+
+| Nr. | Kriterium | Nachweis |
+| --- | --- | --- |
+| C1 | Die Zeile listet alle Verknüpfungen; aktive zeigen Anbieter, Gruppen, letzten Login und den Knopf „Entziehen“. | E2E |
+| C2 | „Entziehen“ öffnet die Rückfrage mit Person und Anbieter; „Abbrechen“ lässt alles unverändert und setzt den Fokus zurück. | E2E |
+| C3 | Die bestätigte Entziehung zeigt die Meldung mit Protokolleintrag; die Zeile zeigt „entzogen am …“ und „Wiederherstellen“. | E2E |
+| C4 | „Wiederherstellen“ macht die Verknüpfung wieder aktiv; die Meldung nennt den Protokolleintrag. | E2E |
+| C5 | Eigentümer- und eigene Zeile zeigen keine Entziehungs-/Wiederherstellungsknöpfe; der Schutz steht als Text in der Aktionsspalte („Geschützt (Recovery-Codes)“ bzw. „Aktuelle Sitzung“). | E2E |
+| C6 | Die Regeln der Oberfläche (Knopf, Rückfrage, Grund) sind eine reine Funktion ohne React und decken Eigentümer, eigene Person, Sackgasse und entzogene Verknüpfung ab. | Unit |
+| C7 | Ein Auditor ohne Schreibrecht sieht die Verknüpfungen, aber keine Knöpfe; ein direkter API-Aufruf wird mit 403 abgewiesen. | E2E (bestehendes Muster) |
+
+## D. Audit-Log
+
+| Nr. | Kriterium | Nachweis |
+| --- | --- | --- |
+| D1 | Beide neuen Aktionen haben deutsche Namen und eine Beschreibung mit Person und Anbieter. | Unit (`auditLabels`) |
+| D2 | Die Filterliste des Audit-Logs kennt die neuen Aktionen (die Liste stammt aus den Daten, nicht aus einer festen Aufzählung) und die Kette bleibt nach beiden Aktionen verifizierbar. | DB (bestehend) + Unit |
+
+## E. Gestaltung und Zugänglichkeit
+
+| Nr. | Kriterium | Nachweis |
+| --- | --- | --- |
+| E1 | Desktop (1440×900) und Telefon (390×844): kein horizontaler Überlauf, keine abgeschnittenen Texte, Knöpfe mit sichtbarem Fokus. | visueller Nachweis |
+| E2 | Die Rückfrage ist eine Gruppe mit `aria-label="Bestätigung erforderlich"`; der Bestätigungsknopf nimmt den Fokus. | E2E |
+| E3 | Alle Texte deutsch, Datumsangaben in der Anzeigezeitzone (`tabular-nums`), keine Farbe allein als Bedeutung (Pill trägt Text). | visueller Nachweis + Unit |
+
+## F. Hygiene
+
+| Nr. | Kriterium | Nachweis |
+| --- | --- | --- |
+| F1 | `tsc --noEmit`, `eslint .`, Unit-, DB- und E2E-Suite grün. | Kommandoprotokoll |
+| F2 | Zero-Leak: keine Secrets, keine absoluten lokalen Pfade, keine privaten IPs/Hostnamen, keine KI-Artefakte im Diff. | Scan |
+| F3 | Keine Migration, kein neues Feld: der Entziehungszeitpunkt ist bestehendes Schema. | Diff-Prüfung |

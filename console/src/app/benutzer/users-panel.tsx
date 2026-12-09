@@ -10,6 +10,7 @@ import { formatMinute } from '../../lib/pageTime';
 import { InviteForm } from './users-invite-form';
 import { messageLine, type Message } from './users-message';
 import { SetupWord } from './users-setup-word';
+import { SsoCell } from './users-sso-cell';
 import {
   ASSIGNABLE_ROLES,
   accountAction,
@@ -52,7 +53,10 @@ export function UsersPanel({ initialData, currentUserId, canManage }: Props) {
 
   const reload = async (): Promise<void> => {
     const res = await fetch('/api/admin/users', { cache: 'no-store' });
-    if (res.ok) setData((await res.json()) as UsersDashboardData);
+    // A list that was not read again must not pass as one that was: the row would keep the old state beside the
+    // notice of the change. The caller shows the message as its error.
+    if (!res.ok) throw new Error('Die Liste konnte nicht neu gelesen werden. Bitte „Aktualisieren“ wählen.');
+    setData((await res.json()) as UsersDashboardData);
   };
 
   // The button that asked the question leaves the page with it; the focus goes back to where the admin stood,
@@ -287,23 +291,13 @@ export function UsersPanel({ initialData, currentUserId, canManage }: Props) {
                         </div>
                       </td>
                       <td role="cell" data-label="Domänen-SSO">
-                        {activeSso.length > 0 ? (
-                          <>
-                            <div className="cell-primary">{activeSso[0].provider}</div>
-                            <div className="cell-sub">
-                              {activeSso[0].mappedGroups.length > 0
-                                ? `Gruppen: ${activeSso[0].mappedGroups.join(', ')}`
-                                : 'Verknüpft'}
-                              {activeSso[0].lastLoginAt ? (
-                                <div className="cell-sub">
-                                  Login <span className="users-num">{formatMinute(activeSso[0].lastLoginAt)}</span>
-                                </div>
-                              ) : null}
-                            </div>
-                          </>
-                        ) : (
-                          <div className="cell-sub">Nur Passkey</div>
-                        )}
+                        <SsoCell
+                          user={user}
+                          canEdit={canEdit}
+                          isSelf={isSelf}
+                          reload={reload}
+                          onMessage={setListMessage}
+                        />
                       </td>
                       <td role="cell" data-label="Aktionen">
                         {canEdit ? (

@@ -12,7 +12,7 @@ Dieses Repository liefert die **vollständige, selbstgehostete Verwaltungsschich
 
 1. **Eigene „Pro“-Konsole & Geräte-API ([console/](console/) & [deploy/console-stack/](deploy/console-stack/)):**
    - Implementiert die HTTP-Geräteschnittstellen des RustDesk-Clients (`/api/heartbeat`, `/api/sysinfo`, `/api/audit/conn`, `/api/audit/file`, `/api/audit/alarm`, `/api/herkunft`).
-   - **Passkey-Anmeldung (WebAuthn) & OIDC Domain-SSO**, Mandantentrennung (`kunden` / `intern`), Rollenmodell (`owner`, `admin`, `technician`, `observer`).
+   - **Passkey-Anmeldung (WebAuthn) & OIDC Domain-SSO**, Mandantentrennung (`kunden` / `intern`), Rollenmodell (`owner`, `admin`, `technician`, `observer`); Domänen-Verknüpfungen lassen sich unter `/benutzer` entziehen und wiederherstellen (Austritt, verlorenes Domänenkonto) — jede Entziehung beendet die Sitzungen und steht in der Protokollkette.
    - **Manipulationssicher hash-verkettetes PostgreSQL-Audit-Ledger** (`ledger_entry`) mit externem Anker-Volume.
    - **Fernwartungs-Verlauf (`/sitzungen`)**: die Sitzungen aus der Protokollkette im Browser — Sitzungs-Nr., Gerät, Mandant, Zone, Beginn, Ende und Dauer; der Nachweis einer Sitzung führt in das Audit-Log des Geräts. Die gefilterte Liste lässt sich als CSV oder JSON als Nachweis exportieren; jeder Export steht selbst in der Kette.
    - **WebXR-3D-VR-Steuerpult (`/steuerpult`)** mit deutscher QWERTZ-Tastatur, Trackpad und RustDesk-Protokoll-Transport.

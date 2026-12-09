@@ -144,6 +144,48 @@ MIGRATION_DATABASE_URL="postgresql://wartung_owner:<passwort>@<host>:5432/<db>" 
 ## 7. Admin-Seiten im Überblick
 
 - **`/geraete`** — Flotten-KPIs, Live-Suche, Zone-/Status-Filter, Kundenmandanten anlegen, wartende Geräte zuordnen/freigeben oder sperren (mit Ledger-Sequenznummer) und 1-Klick-Sprung ins VR-Steuerpult.
-- **`/benutzer`** — RBAC-Übersicht (`owner`, `admin`, `technician`, `auditor`, `observer`), Passkey- & Sitzungszähler, SSO-Verknüpfungen mit gemappten Gruppen, Einladungen (15-Min.-Einrichtungswort), Rollenwechsel, Sperre und Passkey-Reset.
+- **`/benutzer`** — RBAC-Übersicht (`owner`, `admin`, `technician`, `auditor`, `observer`), Passkey- & Sitzungszähler, SSO-Verknüpfungen mit gemappten Gruppen und ihrem Lebenszyklus (entziehen/wiederherstellen), Einladungen (15-Min.-Einrichtungswort), Rollenwechsel, Sperre und Passkey-Reset.
 - **`/audit`** — Durchsuch- und filterbarer Explorer auf `public.ledger_entry`, 1-Klick-SHA-256-Ketten- & Anker-Integritätsprüfung sowie protokollierter CSV-/JSON-Export.
 - **`/server`** — Status der `hbbs`/`hbbr`-Zonen (`kunden`/`intern`), Heartbeat-KPIs (2 Min. / 24 Std.), SSO-Konfigurationsstatus, Hardware-Key-Status sowie Build- & QR-Provisioning-Referenz für das kombinierte Windows-/Linux-Kundenpaket (`1.5.3`).
+
+---
+
+## 8. Domänen-Verknüpfung entziehen und wiederherstellen
+
+Eine Domänen-Verknüpfung lässt sich unter `/benutzer` in der Zeile einer Person
+entziehen, ohne die Person, ihre Rolle oder ihre Gerätezuordnung anzutasten.
+Das ist der Weg für Austritte, verlorene Domänenkonten und IdP-Umzüge: die
+bestehende Verknüpfung wird gesperrt, bis ein Admin sie wiederherstellt.
+
+**Wirkung.** Der Entziehungszeitpunkt wird in `public.sso_identity.revoked_at`
+gesetzt, alle offenen Konsolen-Sitzungen der Person enden, und die
+Protokollkette erhält einen ADMIN-Eintrag `sso_link_revoke`. Jeder spätere
+SSO-Callback mit demselben Aussteller und Subjekt wird abgewiesen
+(`sso_error=account_disabled`) und schreibt `sso_login_denied` mit dem Grund
+`sso_revoked` in die Kette. Der Passkey-Weg der Person bleibt unberührt.
+
+**Wiederherstellen.** Der zweite Knopf löscht den Entziehungszeitpunkt
+(`sso_link_restore` in der Kette). Er öffnet nichts von selbst: der nächste
+SSO-Login durchläuft wieder das Gruppen-Mapping, die Rollenregeln und die
+Step-Up-Bestätigung. Eine gesperrte Person bleibt gesperrt, bis sie unter
+`/benutzer` aktiviert wird.
+
+**Regeln** (Oberfläche und Server prüfen dieselben):
+
+| Lage | Verhalten |
+| --- | --- |
+| Eigentümer | Seine Verknüpfung wird nicht über die Konsole entzogen; der Weg zurück sind die Wiederherstellungscodes. |
+| Eigene Person | Die eigene Verknüpfung entzieht oder restauriert ein anderer Admin. |
+| Letzter Weg hinein | Die Entziehung wird abgewiesen, wenn weder ein aktiver Passkey, noch eine andere aktive Verknüpfung, noch ein offenes Einrichtungswort bleibt. Erst einen Passkey anlegen bzw. „Passkey zurücksetzen“ ausgeben, dann entziehen. |
+| Gesperrtes Konto | Die Entziehung ist erlaubt, wenn ein Weg zurück bleibt; das Konto bleibt gesperrt. |
+| Nicht entzogen / bereits entzogen | Die Aktion wird mit einer Meldung abgewiesen. |
+
+**Nachweis.** Beide Vorgänge stehen mit Person, Anbieter, Aussteller, Zahl der
+beendeten Sitzungen und Akteur in der Kette. Die Kette enthält bewusst keine
+E-Mail-Adresse und kein externes Subjekt der Person. Ein Export des Audit-Logs
+nennt die neuen Aktionen wie jede andere.
+
+**Betrieb ohne Weboberfläche.** Die Entziehung ist kein Ausfallfall; für den
+Notfall bleibt `person lock` (Ausfallplan Fall 4) der Weg, der ebenfalls alle
+Sitzungen beendet. Die Kommandozeile führt bewusst keinen eigenen Befehl für
+Domänen-Verknüpfungen.
