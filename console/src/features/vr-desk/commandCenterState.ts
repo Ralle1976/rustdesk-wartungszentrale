@@ -99,9 +99,11 @@ export const QUICK_ACTIONS: readonly QuickActionSpec[] = [
 ];
 
 export const CAMERA_PRESETS: readonly CameraPresetSpec[] = [
-  // The overall view stands close enough that the rows of the panels stay readable: further away, the room
-  // showed its writing at half the height of the close views and blurred with it.
-  { id: 'overview', label: 'Gesamtansicht', position: [0, 0.1, 1.64], target: [0, -0.05, -0.18] },
+  // The overall view stands far enough that the wings of the room stand whole inside the frame: closer, the
+  // canvas cut their outer edge and took the first letter of their title with it ("Geräte" read as "eräte").
+  // The distance is set so that the outermost corner of a wing keeps a margin of a hand's width inside the
+  // picture, and the writing of the panels stays as large as the frame allows.
+  { id: 'overview', label: 'Gesamtansicht', position: [0, 0.1, 1.78], target: [0, -0.05, -0.18] },
   { id: 'center', label: 'Mitte', position: [0, 0.25, 0.72], target: [0, 0.24, -0.26] },
   { id: 'devices', label: 'Geräte', position: [-0.36, 0.24, 0.76], target: [-0.94, 0.24, -0.04] },
   { id: 'audit', label: 'Telemetrie', position: [0.36, 0.24, 0.76], target: [0.94, 0.24, -0.04] },
