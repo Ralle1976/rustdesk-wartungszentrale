@@ -58,6 +58,13 @@ jetzt die neuen Töne, Texte und Raster.
   ein neutraler — ein Gerät, das online ist, ist gut, aber keines online ist
   kein Lob. Die Tönung folgt jetzt dem Wert, wie es „Gesperrt" und „Adresse
   geändert" schon tun.
+- **Der Satz zum Hardware-Schlüssel war missverständlich**: „ohne Pflicht wird
+  jeder Vorgang ohne ihn als Ausnahme im Audit-Log vermerkt" las sich wie eine
+  Beschreibung der Pflicht selbst, nicht der Ausnahme. Der Satz sagt jetzt,
+  was wann passiert: Steht die Pflicht auf „aus", vermerkt die Konsole jeden
+  Vorgang ohne Schlüssel als Ausnahme. Die Tönung bleibt, denn sie ist richtig:
+  die Pflicht in Kraft ist die strenge Einstellung, und ohne sie füllt sich das
+  Audit-Log mit Ausnahmen.
 
 ### Behoben
 

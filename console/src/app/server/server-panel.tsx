@@ -64,6 +64,9 @@ export function ServerPanel({ overview: initialOverview }: Props) {
           <span className="kpi-label">Domänen-Anmeldung</span>
           <span className="kpi-value">{sso.enabled ? 'An' : 'Aus'}</span>
         </div>
+        {/* The key in force is the strict setting and reads like the neighbouring cards that stand for something
+            present and right. Without it, every process that goes without a key lands in the audit log as an
+            exception — that is what deserves the warning colour. */}
         <div className="kpi-card" data-tone={overview.requireHardwareKey ? 'ok' : 'warn'}>
           <span className="kpi-label">Hardware-Schlüssel</span>
           <span className="kpi-value">{overview.requireHardwareKey ? 'Pflicht' : 'Optional'}</span>
@@ -77,8 +80,8 @@ export function ServerPanel({ overview: initialOverview }: Props) {
       <p className={styles.stripNote}>
         hbbs vermittelt zwischen den Geräten, hbbr leitet Fernwartungen weiter, wenn Geräte sich nicht direkt
         erreichen. Der Hardware-Schlüssel gilt für Eigentümer und Admins (
-        <code className={`${styles.mono} ${styles.nowrap}`}>REQUIRE_HARDWARE_KEY</code>); ohne Pflicht wird jeder
-        Vorgang ohne ihn als Ausnahme im Audit-Log vermerkt. Fehlt das VR-Gateway (
+        <code className={`${styles.mono} ${styles.nowrap}`}>REQUIRE_HARDWARE_KEY</code>); steht die Pflicht auf
+        „aus“, wird jeder Vorgang ohne Schlüssel als Ausnahme im Audit-Log vermerkt. Fehlt das VR-Gateway (
         <code className={`${styles.mono} ${styles.nowrap}`}>RUSTDESK_GATEWAY_URL</code>), kann sich das
         VR-Steuerpult nicht verbinden. Für die Zonen darunter gilt: Ein Gerät ist online, wenn es in den letzten 2
         Minuten gemeldet hat.
