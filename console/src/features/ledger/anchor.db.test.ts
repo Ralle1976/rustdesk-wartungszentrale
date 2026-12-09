@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { Client, Pool } from 'pg';
+import { Client, type Pool } from 'pg';
 import { GENESIS_HASH } from './chain';
 import {
   AnchorViolationError, appendLedger, checkAnchor, createAnchor, readHead,
@@ -8,7 +8,7 @@ import {
 import {
   anchoredAt, append, emptyAnchor, noAnchors, refusedBy, resetLedger, rolledOut, threeEntries,
 } from '../../../tests/db/helpers';
-import { startTestDb, type TestDb } from '../../../tests/db/testdb';
+import { startTestDb, testPool, type TestDb } from '../../../tests/db/testdb';
 
 let db!: TestDb;
 let pool!: Pool;
@@ -16,7 +16,7 @@ let owner!: Client;
 
 beforeAll(async () => {
   db = await startTestDb();
-  pool = new Pool({ connectionString: db.appUrl });
+  pool = testPool(db.appUrl);
   owner = new Client({ connectionString: db.ownerUrl });
   await owner.connect();
 });
@@ -134,7 +134,7 @@ describe('append and the anchor', () => {
 
   it('append_readsTheAnchorUnderTheLock', async () => {
     // A real source takes no connection from the pool that appends: it looks from a pool of its own.
-    const observer = new Pool({ connectionString: db.appUrl, max: 1 });
+    const observer = testPool(db.appUrl, 1);
     let held: number | undefined;
     const source: AnchorSource = {
       newest: async () => {

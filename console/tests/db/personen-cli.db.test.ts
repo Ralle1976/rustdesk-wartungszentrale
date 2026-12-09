@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { Client, Pool } from 'pg';
+import { Client, type Pool } from 'pg';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { PrismaClient } from '../../src/generated/prisma/client';
 import type { AdminDb } from '../../src/features/devices/admin';
@@ -13,7 +13,7 @@ import { FileAnchors } from '../../src/features/ledger/anchors';
 import { createAnchor } from '../../src/features/ledger/ledger';
 import { registerPasskey } from '../../src/features/persons/register';
 import { key, openWord, self } from './persons';
-import { startTestDb, type TestDb } from './testdb';
+import { startTestDb, testPool, type TestDb } from './testdb';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const WORD = '[0-9a-f]{5}(-[0-9a-f]{5}){3}';
@@ -28,7 +28,7 @@ let anchors!: FileAnchors;
 beforeAll(async () => {
   db = await startTestDb();
   owner = new Client({ connectionString: db.ownerUrl });
-  pool = new Pool({ connectionString: db.appUrl });
+  pool = testPool(db.appUrl);
   prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: db.appUrl }) });
   await owner.connect();
   anchors = new FileAnchors(join(await mkdtemp(join(tmpdir(), 'wartungszentrale-personen-cli-')), 'ankers.jsonl'));

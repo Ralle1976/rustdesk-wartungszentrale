@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
-import { Client, Pool } from 'pg';
+import { Client, type Pool } from 'pg';
 import { append, resetLedger, rolledOut, type Anchors } from '../../../tests/db/helpers';
-import { startTestDb, type TestDb } from '../../../tests/db/testdb';
+import { startTestDb, testPool, type TestDb } from '../../../tests/db/testdb';
 import { Refused } from '../auth/route';
 import { queryAuditLedger } from './service';
 
@@ -13,7 +13,7 @@ let anchors!: Anchors;
 beforeAll(async () => {
   db = await startTestDb();
   owner = new Client({ connectionString: db.ownerUrl });
-  pool = new Pool({ connectionString: db.appUrl });
+  pool = testPool(db.appUrl);
   await owner.connect();
   anchors = await rolledOut(pool);
 });

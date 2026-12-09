@@ -2,8 +2,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { Client, Pool } from 'pg';
-import { startTestDb, type TestDb } from '../../../tests/db/testdb';
+import { Client, type Pool } from 'pg';
+import { startTestDb, testPool, type TestDb } from '../../../tests/db/testdb';
 import { INSERT, refusedBy, resetLedger } from '../../../tests/db/helpers';
 import { FileAnchors } from '../ledger/anchors';
 import { buildEntry } from '../ledger/chain';
@@ -23,7 +23,7 @@ const UUID = 'MDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAy';
 beforeAll(async () => {
   db = await startTestDb();
   owner = new Client({ connectionString: db.ownerUrl });
-  pool = new Pool({ connectionString: db.appUrl });
+  pool = testPool(db.appUrl);
   await owner.connect();
   // The source of production: a file outside the database, with the first anchor on the empty chain, as the
   // rollout makes it right after the migration. From then on the store is never empty.

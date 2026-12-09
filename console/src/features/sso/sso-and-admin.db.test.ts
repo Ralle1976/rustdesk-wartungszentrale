@@ -1,10 +1,10 @@
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { Client, Pool } from 'pg';
+import { Client, type Pool } from 'pg';
 import { PrismaClient } from '../../generated/prisma/client';
 import { rolledOut, resetLedger, type Anchors } from '../../../tests/db/helpers';
-import { startTestDb, type TestDb } from '../../../tests/db/testdb';
+import { startTestDb, testPool, type TestDb } from '../../../tests/db/testdb';
 import { Challenges } from '../auth/challenges';
 import type { Context } from '../auth/context';
 import { LoginLimits } from '../auth/limits';
@@ -39,7 +39,7 @@ const CONSOLE = {
 beforeAll(async () => {
   db = await startTestDb();
   owner = new Client({ connectionString: db.ownerUrl });
-  pool = new Pool({ connectionString: db.appUrl });
+  pool = testPool(db.appUrl);
   prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: db.appUrl }) });
   await owner.connect();
   anchors = await rolledOut(pool);

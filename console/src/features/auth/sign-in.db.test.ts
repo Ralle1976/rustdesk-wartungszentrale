@@ -1,9 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { Client, Pool } from 'pg';
+import { Client, type Pool } from 'pg';
 import { PrismaClient } from '../../generated/prisma/client';
-import { startTestDb, type TestDb } from '../../../tests/db/testdb';
+import { startTestDb, testPool, type TestDb } from '../../../tests/db/testdb';
 import { rolledOut, type Anchors } from '../../../tests/db/helpers';
 import { RateLimited } from '../devices/limit';
 import { Challenges } from './challenges';
@@ -40,7 +40,7 @@ const ADDRESS = '203.0.113.7';
 beforeAll(async () => {
   db = await startTestDb();
   owner = new Client({ connectionString: db.ownerUrl });
-  pool = new Pool({ connectionString: db.appUrl });
+  pool = testPool(db.appUrl);
   prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: db.appUrl }) });
   await owner.connect();
   anchors = await rolledOut(pool);

@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { Client, Pool } from 'pg';
+import { Client, type Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { PrismaClient } from '../../src/generated/prisma/client';
 import { hashSecret } from '../../src/features/auth/secrets';
@@ -16,7 +16,7 @@ import { registerPasskey } from '../../src/features/persons/register';
 import type { PersonRecord } from '../../src/features/persons/entry';
 import { resetLedger } from './helpers';
 import { KEY, LINE, NOW, activeOwner, key, openWord, self } from './persons';
-import { startTestDb, type TestDb } from './testdb';
+import { startTestDb, testPool, type TestDb } from './testdb';
 
 const WORD = /^[0-9a-f]{5}(-[0-9a-f]{5}){3}$/;
 const QUARTER = new Date('2026-11-26T10:15:00.000Z');
@@ -31,7 +31,7 @@ let anchors!: FileAnchors;
 beforeAll(async () => {
   db = await startTestDb();
   owner = new Client({ connectionString: db.ownerUrl });
-  pool = new Pool({ connectionString: db.appUrl });
+  pool = testPool(db.appUrl);
   prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: db.appUrl }) });
   await owner.connect();
   // The store as the rollout leaves it: the first anchor on the empty chain.

@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { Client, Pool } from 'pg';
+import { Client, type Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { PrismaClient } from '../../src/generated/prisma/client';
 import { hashSecret } from '../../src/features/auth/secrets';
@@ -13,7 +13,7 @@ import { addPerson } from '../../src/features/persons/admin';
 import { createRecoveryCodes, recoverWithCode } from '../../src/features/persons/recovery';
 import { resetLedger } from './helpers';
 import { NOW, activeOwner, key, self } from './persons';
-import { startTestDb, type TestDb } from './testdb';
+import { startTestDb, testPool, type TestDb } from './testdb';
 
 const LATER = new Date('2026-11-26T12:00:00.000Z');
 const CODE = /^[0-9a-f]{8}(-[0-9a-f]{8}){3}$/;
@@ -28,7 +28,7 @@ let anchors!: FileAnchors;
 beforeAll(async () => {
   db = await startTestDb();
   owner = new Client({ connectionString: db.ownerUrl });
-  pool = new Pool({ connectionString: db.appUrl });
+  pool = testPool(db.appUrl);
   prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: db.appUrl }) });
   await owner.connect();
   anchors = new FileAnchors(join(await mkdtemp(join(tmpdir(), 'wartungszentrale-recovery-')), 'ankers.jsonl'));

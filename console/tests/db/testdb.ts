@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { Client } from 'pg';
+import { Client, Pool } from 'pg';
 
 export const PORT = 54329;
 const DATABASE = 'wartung_test';
@@ -35,6 +35,17 @@ export function redact(error: unknown, secrets: string[]): unknown {
 
 const connectionUrl = (user: string, password: string) =>
   `postgresql://${user}:${password}@127.0.0.1:${PORT}/${DATABASE}`;
+
+// Every pool of a test file comes from here: a pool has ended before its last clients are closed, and
+// the cluster stop that follows ends every open session on Linux, each telling its client so.
+export function testPool(connectionString: string, max?: number): Pool {
+  const pool = new Pool({ connectionString, max });
+  pool.on('error', (error) => {
+    // Only the pool on its way down expects this. Anywhere else the session ended for a reason to see.
+    if (!pool.ending) throw error;
+  });
+  return pool;
+}
 
 // db/roles.sql leaves both passwords to whoever runs it.
 function rolesSql(ownerPassword: string, appPassword: string): string {

@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { Client, Pool } from 'pg';
+import { Client, type Pool } from 'pg';
 import { GENESIS_HASH, entryHash, type ChainEntry } from './chain';
 import { appendLedger, readHead, verifyLedger, type NewLedgerEntry } from './ledger';
 import {
   INSERT, anchoredAt, emptyAnchor, noAnchors, refusedBy, resetLedger, sqlstate, threeEntries,
 } from '../../../tests/db/helpers';
-import { startTestDb, type TestDb } from '../../../tests/db/testdb';
+import { startTestDb, testPool, type TestDb } from '../../../tests/db/testdb';
 
 // The anchor on the empty chain is valid for every chain that grows from there; these tests are
 // not about the anchor (those follow in anchor.db.test.ts).
@@ -19,7 +19,7 @@ let owner!: Client;
 beforeAll(async () => {
   db = await startTestDb();
   // Room for 25 connections at once, so concurrentAppends_stayOneChain really runs in parallel.
-  pool = new Pool({ connectionString: db.appUrl, max: 25 });
+  pool = testPool(db.appUrl, 25);
   app = new Client({ connectionString: db.appUrl });
   owner = new Client({ connectionString: db.ownerUrl });
   await app.connect();
@@ -139,7 +139,7 @@ describe('ledger', () => {
   it('tempTable_cannotStandInForTheLedger', async () => {
     // TEMP is granted to the application for this attack only. One connection in the pool: the
     // append at the end runs on the session that holds the temporary table.
-    const single = new Pool({ connectionString: db.appUrl, max: 1 });
+    const single = testPool(db.appUrl, 1);
     const { rows: [{ name }] } = await owner.query<{ name: string }>('SELECT current_database() AS name');
     await owner.query(`GRANT TEMP ON DATABASE "${name}" TO wartung_app`);
     try {
