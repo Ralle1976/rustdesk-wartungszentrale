@@ -47,12 +47,14 @@ derselben Transaktion. Eine Sperre, die während der Einlösung abschließt, wei
 die Einlösung ab („unbekannt, schon benutzt oder abgelaufen“) und hinterlässt
 weder Schlüssel noch Sitzung; eine Sperre danach beendet die Sitzung und nennt
 sie in `sessions_ended`. Zwei Einlösungen desselben Worts ergeben genau eine
-Sitzung und eine Absage. Ein Passkey-Reset zieht offene Einrichtungsworte mit
-den Schlüsseln ein; die Kommandozeile (`person passkey-reset`) nimmt dafür
-dieselbe Sperre wie die Konsole. Die Fälle stehen als DB-Tests in
-`setupLock.db.test.ts` (G1–G5) und `setupReset.db.test.ts` (G7–G8); mit
-entfernter Sperre scheitern drei der fünf Einlöse-Tests, ohne
-Wort-Einziehung und CLI-Sperre je einer der Reset-Tests.
+Sitzung und eine Absage. Dieselbe Sperre entscheidet die Rollenregel mit der
+aktuellen Rolle: eine Beförderung während der Einlösung macht einen nicht
+gebundenen Schlüssel ungültig, bevor er gespeichert wird (G9). Ein
+Passkey-Reset zieht offene Einrichtungsworte mit den Schlüsseln ein; die
+Kommandozeile (`person passkey-reset`) nimmt dafür dieselbe Sperre wie die
+Konsole. Die Fälle stehen als DB-Tests in `setupLock.db.test.ts` (G1–G6) und
+`setupReset.db.test.ts` (G7–G8); mit entfernter Sperre scheitern drei der sechs
+Einlöse-Tests, ohne Wort-Einziehung und CLI-Sperre je einer der Reset-Tests.
 
 ## B. Wirkung auf die Anmeldung (Sicherheitskern)
 
@@ -111,3 +113,4 @@ Wort-Einziehung und CLI-Sperre je einer der Reset-Tests.
 | G6 | Der Filter der View `verbindung` nach RustDesk-ID steht in der Reihenfolge der Fenster-Partition als partieller Index (`ledger_entry_connection_ordnung`); die Definition nennt alle vier Partitionsteile in dieser Reihenfolge und den Ketten-Teil. Gemessen an 50 000 Meldungen: Geräteansicht 47,3 ms → 1,0 ms. | DB (`connections`) + Messprotokoll |
 | G7 | Ein Passkey-Reset (Weboberfläche) zieht offene Einrichtungsworte ein: eine Einlösung, deren Ablauf vor dem Reset begann, wird danach mit der Wort-Absage abgewiesen; kein Schlüssel, keine Sitzung; nur das neue Wort des Resets ist offen. | DB (`setupReset`) |
 | G8 | Dasselbe über `person passkey-reset`, und die Kommandozeile wartet dabei nachweislich auf dieselbe Personensperre wie die Konsole. | DB (`setupReset`) |
+| G9 | Die Rollenregel der Einlösung wird unter der Sperre mit der aktuellen Rolle entschieden: eine Beförderung (Techniker → Admin), die während der Einlösung abschließt, weist einen nicht gebundenen Schlüssel mit `HARDWARE_KEY_NEEDED` ab, bevor er gespeichert wird; kein Schlüssel, keine Sitzung, Wort unverbraucht, Person bleibt eingeladen. | DB (`setupLock`) |

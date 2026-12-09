@@ -39,8 +39,16 @@ zum Idle-Ablauf in der Liste).
   der Sperre auf ein verbrauchtes Wort und bekommt jetzt die übliche Absage
   („Dieses Wort ist unbekannt, schon benutzt oder abgelaufen.“) statt eines
   generischen 503 aus `handle()`.
+- **Nach der Cross-Audit-Nachbesserung (Stage 4):** Auch die Rollenregel wird
+  unter der Sperre mit der **aktuellen** Rolle entschieden. Vorher wertete
+  `acceptedKey` die Rolle vor der Sperre aus; eine Beförderung (z. B.
+  Techniker → Admin), die während der Einlösung abschloss, konnte einen
+  nicht gebundenen Schlüssel durchlassen, den die neue Rolle bei
+  eingeschaltetem `REQUIRE_HARDWARE_KEY` verweigert. Jetzt gilt unter der
+  Sperre dieselbe Entscheidung wie bei Anmeldung und Bestätigung; im
+  Ausnahmefall (Regel aus) wird der Ketteneintrag dort geschrieben.
 
-**Nachweis:** `console/src/features/auth/setupLock.db.test.ts`, fünf DB-Tests:
+**Nachweis:** `console/src/features/auth/setupLock.db.test.ts`, sechs DB-Tests:
 
 | Test | Prüft |
 | --- | --- |
@@ -49,10 +57,11 @@ zum Idle-Ablauf in der Liste).
 | `usesTheWordOnceWhenTwoSetupsMeetAtTheSameLock` | genau eine Sitzung, eine Absage mit Wort-Text |
 | `runsTheSetupThroughOneChainConnection` | Ketten-Pool mit genau einer Verbindung |
 | `takesTheSetupSessionWithALockThatComesRightAfterIt` | Sperre danach beendet die Sitzung, `sessions_ended = 1`, Kette trägt `passkey_add` + `person_enable` (kein Ordnungsanspruch; die Absage bei gewinnender Sperre ist der Fenster-Test) |
+| `decidesTheRuleOfTheRoleUnderTheLockWhenAPromotionWaits` | Beförderung während der Einlösung: die Rolle unter der Sperre verweigert den nicht gebundenen Schlüssel (`HARDWARE_KEY_NEEDED`), bevor er gespeichert wird |
 
-**Falsifikation:** Mit entfernter `lockPerson`-Zeile scheitern 3 von 5 Tests
-(Warte-Nachweis, beide Wettlauf-Richtungen); die zwei übrigen prüfen Pool und
-Nachlauf und hängen nicht an der Sperre. Danach wieder grün.
+**Falsifikation:** Mit entfernter `lockPerson`-Zeile scheitern 3 von 6 Tests
+(Warte-Nachweis, beide Wettlauf-Richtungen); ohne die Rollenprüfung unter der
+Sperre scheitert der sechste. Danach wieder grün.
 
 ## 1b. Passkey-Reset zieht offene Einrichtungsworte ein (zweiter Funktions-Fix)
 
@@ -113,16 +122,21 @@ nach Messung und Read-your-writes-Anforderung bewusst verworfen. Bei
 50 000 Meldungen ist die Geräteansicht — der reale Bedienweg — jetzt eine
 Indexsuche.
 
+**Stage-4-Nachmessung (unabhängig, 2026-12-10):** 1,42 ms für die Geräteansicht
+(Index `ledger_entry_connection_ordnung`, 100 Zeilen) und 446,7 ms ungefiltert
+(alter Index, externer Merge 20 MB) — dieselbe Größenordnung wie oben. Details
+in `docs/wave-5-abnahme-cross-audit.md` §4.
+
 ## 4. Nachweise
 
 - `tsc --noEmit`: sauber.
 - `eslint .`: 0 Fehler, 3 Alt-Warnungen (`window.location` in
   `register.tsx`, `sign-in.tsx`, `sign-out.tsx`) — unverändert aus Wave 4.
 - Unit: **69 Dateien / 480 Tests grün**.
-- DB: **27 Dateien / 182 Tests grün** (vorher 25/173; +5 Setup-Sperre,
-  +3 Reset-Einziehung/CLI-Sperre, +1 Index).
-- Zeilen: `setup.ts` 80, `register.ts` 82, `users-panel.tsx` 259,
-  `users-row.tsx` 150, `setupLock.db.test.ts` 231, `setupReset.db.test.ts` 193,
+- DB: **27 Dateien / 183 Tests grün** (vorher 25/173; +6 Setup-Sperre inkl.
+  Rollenregel, +3 Reset-Einziehung/CLI-Sperre, +1 Index).
+- Zeilen: `setup.ts` 84, `register.ts` 82, `users-panel.tsx` 259,
+  `users-row.tsx` 150, `setupLock.db.test.ts` 261, `setupReset.db.test.ts` 193,
   `persons/admin.ts` 179, `admin/userState.ts` 155 — alle unter 300.
 - Zero-Leak: Diff-Scan auf Secrets, absolute Pfade, private IPs/Hostnamen,
   KI-Artefakte (unten im Bericht des Jobs).
@@ -137,13 +151,14 @@ Indexsuche.
 3. **Release-Gates unverändert:** v1.0.1/v1.0.2 Tag & Release und
    Upstream-Patch #17131 bleiben `waiting_go`. Diese Welle hat nichts
    deployed und nichts veröffentlicht.
-4. **Zweitmeinung:** externe Zweitmeinungs-Provider sind auf diesem Node nicht
-   registriert; geprüft hat ein separater Reviewer-Agent mit eigenem Kontext.
-   Erstes Urteil: „nicht merge-ready“ wegen des Reset-Findings — behoben, mit
-   eigenen DB-Tests und Falsifikation belegt; die übrigen Befunde sind in
-   Index-Test, Testkommentar und Kommentarsprache eingearbeitet. Nachprüfung
-   durch denselben Reviewer: **merge-ready**, alle fünf Befunde behoben. Keine
-   fremde Modellfamilie — ehrlich benannt.
+4. **Zweitmeinung:** Die Umsetzung prüfte ein separater Reviewer-Agent mit
+   eigenem Kontext (gleiche Modellfamilie): erstes Urteil „nicht merge-ready“
+   wegen des Reset-Findings — behoben, mit DB-Tests und Falsifikation belegt;
+   Nachprüfung **merge-ready**. Die Stage-4-Abnahme holte zusätzlich ein
+   Cross-Family-Gegen-Audit über `subq-savant-1.4` (11 Dateien, Modell B ≠ A)
+   ein; es fand die Rollenregel-Lücke vor der Sperre, die in dieser Abnahme
+   behoben und falsifizierbar getestet wurde. Siehe
+   `docs/wave-5-abnahme-cross-audit.md` §3 und §5.
 
 ## 6. Was diese Welle nicht ist
 

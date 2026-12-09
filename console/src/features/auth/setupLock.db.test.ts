@@ -4,11 +4,12 @@ import { Client, type Pool } from 'pg';
 import { PrismaClient } from '../../generated/prisma/client';
 import { queryAuditLedger } from '../audit/service';
 import { changeUserState } from '../admin/userState';
+import { changeUserRole } from '../admin/userActions';
 import { resetLedger, rolledOut, type Anchors } from '../../../tests/db/helpers';
 import { makeSsoContext } from '../../../tests/db/sso-harness';
 import { startTestDb, testPool, type TestDb } from '../../../tests/db/testdb';
 import type { Context } from './context';
-import { Refused, WORD_UNUSABLE } from './route';
+import { HARDWARE_KEY_NEEDED, Refused, WORD_UNUSABLE } from './route';
 import type { SignedIn } from './sessions';
 import { COOKIE, FLOW_COOKIE } from './sessions';
 import { hashSecret } from './secrets';
@@ -16,7 +17,7 @@ import { beginSetup, finishSetup } from './setup';
 
 // The WebAuthn answer of a real authenticator belongs to the end-to-end tests; here the answer verifies, and the
 // rule under test is the person lock of the setup: the wait, the two race directions, and the word used once.
-const keys = vi.hoisted(() => ({ next: 0 }));
+const keys = vi.hoisted(() => ({ next: 0, bound: true }));
 vi.mock('../auth/webauthn', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../auth/webauthn')>();
   return {
@@ -27,7 +28,7 @@ vi.mock('../auth/webauthn', async (importOriginal) => {
       counter: 1,
       transports: ['internal'],
       aaguid: '00000000-0000-0000-0000-000000000000',
-      flags: { credentialDeviceType: 'singleDevice', credentialBackedUp: false },
+      flags: { credentialDeviceType: keys.bound ? 'singleDevice' : 'multiDevice', credentialBackedUp: !keys.bound },
     }),
   };
 });
@@ -55,6 +56,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
+  keys.bound = true;
   await resetLedger(owner);
   await owner.query('TRUNCATE public.sso_identity, public.console_session, public.passkey, public.invitation, public.recovery_code, public.person');
 });
@@ -228,4 +230,32 @@ it('takesTheSetupSessionWithALockThatComesRightAfterIt', async () => {
   // The setup of an invited person names the key and the waking in the chain.
   expect((await queryAuditLedger(pool, { action: 'passkey_add' })).entries).toHaveLength(1);
   expect((await queryAuditLedger(pool, { action: 'person_enable' })).entries).toHaveLength(1);
+});
+
+it('decidesTheRuleOfTheRoleUnderTheLockWhenAPromotionWaits', async () => {
+  const ctx = context();
+  const admin = await makePerson('active', 'admin');
+  const who = await makePerson('invited', 'technician');
+  await makeWord(who.id, 'wort-befoerdert');
+  // A syncing key (multiDevice, backed up): a technician may have it, an admin may not while the switch is on.
+  // The answer verifies before the lock, under the old role.
+  keys.bound = false;
+  const cookie = await begin(ctx, 'wort-befoerdert');
+  const holder = await holdPersonLock(who.id);
+  try {
+    const settingUp = finish(ctx, cookie);
+    await waitForAdvisoryWaiter();
+    // The promotion commits in exactly the window between "the answer verified" and "the key is stored".
+    await changeUserRole(ctx, actor(admin), { personId: who.id, role: 'admin' });
+    await holder.query('COMMIT');
+    const error = await caught(settingUp);
+    expect(error).toBeInstanceOf(Refused);
+    expect((error as Refused).message).toBe(HARDWARE_KEY_NEEDED);
+  } finally {
+    await holder.end().catch(() => {});
+  }
+  expect(await prisma.passkey.count({ where: { person_id: who.id } })).toBe(0);
+  expect(await prisma.console_session.count({ where: { person_id: who.id } })).toBe(0);
+  expect((await prisma.invitation.findFirstOrThrow({ where: { person_id: who.id } })).used_at).toBeNull();
+  expect((await prisma.person.findUniqueOrThrow({ where: { id: who.id } })).state).toBe('invited');
 });

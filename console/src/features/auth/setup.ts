@@ -33,16 +33,15 @@ export async function beginSetup(request: Request, ctx: Context, now = new Date(
   });
 }
 
-// Checks the answer of the browser and the rule of the role, and notes an exception where the switch is off.
+// Checks the answer of the browser. The rule of the role is decided under the person lock (finishSetup), with the
+// role as it is then: a promotion that commits while the answer travels would make a key that the old role accepted
+// not enough for the new one.
 async function acceptedKey(ctx: Context, flow: Challenge, response: RegistrationResponseJSON): Promise<{ key: VerifiedRegistration; person: PersonRecord }> {
   const row = flow.personId === null ? null : await ctx.prisma.person.findUnique({ where: { id: flow.personId } });
   if (!row) throw new Refused(WORD_UNUSABLE);
   const person = toRecord(row);
   const key = await verifyRegistration(ctx.console, flow.challenge, response);
   if (!key) throw new Refused(REGISTRATION_FAILED);
-  const verdict = keyVerdict(person.role, isBoundKey(key.flags), ctx.console.requireHardwareKey);
-  if (verdict === 'refused') throw new Refused(HARDWARE_KEY_NEEDED, 403);
-  if (verdict === 'exception') await noteException(ctx, 'registration', person, key.flags, key.aaguid);
   return { key, person };
 }
 
@@ -62,6 +61,11 @@ export async function finishSetup(request: Request, ctx: Context, now = new Date
       const current = await tx.person.findUnique({ where: { id: person.id } });
       // The same answer as a word that is unknown, used up or expired: nobody learns which it was.
       if (!current || current.state === 'disabled') throw new Refused(WORD_UNUSABLE);
+      // The rule of the role is decided here, with the role as it is now: a promotion that commits while the setup
+      // waits would otherwise store the key the old role accepted. An exception is noted where the switch is off.
+      const verdict = keyVerdict(current.role, isBoundKey(key.flags), ctx.console.requireHardwareKey);
+      if (verdict === 'refused') throw new Refused(HARDWARE_KEY_NEEDED, 403);
+      if (verdict === 'exception') await noteException(ctx, 'registration', current, key.flags, key.aaguid);
       // The word is decided here, under the lock: a second setup that lost the race for the same word reads it as
       // used and gets the refusal text instead of the generic failure of registerKey.
       const word = await tx.invitation.findUnique({ where: { id: invitationId } });

@@ -139,8 +139,11 @@ AGPL-3.0-Kerne (RustDesk Client & Server) stehen in
   Einrichtungswort-Rennen um dasselbe Wort bekommt die übliche Absage
   („unbekannt, schon benutzt oder abgelaufen“) statt eines Serverfehlers.
   Fünf DB-Tests in `setupLock.db.test.ts` erzwingen den Warte-Nachweis, beide
-  Wettlauf-Richtungen, das einmalige Wort und den Ketten-Pool; mit entfernter
-  Sperre scheitern drei davon.
+  Wettlauf-Richtungen, das einmalige Wort und den Ketten-Pool; ein sechster
+  prüft die Rollenregel unter der Sperre (eine Beförderung während der
+  Einlösung macht einen nicht gebundenen Schlüssel ungültig, bevor er
+  gespeichert wird). Mit entfernter Sperre scheitern drei davon, ohne die
+  Rollenprüfung unter der Sperre der sechste.
 
 ### Geändert
 
