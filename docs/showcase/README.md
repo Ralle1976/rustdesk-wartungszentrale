@@ -16,6 +16,13 @@ Chromium-Druck derselben Seite. Die Daten darin sind erfunden (siehe [Herkunft](
 | [`screenshots/07-server.png`](screenshots/07-server.png) | Server & Pakete: beide Zonen, SSO, Kundenpaket |
 | [`screenshots/08-steuerpult.png`](screenshots/08-steuerpult.png) | Das WebXR-Steuerpult als 3D-Bedienfeld |
 | [`screenshots/09-geraete-1280x800.png`](screenshots/09-geraete-1280x800.png) | Dieselbe Geräteliste auf Laptop-Größe |
+| [`screenshots/10-geraete-390x844.png`](screenshots/10-geraete-390x844.png) | Die Geräteliste auf dem Telefon |
+| [`screenshots/11-audit-390x844.png`](screenshots/11-audit-390x844.png) | Das Audit-Log auf dem Telefon |
+| [`screenshots/12-steuerpult-390x844.png`](screenshots/12-steuerpult-390x844.png) | Das Bedienfeld des Steuerpults auf dem Telefon |
+
+Die drei Telefonbilder zeigen, was die Konsole auf 390 Pixel Breite antwortet: Der Bestand
+und das Audit-Log bleiben lesbar, und das Steuerpult zeigt sein Bedienfeld allein — der
+3D-Raum braucht 1200 Pixel und wird auf einem Telefon nicht gebaut.
 
 ---
 

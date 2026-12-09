@@ -46,6 +46,12 @@ jetzt die neuen Töne, Texte und Raster.
   Tabelle, das Dialogfeld des Einrichtungsworts erklärt seine zweite Zeile,
   der Steuerpult-Untertitel erscheint erst ab 1200 px Breite, der Kopf bleibt
   einzeilig.
+- **Der Stand auf dem Telefon hat jetzt ein Bild**: die Showcase-Reihe zeigte
+  nur Desktop- und Laptop-Größe, obwohl die Konsole für das Telefon eigens
+  gebaut ist (Tastatur in festen Halbreihen, große Ziele, Zahlenreihen auf
+  Zeilenhöhe). Drei neue Bilder zeigen die Geräteliste, das Audit-Log und das
+  Bedienfeld des Steuerpults auf 390 × 844 px. Der 3D-Raum fehlt dort, weil er
+  ab 1200 px gebaut wird — auf einem Telefon steht das Bedienfeld allein.
 
 ### Behoben
 
@@ -80,6 +86,15 @@ jetzt die neuen Töne, Texte und Raster.
   der Single-Host-Betrieb unverändert — der Builder warnt dann laut über die
   fehlende Konsolen-Adresse. Drei Testsuiten prüfen Reihenfolge, Formen und
   Warnung (`install-script`, `test-linux-installer` 10–11, `test-combined-package` 14–15).
+- **Die Datenbank-Suite starb auf der Linux-CI**: `embedded-postgres` stoppt den
+  Wegwerf-Cluster unter Windows mit `taskkill /f` — der Server stirbt ohne eine
+  Meldung an die Clients. Unter Linux schickt es SIGINT, und das ist ein
+  PostgreSQL-Schnellshutdown: er beendet jede noch offene Session und sagt es
+  jedem Client. Der Pool meldete das als Fehler, den niemand hörte, und der
+  Testprozess starb daran — während dieselbe Suite auf Windows grün blieb.
+  Jeder Pool einer Testdatei kommt jetzt aus einem gemeinsamen Helfer: er
+  nimmt die Meldung einer Session, die endet, während sein Pool am Ende ist,
+  und wirft jeden anderen Fehler weiter, damit ein echter Fehler laut bleibt.
 
 ---
 

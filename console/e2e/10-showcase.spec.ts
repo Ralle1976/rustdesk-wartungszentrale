@@ -13,6 +13,8 @@ const OUT = join(fileURLToPath(new URL('../../docs/showcase/screenshots', import
 
 const WIDE = { width: 1440, height: 900 };
 const LAPTOP = { width: 1280, height: 800 };
+// The width of a phone that the layout answers for. The fleet is read on the way, not only at the desk.
+const PHONE = { width: 390, height: 844 };
 
 // The style sheets keep every page inside the window; the reader of a picture sees the same page, so the same
 // rule is checked here before a picture is written.
@@ -118,6 +120,21 @@ test('showcase_capture', async ({ browser }) => {
   await page.goto(`${WITH_RULE}/geraete`);
   await page.getByRole('heading', { level: 1, name: 'Geräte', exact: true }).waitFor();
   await capture(page, '09-geraete-1280x800', LAPTOP);
+
+  // 10. The same three pages on a phone: the fleet is read on the way, not only at the desk. The room of the
+  // control desk needs 1200 px, so on a phone the page shows its panel alone.
+  await page.goto(`${WITH_RULE}/geraete`);
+  await page.getByRole('heading', { level: 1, name: 'Geräte', exact: true }).waitFor();
+  await capture(page, '10-geraete-390x844', PHONE);
+
+  await page.goto(`${WITH_RULE}/audit`);
+  await page.getByRole('heading', { level: 1 }).first().waitFor();
+  await capture(page, '11-audit-390x844', PHONE);
+
+  await page.goto(`${WITH_RULE}/steuerpult`);
+  await page.getByRole('heading', { level: 1, name: 'VR-Steuerpult' }).waitFor();
+  await expect(page.locator('.xr-desk')).toHaveCount(0);
+  await capture(page, '12-steuerpult-390x844', PHONE);
 
   await watch.expectClean();
   await context.close();
