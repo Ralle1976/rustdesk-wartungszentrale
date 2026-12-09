@@ -1,8 +1,9 @@
 import type { RegistrationResponseJSON } from '@simplewebauthn/server';
 import { clientAddress } from '../devices/request';
 import { toRecord, type PersonRecord } from '../persons/entry';
+import { lockPerson } from '../persons/lock';
 import { createRecoveryCodes } from '../persons/recovery';
-import { registerPasskey } from '../persons/register';
+import { registerKey } from '../persons/register';
 import type { Challenge } from './challenges';
 import type { Context } from './context';
 import { envelope, noteException, selfCarrier, takeFlow } from './flow';
@@ -49,8 +50,28 @@ export async function finishSetup(request: Request, ctx: Context, now = new Date
   const flow = takeFlow(request, ctx, ['bootstrap', 'invite']);
   const { key, person } = await acceptedKey(ctx, flow, envelope(await readJson(request)).response as RegistrationResponseJSON);
   if (flow.invitationId === null) throw new Refused(WORD_UNUSABLE);
-  await registerPasskey(ctx, { personId: person.id, invitationId: flow.invitationId, key }, selfCarrier(person), ctx.anchors, now);
-  const session = await openSession(ctx, person.id, request.headers.get('user-agent'), now);
+  const invitationId = flow.invitationId;
+  // The decision about the key moves under the lock of the person, like the passkey sign-in and the domain login:
+  // a lock or a reset of the person that commits while the answer travels turns this setup away, and one that
+  // commits afterwards ends the session this setup opens. Person and word are read again under the lock, because
+  // the first read happened before it and may be stale. The lock rides the transaction of the session insert
+  // (persons/lock.ts), not a connection of the chain pool: the ledger append still gets its connection.
+  const session = await ctx.prisma.$transaction(
+    async (tx) => {
+      await lockPerson(tx, person.id);
+      const current = await tx.person.findUnique({ where: { id: person.id } });
+      // The same answer as a word that is unknown, used up or expired: nobody learns which it was.
+      if (!current || current.state === 'disabled') throw new Refused(WORD_UNUSABLE);
+      // The word is decided here, under the lock: a second setup that lost the race for the same word reads it as
+      // used and gets the refusal text instead of the generic failure of registerKey.
+      const word = await tx.invitation.findUnique({ where: { id: invitationId } });
+      if (!word || word.person_id !== person.id || word.used_at !== null || word.expires_at <= now) throw new Refused(WORD_UNUSABLE);
+      await registerKey(tx, ctx.pool, { personId: person.id, invitationId, key }, selfCarrier(toRecord(current)), ctx.anchors, now);
+      return openSession({ prisma: tx }, person.id, request.headers.get('user-agent'), now);
+    },
+    // The transaction waits for the person lock at most 5 s (lock_timeout); the default of 5 s is too tight for that.
+    { timeout: 10_000 },
+  );
   const headers = { 'set-cookie': sessionCookie(session.token) };
   // Only the owner's setup brings the ten recovery codes: shown once, on this answer and nowhere else.
   if (flow.kind !== 'bootstrap') return Response.json({ ok: true }, { headers });
