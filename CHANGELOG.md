@@ -76,6 +76,21 @@ AGPL-3.0-Kerne (RustDesk Client & Server) stehen in
   Entziehung nicht mehr still rückgängig machen), und ein Domain-Login weckt
   keine zwischenzeitlich gesperrte Person mehr. Fünf DB-Tests erzwingen die
   Fälle, darunter den Wettlauf in beide Richtungen.
+- **Sperren, Freischalten und Passkey-Reset nahmen dieselbe Personensperre
+  nicht**: Entziehung und SSO-Callback hatten sie bereits, alles andere an den
+  Wegen in ein Konto nicht. Eine Passkey-Anmeldung, die während eines
+  Passkey-Resets unterwegs war, öffnete eine Sitzung, die der Reset nicht mehr
+  sah und gültig ließ — der Passkey-Weg blieb trotz Reset offen, und die
+  gemeldete Zahl der beendeten Sitzungen nannte ihn nicht. Jetzt nehmen alle
+  Entscheidungen über die Wege in ein Konto dieselbe Personensperre
+  (`persons/lock.ts`): Sperren und Freischalten lesen Zustand und
+  Sackgassen-Zahlen unter der Sperre erneut, der Passkey-Reset nimmt sie
+  ebenfalls, und die Passkey-Anmeldung liest Schlüssel und Person unter der
+  Sperre und weist einen inzwischen entzogenen Schlüssel oder eine gesperrte
+  Person mit der üblichen Antwort wie auf eine falsche Signatur ab. Das
+  Sperren nennt in `sessions_ended` jetzt die genaue Zahl, auch für eine
+  Anmeldung, die die Sperre zuerst gewonnen hatte. Sieben DB-Tests erzwingen
+  die Fälle; mit entfernter Sperre scheitern vier davon.
 - **Die Spalte „Domänen-SSO“ behauptete „Nur Passkey“**, auch für eingeladene
   Personen und nach einem Passkey-Reset, die gar keinen Passkey haben. Sie
   nennt jetzt den tatsächlichen Weg: Passkey, Einrichtungswort oder keine

@@ -167,6 +167,9 @@ Ein separater Reviewer-Agent prüfte den Diff gegen Code und Spezifikation:
 
 ## Restlücken für Wave 5
 
+*(Punkte 4 und 5 sind durch den Nachtrag „PR-Bereitschaft“ unten geschlossen;
+die Liste hier ist der Stand der ersten Etappe.)*
+
 1. **View `verbindung` messen, dann entscheiden.** Vor einer Änderung
    `EXPLAIN (ANALYZE, BUFFERS)` auf einer Kette mit z. B. 50 000
    Verbindungsmeldungen; erst danach materialisierte Sicht (mit
@@ -205,3 +208,56 @@ Callback liest Verknüpfung und Person unter der Sperre erneut
 gesperrte Person und die doppelte Wiederherstellung. Die Nachweise, die
 Befundklassifikation des Cross-Audits und die verbleibenden Fenster stehen in
 `docs/wave-4-abnahme-cross-audit.md`.
+
+## Nachtrag: PR-Bereitschaft (`job-mxgm7vwg-bd3488`)
+
+Der Bereitschafts-Job hat die letzten beiden offenen Punkte der Liste oben
+geschlossen — beides verifizierte Funktions-Fixes, keine Meta-Arbeit:
+
+- **Die Sperre gilt jetzt für jede Weg-Entscheidung** (ehemalige Restlücken 4
+  und 5): Sperren und Freischalten einer Person (`changeUserState`, jetzt in
+  `console/src/features/admin/userState.ts`), Passkey-Reset
+  (`resetUserPasskeys`) und die Passkey-Anmeldung (`finishSignIn`) nehmen
+  dieselbe Personensperre wie Entziehung, Wiederherstellung und SSO-Callback.
+  Sperren/Freischalten lesen Zustand und Sackgassen-Zahlen unter der Sperre
+  erneut und schreiben bedingt; die Passkey-Anmeldung liest Schlüssel und
+  Person unter der Sperre und weist einen inzwischen entzogenen Schlüssel oder
+  eine gesperrte Person wie auf eine falsche Signatur ab. Damit ist die echte
+  Sicherheitslücke zu: Eine Passkey-Anmeldung, die während eines Resets
+  unterwegs war, öffnete vorher eine **weitergültige** Sitzung, die der Reset
+  nicht sah (die Konsole prüft je Anfrage nur den Personen-Zustand, nicht den
+  Schlüssel). Die Sperre beendet außerdem die Rennklasse „die gemeldete Zahl
+  `sessions_ended` vergisst eine gleichzeitige Anmeldung“ — der
+  `person_disable`-Eintrag nennt die genaue Zahl, und die Audit-Seite zeigt
+  sie als eigene Zeile.
+- **Sieben DB-Tests** in `console/src/features/admin/stateLock.db.test.ts`
+  erzwingen das: Warte-Nachweis an derselben Sperre, Wettlauf Sperrung ↔
+  Domänen-Login mit nur einem Ausgang, Sackgassen-Zählung unter der Sperre,
+  Wettlauf Passkey-Anmeldung ↔ Reset in beide Richtungen, Kettennachweis und
+  der Schmal-Pool-Beweis (die Sperre hängt an der Transaktion, nicht am Pool).
+  Mit entfernter Sperre scheitern vier Tests („never waited for the person
+  lock“); mit Sperre sind es grün. Unit-seitig nennt das Audit-Label des
+  Sperrens jetzt die beendeten Sitzungen.
+
+### Ehrliche Restlücken für Wave 5
+
+1. **Einrichtungswort ohne Sperre** (`setup.ts`): die Erstanmeldung nach
+   Einladung oder Reset nimmt die Personensperre nicht. Im schmalen Fenster
+   hinterlässt eine gleichzeitige Sperre eine **wertlose** Sitzung (jede
+   Anfrage lehnt eine nicht aktive Person ab), die bis zum Idle-Ablauf in der
+   Liste steht. Dasselbe Muster wie oben anwenden: Sperre an die
+   Abschlusstransaktion der Einlösung.
+2. **`users-panel.tsx` 383 Zeilen**, `userActions.ts` nach dem Umzug 119
+   Zeilen, `userState.ts` 150 Zeilen: der Zeilen-Block (`<tr>`) der
+   Benutzerliste ist der nächste Auszugskandidat; die Feature-Dateien sind
+   damit wieder unter der 300er-Marke.
+3. **View `verbindung` messen, dann entscheiden** (unverändert aus Welle 4):
+   `EXPLAIN (ANALYZE, BUFFERS)` auf ~50 000 Meldungen, erst danach
+   materialisierte Sicht oder Umbau.
+4. **Audit-Export-Zusammenfassung** (unverändert, optional).
+5. **Release-Gates unverändert**: v1.0.1/v1.0.2 Tag & Release nach Tangos Go
+   (`waiting_go`); Upstream-Patch #17131 bleibt `waiting_go`.
+6. **Zweitmeinung**: Die externen Zweitmeinungs-Provider (MiniMax/Qwen) sind
+   auf diesem Node nicht registriert; geprüft wurde stattdessen mit einem
+   separaten Reviewer-Agent mit eigenem Kontext (Ergebnis im Job-Protokoll).
+   Keine fremde Modellfamilie — ehrlich benannt.

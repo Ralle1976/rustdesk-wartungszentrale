@@ -1,12 +1,8 @@
 import { requireFresh, requireSignedIn } from '../../../../features/auth/guard';
 import { Refused, handle, readJson, textField } from '../../../../features/auth/route';
 import { listAdminUsers } from '../../../../features/admin/users';
-import {
-  changeUserRole,
-  changeUserState,
-  inviteEnterpriseUser,
-  resetUserPasskeys,
-} from '../../../../features/admin/userActions';
+import { changeUserRole, inviteEnterpriseUser } from '../../../../features/admin/userActions';
+import { changeUserState, resetUserPasskeys } from '../../../../features/admin/userState';
 import { restoreSsoLink, revokeSsoLink } from '../../../../features/admin/ssoActions';
 
 export const dynamic = 'force-dynamic';

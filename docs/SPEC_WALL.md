@@ -112,29 +112,30 @@ Sitzung:      offen  --entziehen-->  beendet
 5. Kein neues Datenfeld, keine neue Tabelle: der Entziehungszeitpunkt existiert
    seit der SSO-Migration und wird erstmals geschrieben.
 
-**Personensperre (Wave-4-Abnahme).** Entziehung, Wiederherstellung und
-SSO-Callback laufen in einer Transaktion, die zuerst dieselbe Datenbank-Sperre
-auf die Person nimmt (`console/src/features/persons/lock.ts`); der Callback
-liest Verknüpfung und Person unter der Sperre erneut. Ein Login, der die Sperre
-zuerst hält, öffnet seine Sitzung, die eine wartende Entziehung danach beendet;
-eine Entziehung, die zuerst abschließt, weist den Login mit `sso_revoked` ab.
-Damit legt kein Callback mehr eine Sitzung an, die eine gleichzeitige Entziehung
-nicht sieht (Nachweis: `callbackLock.db.test.ts`). Die Sperre hängt an der
-Transaktion des Logins, nicht an einer zweiten Pool-Verbindung; sie wirkt
-clusterweit und wartet höchstens fünf Sekunden (`lock_timeout`).
+**Personensperre (Wave-4-Abnahme).** Entziehung, Wiederherstellung, SSO-Callback,
+Sperren und Freischalten einer Person, Passkey-Reset und Passkey-Anmeldung
+laufen jeweils in einer Transaktion, die zuerst dieselbe Datenbank-Sperre auf
+die Person nimmt (`console/src/features/persons/lock.ts`); der Callback und die
+Passkey-Anmeldung lesen Schlüssel bzw. Verknüpfung und Person unter der Sperre
+erneut. Ein Login, der die Sperre zuerst hält, öffnet seine Sitzung, die eine
+wartende Sperre oder Entziehung danach beendet; eine Entscheidung, die zuerst
+abschließt, weist den Login ab (Passkey mit der üblichen Antwort wie auf eine
+falsche Signatur, Domänen-Login mit `sso_revoked`/`person_disabled`). Damit
+legt keine Anmeldung mehr eine Sitzung an, die eine gleichzeitige
+Weg-Entscheidung nicht sieht (Nachweis: `callbackLock.db.test.ts`,
+`stateLock.db.test.ts`). Die Sperre hängt an der Transaktion des Logins, nicht
+an einer zweiten Pool-Verbindung; sie wirkt clusterweit und wartet höchstens
+fünf Sekunden (`lock_timeout`).
 
-**Bewusst akzeptiertes Restrisiko (dokumentiert, nicht verschwiegen).** Zwei
-Fenster bleiben: (i) Eine Anmeldung per Passkey oder mit einem
-Einrichtungswort nimmt die Personensperre nicht; sie kann eine Sitzung öffnen,
-die das Update der Entziehung nicht mehr sieht (READ COMMITTED). Die Sitzung
-bleibt dann bis zum Idle-/Zwölf-Stunden-Ablauf offen, und die gemeldete Zahl
-`sessions_ended` nennt sie nicht. (ii) Das Sperren einer Person
-(`changeUserState`) nimmt die Sperre ebenfalls nicht; ein Callback kann eine
-Person in dem schmalen Fenster nach seiner Prüfung noch aktivieren — der
-Callback schreibt den Zustand inzwischen nur noch bedingt (`invited` →
-`active`) und weckt keine gesperrte Person mehr, aber ein Fenster bleibt bis
-zur gemeinsamen Sperre. Beide Punkte stehen als Folgeschritt (Wave 5) in
-`docs/wave-4-rustdesk-wartungszentrale.md`.
+**Bewusst akzeptiertes Restrisiko (dokumentiert, nicht verschwiegen).** Ein
+Fenster bleibt: Eine Anmeldung mit einem Einrichtungswort (Erstanmeldung nach
+Einladung oder Passkey-Reset, `setup.ts`) nimmt die Personensperre nicht. Im
+schmalen Fenster nach ihrer Prüfung kann eine gleichzeitige Sperre der Person
+eine wertlose Sitzung hinterlassen — die Konsole lehnt jede Anfrage einer nicht
+aktiven Person ab, die Sitzung erscheint aber bis zum Idle-Ablauf in der Liste.
+Wiederherstellungscodes gehören dem Eigentümer, der weder gesperrt noch
+entzogen werden kann; dort gibt es kein Fenster. Der Punkt steht als
+Folgeschritt (Wave 5) in `docs/wave-4-rustdesk-wartungszentrale.md`.
 
 ## 6. Nicht-Ziele
 

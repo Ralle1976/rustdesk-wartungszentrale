@@ -5,6 +5,7 @@ import { envelope, noteException, storedFlags, takeFlow } from './flow';
 import { isBoundKey, keyVerdict } from './keyrule';
 import { HARDWARE_KEY_NEEDED, SIGN_IN_FAILED, Refused, readJson } from './route';
 import { flowCookie, openSession, sessionCookie, type SignedIn } from './sessions';
+import { lockPerson } from '../persons/lock';
 import { assertionOptions, toCredential, verifyAssertion } from './webauthn';
 
 const NO_SECRET = { invitationId: null, recoveryCodeId: null } as const;
@@ -32,8 +33,25 @@ export async function finishSignIn(request: Request, ctx: Context, now = new Dat
   if (verdict === 'refused') throw new Refused(HARDWARE_KEY_NEEDED, 403);
   // The entry names the facts the key was registered with, and the assertion has to say the same.
   if (verdict === 'exception') await noteException(ctx, 'login', key.person, storedFlags(key), key.aaguid ?? 'unknown');
-  await ctx.prisma.passkey.update({ where: { id: key.id }, data: { counter: BigInt(assertion.newCounter), last_used_at: now } });
-  const session = await openSession(ctx, key.person_id, request.headers.get('user-agent'), now);
+  // The decision about the key moves under the lock of the person: a lock of the person or a reset of the passkeys
+  // that commits while the assertion travels turns this sign-in away under the same lock (it reads its key as
+  // revoked, or the person as switched off), and one that commits afterwards ends the session this sign-in opens.
+  // Key and person are read again under the lock, because the first read happened before it and may be stale.
+  // The lock rides the transaction of the session insert (persons/lock.ts): no second connection of the pool while
+  // the lock is held.
+  const session = await ctx.prisma.$transaction(
+    async (tx) => {
+      await lockPerson(tx, key.person_id);
+      const current = await tx.passkey.findUnique({ where: { id: key.id } });
+      const person = await tx.person.findUnique({ where: { id: key.person_id } });
+      // An unknown or withdrawn key, or a switched-off person, gets the same answer as a wrong signature.
+      if (!current || current.revoked_at !== null || !person || person.state !== 'active') throw new Refused(SIGN_IN_FAILED, 401);
+      await tx.passkey.update({ where: { id: key.id }, data: { counter: BigInt(assertion.newCounter), last_used_at: now } });
+      return openSession({ prisma: tx }, key.person_id, request.headers.get('user-agent'), now);
+    },
+    // The transaction waits for the person lock at most 5 s (lock_timeout); the default of 5 s is too tight for that.
+    { timeout: 10_000 },
+  );
   return Response.json({ ok: true }, { headers: { 'set-cookie': sessionCookie(session.token) } });
 }
 

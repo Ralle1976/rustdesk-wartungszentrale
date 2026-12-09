@@ -125,8 +125,10 @@ export function describeEntry(entry: Pick<AuditEntryView, 'actionType' | 'payloa
     }
     case 'person_enable':
       return { text: withTarget('Person freigeschaltet', person), detail: null };
-    case 'person_disable':
-      return { text: withTarget('Person gesperrt', person), detail: null };
+    case 'person_disable': {
+      const ended = count(payload.sessions_ended);
+      return { text: withTarget('Person gesperrt', person), detail: ended ? `${ended} Sitzungen beendet` : null };
+    }
     case 'person_role_change': {
       const from = text(payload.previous_role);
       const to = text(payload.new_role);

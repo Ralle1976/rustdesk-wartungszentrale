@@ -64,6 +64,18 @@ describe('describeEntry', () => {
     });
   });
 
+  it('names the sessions a lock of a person ended', () => {
+    expect(describeEntry({ actionType: 'person_disable', payload: { person, sessions_ended: 2 } })).toEqual({
+      text: 'Person gesperrt: Anna Beispiel',
+      detail: '2 Sitzungen beendet',
+    });
+    // Without the number the entry stays one line: the lock ended nothing.
+    expect(describeEntry({ actionType: 'person_disable', payload: { person } })).toEqual({
+      text: 'Person gesperrt: Anna Beispiel',
+      detail: null,
+    });
+  });
+
   it('gives the reason of a refused domain login in words', () => {
     const payload = { type: 'sso_login_denied', reason: 'no_matching_group', subject: 'sub-1' };
     expect(describeEntry({ actionType: 'sso_login_denied', payload })).toEqual({

@@ -170,8 +170,11 @@ Callback liest Verknüpfung und Person unter der Sperre erneut. Ein Login, der
 die Sperre zuerst hält, öffnet seine Sitzung, die die wartende Entziehung
 danach beendet; eine Entziehung, die zuerst abschließt, weist den Login mit
 `sso_revoked` ab. Ein Callback kann damit keine Sitzung mehr anlegen, die eine
-gleichzeitige Entziehung nicht sieht. Die Sperre kostet einen zusätzlichen
-Datenbank-Roundtrip je Domain-Login.
+gleichzeitige Entziehung nicht sieht. Dieselbe Sperre nehmen auch das Sperren
+und Freischalten einer Person, der Passkey-Reset und die Passkey-Anmeldung
+(eine Anmeldung, deren Schlüssel unter der Sperre als entzogen erscheint, wird
+wie auf eine falsche Signatur abgewiesen). Die Sperre kostet einen
+zusätzlichen Datenbank-Roundtrip je Anmeldung.
 
 **Wiederherstellen.** Der zweite Knopf löscht den Entziehungszeitpunkt
 (`sso_link_restore` in der Kette). Er öffnet nichts von selbst: der nächste

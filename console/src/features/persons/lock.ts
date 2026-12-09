@@ -1,10 +1,10 @@
 import type { Prisma } from '../../generated/prisma/client';
 
 // The lock of one person, for every decision that changes a way into the account: a withdrawal or restoration of a
-// domain link and the domain login that opens a session with it. All of them run in one transaction with this lock,
-// so the login either sees the withdrawal or the withdrawal sees the session the login opened. The lock belongs to
-// the database, not to this process, and lives until COMMIT; it is cluster-wide, so a second console node is covered
-// as well.
+// domain link, the domain login that opens a session with it, the locking and unlocking of the person, the reset of
+// the passkeys, and the passkey sign-in. All of them run in one transaction with this lock, so the sign-in either sees
+// the decision or the decision sees the session the sign-in opened. The lock belongs to the database, not to this
+// process, and lives until COMMIT; it is cluster-wide, so a second console node is covered as well.
 //
 // The key keeps the name `sso-link:` of the first release: an old node and a new node of a rolling deploy must take
 // the same lock, or the window this function closes would be open for the duration of the rollout.
