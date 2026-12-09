@@ -1,0 +1,82 @@
+import { expect, test } from '@playwright/test';
+import {
+  WITH_RULE,
+  asApp,
+  deviceMessage,
+  ensureOwner,
+  invitation,
+  newContext,
+  plugInKey,
+  registerWithWord,
+} from './harness';
+import { SESSIONS_DIR, ensureProofDirs, shoot } from './proof';
+
+const DEVICE_ID = '410200455';
+const DEVICE_UUID = 'c3RhZ2VzLXNlc3QtMQ==';
+// The nonce of a report: the client repeats a report with the same one, so every report needs its own.
+const NONCE = (letter: string): string => `${letter.repeat(8)}-1111-2222-3333-444455556666`;
+
+test.beforeAll(async ({ browser }) => {
+  ensureProofDirs();
+  await ensureOwner(browser);
+});
+
+test('sitzungen_showTheSessionsOfTheLedger', async ({ browser }) => {
+  const context = await newContext(browser);
+  const page = await context.newPage();
+  await plugInKey(page);
+  await registerWithWord(page, await invitation('Admin Sitzungen', 'admin'));
+
+  // A device of a customer, with a name.
+  await deviceMessage('/api/heartbeat', { id: DEVICE_ID, uuid: DEVICE_UUID, ver: '1.5.3' });
+  await deviceMessage('/api/sysinfo', { id: DEVICE_ID, uuid: DEVICE_UUID, hostname: 'SITZ-01', os: 'Windows 11' });
+  // A waiting device reaches no chain: it is given a customer first.
+  await asApp((client) =>
+    client.query(
+      `WITH t AS (INSERT INTO tenant (kind, name, contract_status) VALUES ('customer', 'Sitzungen AG', 'active') RETURNING id)
+       UPDATE device SET state = 'active', tenant_id = (SELECT id FROM t) WHERE rustdesk_id = $1`,
+      [DEVICE_ID],
+    ),
+  );
+
+  // A remote session: a knock and its end.
+  await deviceMessage('/api/audit/conn', {
+    id: DEVICE_ID, uuid: DEVICE_UUID, conn_id: '853', session_id: '0',
+    nonce: NONCE('a'), action: 'new', type: '0', primary_auth: '1',
+  });
+  await deviceMessage('/api/audit/conn', {
+    id: DEVICE_ID, uuid: DEVICE_UUID, conn_id: '853', session_id: '0',
+    nonce: NONCE('b'), action: 'close', type: '0', primary_auth: '1',
+  });
+
+  await page.goto(`${WITH_RULE}/sitzungen`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Sitzungen', exact: true })).toBeVisible();
+
+  // The page in a picture: on a wide window and on a phone.
+  await shoot(page, SESSIONS_DIR, 'sitzungen', ['header', 'aside', 'main h1']);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await shoot(page, SESSIONS_DIR, 'sitzungen', ['header', 'aside', 'main h1']);
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  const row = page.locator('tr', { hasText: DEVICE_ID });
+  await expect(row).toContainText('SITZ-01');
+  await expect(row).toContainText('Sitzungen AG');
+  await expect(row).toContainText('beendet');
+
+  // The filter of the page narrows the list to the device.
+  await page.getByLabel('RustDesk-ID').fill(DEVICE_ID);
+  await page.getByRole('button', { name: 'Filtern' }).click();
+  await expect(page.getByRole('heading', { name: 'Sitzungen (1 von 1)' })).toBeVisible();
+  await expect(page.locator('tr', { hasText: DEVICE_ID })).toHaveCount(1);
+
+  // The device list leads to the sessions of the device, with the device in the filter.
+  await page.goto(`${WITH_RULE}/geraete`);
+  await page.locator('tr', { hasText: DEVICE_ID }).getByRole('link', { name: DEVICE_ID }).click();
+  await expect(page).toHaveURL(new RegExp(`/sitzungen\\?device=${DEVICE_ID}`));
+  await expect(page.getByLabel('RustDesk-ID')).toHaveValue(DEVICE_ID);
+
+  // The proof of a session stands in the audit log, filtered by the device.
+  await page.getByRole('link', { name: 'Protokoll' }).first().click();
+  await expect(page).toHaveURL(new RegExp(`/audit\\?device=${DEVICE_ID}`));
+  await expect(page.getByRole('textbox', { name: 'Gerät' })).toHaveValue(DEVICE_ID);
+});

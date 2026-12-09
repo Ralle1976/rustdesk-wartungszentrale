@@ -34,6 +34,10 @@ Verbindliches Notfall-Handbuch für Betrieb und Support der **RustDesk Wartungsz
   docker compose run --rm cli npm run cli -- device unlock <rustdeskId> --by <adminName> [--uuid <anfangDerUuid>]
   ```
   Dieselben Wege gibt es für Personen (`person list`, `person lock`, `person unlock`, `person passkey-reset`, siehe Fall 4). Jede Aktion steht in der Protokollkette, getragen von der Person aus `--by` und dem Konto des Betriebssystems.
+- **Die Fernwartungs-Sitzungen ohne Weboberfläche lesen:** Die Sitzungen stehen sonst unter `/sitzungen` im Browser (Gerät, Mandant, Zone, Beginn, Ende, Dauer, Nachweis im Audit-Log). Ohne Weboberfläche liest dieselbe View die Kommandozeile, von Anfang an und seitenweise:
+  ```bash
+  docker compose run --rm cli npm run cli -- connection list --device <rustdeskId>
+  ```
 
 ---
 

@@ -120,7 +120,7 @@ test('stage3_enterpriseDashboardRbacAuditAndVisualProof', async ({ browser }) =>
   const titleTop = (await adminPage.locator('main h1').first().boundingBox())?.y ?? Number.POSITIVE_INFINITY;
   expect(titleTop).toBeLessThan(260);
 
-  // On a phone the six ways on stand behind the button "Menü": it names the open page, the list opens with it and
+  // On a phone the seven ways on stand behind the button "Menü": it names the open page, the list opens with it and
   // closes again after a way was taken.
   const menu = adminPage.getByRole('button', { name: /^Menü/ });
   const wayList = adminPage.getByRole('navigation', { name: 'Hauptnavigation' });
@@ -130,7 +130,7 @@ test('stage3_enterpriseDashboardRbacAuditAndVisualProof', async ({ browser }) =>
   await expect(wayList).toBeHidden();
   await menu.click();
   await expect(menu).toHaveAttribute('aria-expanded', 'true');
-  await expect(wayList.getByRole('link')).toHaveCount(6);
+  await expect(wayList.getByRole('link')).toHaveCount(7);
   await expect(wayList.getByRole('link', { name: 'Übersicht' })).toBeVisible();
   await shoot(adminPage, DASHBOARD_DIR, 'geraete-menue', SHELL);
   await wayList.getByRole('link', { name: 'Audit-Log' }).click();

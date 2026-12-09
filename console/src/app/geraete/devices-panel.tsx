@@ -325,7 +325,15 @@ export function DevicesPanel({ initialData, canManage, mayUseDesk }: Props) {
                         {device.username ? <div className="cell-sub devices-nowrap">Angemeldet: {device.username}</div> : null}
                       </td>
                       <td role="cell" data-label="RustDesk-ID">
-                        <div className="cell-primary devices-num">{device.rustdeskId}</div>
+                        <div className="cell-primary devices-num">
+                          {/* The ID leads to the sessions of the device: the place where the remote support is read. */}
+                          <Link
+                            href={`/sitzungen?device=${encodeURIComponent(device.rustdeskId)}`}
+                            title="Sitzungen dieses Geräts ansehen"
+                          >
+                            {device.rustdeskId}
+                          </Link>
+                        </div>
                         <div className="cell-sub devices-nowrap">{zoneLabel(device.zone)}</div>
                       </td>
                       <td role="cell" data-label="Mandant">

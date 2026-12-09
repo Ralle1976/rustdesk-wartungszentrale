@@ -20,14 +20,16 @@ type Props = {
   initialQuery: AuditQueryResult;
   initialIntegrity: AuditIntegrityReport;
   canExport: boolean;
+  // The filter the address carried, if it came with one: the link from a session brings the device with it.
+  initialFilter?: AuditFilterValues;
 };
 
-export function AuditPanel({ initialQuery, initialIntegrity, canExport }: Props) {
+export function AuditPanel({ initialQuery, initialIntegrity, canExport, initialFilter }: Props) {
   const [data, setData] = useState<AuditQueryResult>(initialQuery);
   const [integrity, setIntegrity] = useState<AuditIntegrityReport>(initialIntegrity);
-  const [form, setForm] = useState<AuditFilterValues>(EMPTY_FILTER);
+  const [form, setForm] = useState<AuditFilterValues>(initialFilter ?? EMPTY_FILTER);
   // The filter the entries on screen were read with. The list says so, and an empty list says why it is empty.
-  const [applied, setApplied] = useState<AuditFilterValues>(EMPTY_FILTER);
+  const [applied, setApplied] = useState<AuditFilterValues>(initialFilter ?? EMPTY_FILTER);
   const [page, setPage] = useState(0);
   const [filterOpen, setFilterOpen] = useState(false);
   const [busy, setBusy] = useState<'filter' | 'verify' | 'csv' | 'json' | null>(null);

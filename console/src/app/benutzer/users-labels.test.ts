@@ -14,6 +14,7 @@ function user(patch: Partial<AdminUserRow> = {}): AdminUserRow {
     passkeyCount: 1,
     recoveryCodesLeft: null,
     activeSessionCount: 0,
+    openWordCount: 0,
     ssoLinks: [],
     ...patch,
   };
@@ -34,11 +35,15 @@ describe('accountAction', () => {
     expect(action.question).not.toBe('');
   });
 
-  it('activates a locked account only with a key or a live domain link', () => {
+  it('activates a locked account with a key, a live domain link or an open word', () => {
     expect(accountAction(user({ state: 'disabled', passkeyCount: 1 })).reason).toBe('');
     expect(accountAction(user({ state: 'disabled', passkeyCount: 0, ssoLinks: [SSO_LINK] })).reason).toBe('');
     expect(accountAction(user({ state: 'disabled', passkeyCount: 0, ssoLinks: [{ ...SSO_LINK, revokedAt: '2026-12-01T00:00:00.000Z' }] })).reason).not.toBe('');
-    expect(accountAction(user({ state: 'disabled', passkeyCount: 0 })).reason).toBe('Ohne Passkey oder Domänen-SSO nicht möglich.');
+    // An open word is a way back as well: without it the account stays locked and the word is the way out.
+    expect(accountAction(user({ state: 'disabled', passkeyCount: 0, openWordCount: 1 })).reason).toBe('');
+    expect(accountAction(user({ state: 'disabled', passkeyCount: 0 })).reason).toBe(
+      'Ohne Passkey, Domänen-SSO oder offenes Einrichtungswort nicht möglich.',
+    );
   });
 });
 
@@ -58,8 +63,15 @@ describe('wordAction', () => {
     });
   });
 
-  it('refuses the word for a locked account and says why', () => {
-    expect(wordAction(user({ state: 'disabled', passkeyCount: 0 })).reason).not.toBe('');
+  it('hands out the word to a locked account without a way in, and refuses it otherwise', () => {
+    // Without a key and without a domain link there is no other way back: the word is it.
+    expect(wordAction(user({ state: 'disabled', passkeyCount: 0 }))).toEqual({
+      label: 'Neues Einrichtungswort',
+      question: '',
+      reason: '',
+    });
+    // With a key the account is unlocked first.
+    expect(wordAction(user({ state: 'disabled', passkeyCount: 1 })).reason).not.toBe('');
   });
 });
 

@@ -41,9 +41,11 @@ export type AccountAction = {
   reason: string;
 };
 
-// What a row offers for the state of an account. The reasons repeat the refusals of features/admin/users.ts
+// What a row offers for the state of an account. The reasons repeat the refusals of features/admin/userActions.ts
 // (changeUserState) and of the registration (features/persons/register.ts).
-export function accountAction(user: Pick<AdminUserRow, 'name' | 'state' | 'passkeyCount' | 'ssoLinks'>): AccountAction {
+export function accountAction(
+  user: Pick<AdminUserRow, 'name' | 'state' | 'passkeyCount' | 'ssoLinks' | 'openWordCount'>,
+): AccountAction {
   if (user.state === 'invited') {
     return {
       kind: 'withdraw',
@@ -54,11 +56,13 @@ export function accountAction(user: Pick<AdminUserRow, 'name' | 'state' | 'passk
   }
   if (user.state === 'disabled') {
     const hasLogin = user.passkeyCount > 0 || user.ssoLinks.some((link) => link.revokedAt === null);
+    // An open word is a way back as well: the account can be activated with it, and the word then registers the key.
+    const canActivate = hasLogin || user.openWordCount > 0;
     return {
       kind: 'activate',
       label: 'Aktivieren',
       question: '',
-      reason: hasLogin ? '' : 'Ohne Passkey oder Domänen-SSO nicht möglich.',
+      reason: canActivate ? '' : 'Ohne Passkey, Domänen-SSO oder offenes Einrichtungswort nicht möglich.',
     };
   }
   return {
@@ -73,8 +77,14 @@ export type WordAction = { label: string; question: string; reason: string };
 
 // The second action of a row: a new word. For an account without a key that is the invitation again, otherwise the
 // reset of the key.
-export function wordAction(user: Pick<AdminUserRow, 'name' | 'state' | 'passkeyCount'>): WordAction {
+export function wordAction(user: Pick<AdminUserRow, 'name' | 'state' | 'passkeyCount' | 'ssoLinks'>): WordAction {
   if (user.state === 'disabled') {
+    const hasLogin = user.passkeyCount > 0 || user.ssoLinks.some((link) => link.revokedAt === null);
+    if (!hasLogin) {
+      // A locked account without a key and without a domain link has no other way back: the new word is it. The
+      // account stays locked until it is activated, and the activation is checked against the open word.
+      return { label: 'Neues Einrichtungswort', question: '', reason: '' };
+    }
     return {
       label: 'Neues Einrichtungswort',
       question: '',

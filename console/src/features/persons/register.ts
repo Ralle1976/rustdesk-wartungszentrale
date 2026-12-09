@@ -1,4 +1,4 @@
-import type { Role, PersonState } from '../auth/keyrule';
+import type { AnyRole, PersonState } from '../auth/keyrule';
 import type { VerifiedRegistration } from '../auth/webauthn';
 import { AdminError, type AdminDb } from '../devices/admin';
 import { describeFailure } from '../../lib/failure';
@@ -18,7 +18,7 @@ export async function registerPasskey(
   if (!row) throw new AdminError('Diese Person gibt es nicht.');
   // A locked person stores no key, whatever word they hold: the lock may have come while the key was being made.
   if (row.state === 'disabled') throw new AdminError('Diese Person ist gesperrt.');
-  const person: PersonRecord = { id: row.id, name: row.name, role: row.role as Role, state: row.state as PersonState };
+  const person: PersonRecord = { id: row.id, name: row.name, role: row.role as AnyRole, state: row.state as PersonState };
   const key = args.key;
   const passkey = { aaguid: key.aaguid, device_type: key.flags.credentialDeviceType, backed_up: key.flags.credentialBackedUp };
   await appendLedger(db.pool, { kind: 'ADMIN', payload: { type: 'passkey_add', person: brief(person), passkey, ...actorOf(carrier) } }, anchors);

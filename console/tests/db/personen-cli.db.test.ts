@@ -78,8 +78,13 @@ it('cli_bootstrapsAndInvitesPersons', async () => {
   const { rows } = await pool.query<{ nutzlast: Record<string, unknown> }>("SELECT nutzlast FROM public.ledger_entry WHERE nutzlast->>'type' = 'person_add' ORDER BY seq");
   expect(rows[1].nutzlast).toMatchObject({ person: { name: 'Admina', role: 'admin' }, by: 'Ralle', by_role: 'owner', os_user: userInfo().username, verified_at: null });
 
+  // The auditor role is one the page offers as well: the command line is not the narrower way in.
+  const auditor = await cli('person', 'add', 'Prueferin', 'auditor', '--by', 'Ralle');
+  expect([auditor.code, auditor.stderr]).toEqual([0, '']);
+  expect(auditor.stdout).toMatch(/^Person angelegt: Prueferin \(auditor\)\. Einrichtungswort: /);
+
   for (const [args, message] of [
-    [['person', 'add', 'Boss', 'owner', '--by', 'Ralle'], 'Die Rolle muss admin, technician oder observer sein.'],
+    [['person', 'add', 'Boss', 'owner', '--by', 'Ralle'], 'Die Rolle muss admin, technician, auditor oder observer sein.'],
     [['person', 'add', 'Admina', 'admin', '--by', 'Niemand'], 'Es gibt keine Person mit dem Namen „Niemand“.'],
     [['person', 'bootstrap', '--name', 'Anderer'], 'Es gibt bereits einen Eigentümer'],
   ] as [string[], string][]) {

@@ -8,7 +8,7 @@ import { ShellNav } from './shell-nav';
 import { SignOut } from './sign-out';
 import styles from './shell.module.css';
 
-export type NavSection = 'uebersicht' | 'geraete' | 'benutzer' | 'audit' | 'server' | 'steuerpult';
+export type NavSection = 'uebersicht' | 'geraete' | 'sitzungen' | 'benutzer' | 'audit' | 'server' | 'steuerpult';
 
 // Stands on every page while the server runs without the rule of the hardware key. Nobody is to overlook that.
 export function HardwareNotice() {
@@ -65,6 +65,14 @@ const NAV_ITEMS: ReadonlyArray<{
 }> = [
   { id: 'uebersicht', href: '/geraete#uebersicht', label: 'Übersicht', icon: 'overview', group: 'betrieb' },
   { id: 'geraete', href: '/geraete', label: 'Geräte', icon: 'devices', group: 'betrieb' },
+  {
+    id: 'sitzungen',
+    href: '/sitzungen',
+    label: 'Sitzungen',
+    icon: 'sessions',
+    group: 'betrieb',
+    title: 'Die Fernwartungs-Sitzungen aus der Protokollkette: welches Gerät war verbunden, wie lange und wann.',
+  },
   {
     id: 'steuerpult',
     href: '/steuerpult',

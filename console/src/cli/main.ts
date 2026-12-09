@@ -54,9 +54,10 @@ const USAGE = `Aufruf:
 <tenant> ist der Name oder die Kennung eines Kunden. --by nennt, wer die Änderung trägt (1 bis 100 Zeichen, keine
 Steuerzeichen); der Name und das Konto des Betriebssystems stehen in der Protokollkette. --uuid unterscheidet Geräte mit derselben RustDesk-ID.
 Einen internen Kunden gibt es genau einmal, die Migration hat ihn angelegt. connection list zeigt 100 Zeilen je
-Seite, höchstens 1000. anchor create prüft zuerst die ganze Kette und hängt dann ihren aktuellen Kopf an die Datei
+Seite, höchstens 1000, und zwar die ältesten zuerst; die Weboberfläche zeigt unter /sitzungen die neuesten zuerst.
+anchor create prüft zuerst die ganze Kette und hängt dann ihren aktuellen Kopf an die Datei
 des Kettenstands. person bootstrap legt den Eigentümer an, einmalig; person add eine weitere Person (admin,
-technician oder observer), getragen von der Person aus --by. Beide drucken ein Einrichtungswort, das 15 Minuten
+technician, auditor oder observer), getragen von der Person aus --by. Beide drucken ein Einrichtungswort, das 15 Minuten
 gilt und einmal auf /einrichtung eingegeben wird. device lock und person lock gelten auch, wenn die Weboberfläche
 ausgefallen ist (Ausfallplan, Fall 1 und Fall 4); person unlock braucht einen Passkey, device unlock einen Kunden.`;
 

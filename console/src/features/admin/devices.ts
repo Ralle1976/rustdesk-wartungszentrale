@@ -133,6 +133,13 @@ export async function assignDeviceTenant(
   if (!device) throw new Refused('Dieses Gerät wurde nicht gefunden.', 404);
   if (!tenant) throw new Refused('Dieser Mandant wurde nicht gefunden.', 404);
 
+  // Only a waiting device is assigned. A device that is already free or locked keeps its state: assigning it would
+  // unlock it behind the back of the operator (the command line refuses the same way).
+  if (device.state !== 'pending') {
+    throw new Refused(
+      `Das Gerät ist nicht wartend (Zustand „${device.state}“). Nur wartende Geräte lassen sich zuordnen.`,
+    );
+  }
   if ((tenant.kind === 'internal') !== (device.zone === 'intern')) {
     throw new Refused(
       `Zone-Konflikt: Gerät liegt in Zone "${device.zone}", Mandant ist "${tenant.kind === 'internal' ? 'Intern' : 'Kunde'}".`,

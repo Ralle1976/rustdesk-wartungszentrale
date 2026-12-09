@@ -16,6 +16,17 @@ AGPL-3.0-Kerne (RustDesk Client & Server) stehen in
 
 #### Konsole (`console/`, Apache-2.0)
 
+- **Sitzungs-Verlauf in der Weboberfläche (`/sitzungen`)**: die
+  Fernwartungs-Sitzungen aus der Protokollkette stehen im Browser und nicht
+  mehr nur in der Kommandozeile. Die Seite zeigt je Sitzung die Nummer, das
+  Gerät mit Namen und RustDesk-ID, den Mandanten, die Zone, Beginn, Ende und
+  Dauer sowie den Zustand (beendet, noch offen, ohne Ende); dazu vier
+  Kennzahlen über die ganze Liste. Filter nach RustDesk-ID, Zone und Zeitraum;
+  der Zeitraum zählt die Sitzungen, die in ihm liefen. Die RustDesk-ID in der
+  Geräteliste führt zur Sitzungsliste des Geräts, der Nachweis einer Sitzung
+  führt in das Audit-Log des Geräts. Die Daten kommen aus derselben View
+  `verbindung`, die auch `connection list` liest — die Kette bleibt die
+  einzige Quelle.
 - **Notfall-CLI: Konto- und Gerätesperre ohne Weboberfläche** (Ausfallplan
   Fall 1 und Fall 4): `device lock`/`device unlock` sperrt ein Gerät über
   RustDesk-ID und UUID-Anfang mit denselben Regeln wie die Benutzer- und
@@ -29,6 +40,21 @@ AGPL-3.0-Kerne (RustDesk Client & Server) stehen in
 
 #### Konsole (`console/`, Apache-2.0)
 
+- **Ein gesperrtes Konto kam über die Weboberfläche nicht zurück**: ein Konto
+  ohne Passkey und ohne Domänen-SSO ließ sich sperren, dann aber weder
+  freischalten noch mit einem neuen Einrichtungswort versorgen — beide Knöpfe
+  zeigten nur ihren Grund. Die Weboberfläche kannte das offene
+  Einrichtungswort nicht als Weg zurück, obwohl die Prüfung im Hintergrund
+  es zählt. Jetzt ist ein gesperrtes Konto ohne jeden Zugang über
+  „Neues Einrichtungswort“ wieder freizuschalten; das Konto bleibt bis zur
+  Freischaltung gesperrt.
+- **Die Kommandozeile kannte die Rolle „Auditor“ nicht**: `person add … auditor`
+  wurde abgewiesen, obwohl die Benutzerseite genau diese Rolle anbietet. Die
+  CLI nimmt jetzt dieselben Rollen an wie die Seite.
+- **Die Weboberfläche wies auch ein Gerät einem Mandanten zu, das nicht
+  wartete**: der Aufruf der API setzte ein gesperrtes Gerät ungefragt wieder
+  frei, während die Kommandozeile das ablehnt. Die API weist jetzt wie die
+  CLI nur wartende Geräte zu.
 - **Freischalten ohne Sackgasse**: ein gesperrtes Konto ohne Schlüssel und
   SSO-Verknüpfung ließ sich weder über die Weboberfläche noch über die CLI
   wieder freischalten, obwohl die Meldung selbst zum Passkey-Reset riet — die

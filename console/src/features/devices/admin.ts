@@ -61,6 +61,20 @@ export async function addTenant(
   return { ledgerSeq: entry.seq, tenantId };
 }
 
+// The devices of a RustDesk ID: those whose UUID begins with the given prefix, and all of them. A state narrows
+// the first group; the second group stays every device of the ID, so that a refusal can say which state it found.
+// Ordered by UUID, so that the message names the beginnings always in the same order. Between brackets, to be copied
+// whole.
+async function devicesByPrefix(prisma: PrismaClient, rustdeskId: string, uuidPrefix: string, state?: string) {
+  const all = await prisma.device.findMany({ where: { rustdesk_id: rustdeskId }, orderBy: { device_uuid: 'asc' } });
+  return {
+    matching: all.filter(
+      (device) => device.device_uuid.startsWith(uuidPrefix) && (state === undefined || device.state === state),
+    ),
+    all,
+  };
+}
+
 export async function assignDevice(
   db: AdminDb,
   args: { rustdeskId: string; uuidPrefix: string; tenant: string },
@@ -68,11 +82,9 @@ export async function assignDevice(
   anchors: AnchorSource,
 ): Promise<{ ledgerSeq: bigint; device: DeviceRecord }> {
   const tenant = await findTenant(db.prisma, args.tenant);
-  // Ordered by UUID, so that the message names the beginnings always in the same order. Between brackets, to be copied whole.
-  const waiting = (await db.prisma.device.findMany({ where: { rustdesk_id: args.rustdeskId, state: 'pending' }, orderBy: { device_uuid: 'asc' } }))
-    .filter((device) => device.device_uuid.startsWith(args.uuidPrefix));
+  const { matching: waiting, all } = await devicesByPrefix(db.prisma, args.rustdeskId, args.uuidPrefix, 'pending');
   if (waiting.length === 0) {
-    const known = await db.prisma.device.findFirst({ where: { rustdesk_id: args.rustdeskId } });
+    const known = all[0];
     throw new AdminError(known
       ? `Das Gerät [${args.rustdeskId}] ist nicht wartend (Zustand „${known.state}“). Nur wartende Geräte lassen sich zuordnen.`
       : `Es gibt kein wartendes Gerät mit der RustDesk-ID [${args.rustdeskId}].`);
@@ -120,10 +132,9 @@ export async function setDeviceState(
   actor: Actor,
   anchors: AnchorSource,
 ): Promise<{ ledgerSeq: bigint; device: DeviceRecord }> {
-  const known = await db.prisma.device.findMany({ where: { rustdesk_id: args.rustdeskId }, orderBy: { device_uuid: 'asc' } });
-  const matching = known.filter((device) => device.device_uuid.startsWith(args.uuidPrefix));
+  const { matching, all } = await devicesByPrefix(db.prisma, args.rustdeskId, args.uuidPrefix);
   if (matching.length === 0) {
-    throw new AdminError(known.length === 0
+    throw new AdminError(all.length === 0
       ? `Es gibt kein Gerät mit der RustDesk-ID [${args.rustdeskId}].`
       : `Kein Gerät mit der RustDesk-ID [${args.rustdeskId}] beginnt mit diesem UUID-Anfang.`);
   }

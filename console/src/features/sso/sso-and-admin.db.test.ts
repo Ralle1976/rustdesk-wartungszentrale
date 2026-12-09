@@ -11,7 +11,8 @@ import { LoginLimits } from '../auth/limits';
 import { Refused } from '../auth/route';
 import { SSO_FLOW_COOKIE, type SignedIn } from '../auth/sessions';
 import { assignDeviceTenant, createCustomerTenant, listAdminDevices, updateDeviceState } from '../admin/devices';
-import { changeUserRole, changeUserState, inviteEnterpriseUser, listAdminUsers } from '../admin/users';
+import { listAdminUsers } from '../admin/users';
+import { changeUserRole, changeUserState, inviteEnterpriseUser, resetUserPasskeys } from '../admin/userActions';
 import { exportAuditLedger } from '../audit/export';
 import { checkAuditIntegrity, queryAuditLedger } from '../audit/service';
 import { parseGroupRoleMap } from './groupMapping';
@@ -234,6 +235,8 @@ it('adminAndAudit_fullLifecycleWritesImmutableLedgerAndAuditsExports', async () 
   });
 
   await assignDeviceTenant(ctx, meOwner, { deviceId: device.id, tenantId: tenantRes.tenant.id });
+  // A device that is not waiting keeps its state: assigning it again would unlock it behind the back of the operator.
+  await expect(assignDeviceTenant(ctx, meOwner, { deviceId: device.id, tenantId: tenantRes.tenant.id })).rejects.toBeInstanceOf(Refused);
   await updateDeviceState(ctx, meOwner, { deviceId: device.id, state: 'disabled' });
   await updateDeviceState(ctx, meOwner, { deviceId: device.id, state: 'active' });
 
@@ -247,6 +250,14 @@ it('adminAndAudit_fullLifecycleWritesImmutableLedgerAndAuditsExports', async () 
   await expect(changeUserRole(ctx, meOwner, { personId: invited.person.id, role: 'owner' })).rejects.toBeInstanceOf(Refused);
   await changeUserRole(ctx, meOwner, { personId: invited.person.id, role: 'technician' });
   await changeUserState(ctx, meOwner, { personId: invited.person.id, state: 'disabled' });
+
+  // A locked account without a key and without a domain link comes back with a new word: the word is the way back.
+  const locked = await inviteEnterpriseUser(ctx, meOwner, { name: 'Ohne Zugang', role: 'technician' });
+  await changeUserState(ctx, meOwner, { personId: locked.person.id, state: 'disabled' });
+  // The word of the invitation is gone with the lock: without a new word there is no way back.
+  await expect(changeUserState(ctx, meOwner, { personId: locked.person.id, state: 'active' })).rejects.toBeInstanceOf(Refused);
+  await resetUserPasskeys(ctx, meOwner, { personId: locked.person.id });
+  await changeUserState(ctx, meOwner, { personId: locked.person.id, state: 'active' });
 
   // Auditor can export CSV + JSON, technician cannot
   const meAuditor: SignedIn = { personId: invited.person.id, name: 'Audit Max', role: 'auditor', sessionId: 's-2', verifiedAt: null };

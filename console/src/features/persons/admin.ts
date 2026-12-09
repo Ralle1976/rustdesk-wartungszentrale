@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { ROLES, mayChange, type Role } from '../auth/keyrule';
+import { ALL_ROLES, mayChange, type AnyRole } from '../auth/keyrule';
 import { WORD_MS, hashSecret, newWord } from '../auth/secrets';
 import { AdminError, type AdminDb } from '../devices/admin';
 import { describeFailure } from '../../lib/failure';
@@ -42,14 +42,14 @@ export async function requireCarrier(db: AdminDb, carrier: Carrier): Promise<voi
 export async function carrierNamed(db: AdminDb, name: string, osUser: string): Promise<Carrier> {
   const person = await db.prisma.person.findUnique({ where: { name: name.trim() } });
   if (!person) throw new AdminError(`Es gibt keine Person mit dem Namen „${name.trim()}“.`);
-  const carrier: Carrier = { byId: person.id, by: person.name, byRole: person.role as Role, osUser, verifiedAt: null };
+  const carrier: Carrier = { byId: person.id, by: person.name, byRole: person.role as AnyRole, osUser, verifiedAt: null };
   await requireCarrier(db, carrier);
   return carrier;
 }
 
 // Makes a person without a key and a word for the setup page. The ledger entry comes first; fails the person, the
 // entry stays as the record of the attempt.
-async function invite(db: AdminDb, args: { name: string; role: Role }, kind: 'bootstrap' | 'invite', carrier: Carrier, anchors: AnchorSource, now: Date): Promise<Worded> {
+async function invite(db: AdminDb, args: { name: string; role: AnyRole }, kind: 'bootstrap' | 'invite', carrier: Carrier, anchors: AnchorSource, now: Date): Promise<Worded> {
   const id = randomUUID();
   const entry = await appendLedger(db.pool, {
     kind: 'ADMIN', payload: { type: 'person_add', person: { id, name: args.name, role: args.role }, ...actorOf(carrier) },
@@ -75,11 +75,14 @@ export async function bootstrapOwner(db: AdminDb, args: { name: string }, carrie
   return invite(db, { name, role: 'owner' }, 'bootstrap', carrier, anchors, now);
 }
 
-// A further person: admin, technician or observer. The owner comes from person bootstrap alone.
+// A further person: admin, technician, auditor or observer. The owner comes from person bootstrap alone.
 export async function addPerson(db: AdminDb, args: { name: string; role: string }, carrier: Carrier, anchors: AnchorSource, now = new Date()): Promise<Worded> {
   const name = cleanName(args.name);
-  const role = args.role.trim() as Role;
-  if (role === 'owner' || !ROLES.includes(role)) throw new AdminError('Die Rolle muss admin, technician oder observer sein. Den Eigentümer legt person bootstrap an.');
+  const role = args.role.trim() as AnyRole;
+  // The same roles as the users page offers, so that the command line is not the narrower way in.
+  if (role === 'owner' || !ALL_ROLES.includes(role)) {
+    throw new AdminError('Die Rolle muss admin, technician, auditor oder observer sein. Den Eigentümer legt person bootstrap an.');
+  }
   await requireCarrier(db, carrier);
   return invite(db, { name, role }, 'invite', carrier, anchors, now);
 }

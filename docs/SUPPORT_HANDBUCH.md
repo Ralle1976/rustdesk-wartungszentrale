@@ -32,9 +32,10 @@ Praxisleitfaden für Support-Mitarbeiter und Administratoren: Welches Paket beko
 3. Nach Beenden der Sitzung werden temporäre Startdateien sauber aufgeräumt.
 
 ### C. Nachweis & Audit prüfen
-1. Unter `/audit` nach Mandant, Gerät oder Zeitraum (MEZ/MESZ) filtern.
-2. Mit **„Integrität prüfen“** die komplette SHA-256-Kette gegen den externen Anker verifizieren.
-3. Monatsbericht bei Bedarf als CSV oder JSON exportieren (jeder Export wird selbst protokolliert).
+1. Unter `/sitzungen` stehen die Fernwartungs-Sitzungen: Gerät, Mandant, Zone, Beginn, Ende und Dauer. Filter nach RustDesk-ID, Zone und Zeitraum; von dort führt „Protokoll“ in das Audit-Log des Geräts.
+2. Unter `/audit` nach Mandant, Gerät oder Zeitraum (MEZ/MESZ) filtern.
+3. Mit **„Integrität prüfen“** die komplette SHA-256-Kette gegen den externen Anker verifizieren.
+4. Monatsbericht bei Bedarf als CSV oder JSON exportieren (jeder Export wird selbst protokolliert).
 
 ### D. Fernsteuerung über das 3D-VR-Steuerpult (`/steuerpult`)
 - Ab `1200 px` Viewport-Breite steht neben dem Bedienfeld der **WebXR-3D-Raum** mit deutscher QWERTZ-Tastatur, Trackpad und Monitorwahl bereit (benötigt `RUSTDESK_GATEWAY_URL=wss://...` für Live-Übertragung; ohne gesetztes Gateway läuft der Raum im sicheren Vorschau-/Protokollmodus).

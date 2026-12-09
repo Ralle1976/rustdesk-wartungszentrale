@@ -1,0 +1,136 @@
+/* The sessions page. The list has columns of its own, so the block layout of a phone is written here instead of
+   being taken from the sheets of the devices and users lists, which are tuned to their columns. */
+
+/* The page root takes no box: its children stay the direct items of the main area, so that the distance between the
+   head, the figures and the list is the one of every other page. */
+.page {
+  display: contents;
+}
+
+/* Identifiers, times and durations: one width per digit, so that a column stands still. */
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+/* The filter and the two buttons that belong to it stand together. */
+.filterForm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+/* The pager of the list: the page in the middle, the two ways to it beside it. */
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.85rem;
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 720px) {
+  /* Up to this width the list is no longer a table: every row becomes a block with label and value pairs, read
+     from top to bottom. */
+  .rows {
+    overflow: visible;
+    border: 0;
+    background: none;
+  }
+
+  .rows table {
+    display: block;
+  }
+
+  .rows thead {
+    display: none;
+  }
+
+  .rows tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  .rows tbody tr {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    gap: 0.45rem 0.85rem;
+    padding: 0.9rem 1rem;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+  }
+
+  .rows tbody td {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    padding: 0;
+    border: 0;
+  }
+
+  /* The cell that names the row has no label and takes the whole width. */
+  .rows tbody td:not([data-label]) {
+    display: block;
+  }
+
+  .rows tbody td[data-label]::before {
+    content: attr(data-label);
+    grid-column: 1;
+    grid-row: 1;
+    padding-top: 0.15em;
+    color: var(--text-secondary);
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .rows tbody td > * {
+    grid-column: 2;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* The label of a field or a button stands in the middle of the first 44px of the control, not over its top edge. */
+  .rows tbody td[data-label]:has(> select, > button, > .btn, > .inline-actions)::before {
+    display: flex;
+    align-items: center;
+    height: 2.75rem;
+    padding-top: 0;
+  }
+
+  /* The device stands in the first row of the block, its session number in the second. */
+  .rows tbody tr > td:nth-child(2) {
+    grid-row: 1;
+  }
+
+  .rows tbody tr > td:nth-child(1) {
+    grid-row: 2;
+  }
+
+  .rows tbody td.empty-state {
+    padding: 1rem 0;
+  }
+
+  /* Touch: no control of this page under 44px. */
+  .pager button {
+    min-height: 44px;
+  }
+}
+
+/* On the narrowest phones the label column leaves a date with time no room: the label stands above the value. */
+@media (max-width: 359px) {
+  .rows tbody tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rows tbody td > * {
+    grid-column: 1;
+  }
+}

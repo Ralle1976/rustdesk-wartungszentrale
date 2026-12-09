@@ -63,3 +63,7 @@ SHA256SUMS.txt
 
 # the pictures of the visual proof: every run of the E2E suite writes them anew
 /docs/qa_visual_proof/
+
+# the leftovers of a Playwright run: the traces of a failed test and the report
+test-results/
+playwright-report/

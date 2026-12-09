@@ -14,6 +14,7 @@ Dieses Repository liefert die **vollständige, selbstgehostete Verwaltungsschich
    - Implementiert die HTTP-Geräteschnittstellen des RustDesk-Clients (`/api/heartbeat`, `/api/sysinfo`, `/api/audit/conn`, `/api/audit/file`, `/api/audit/alarm`, `/api/herkunft`).
    - **Passkey-Anmeldung (WebAuthn) & OIDC Domain-SSO**, Mandantentrennung (`kunden` / `intern`), Rollenmodell (`owner`, `admin`, `technician`, `observer`).
    - **Manipulationssicher hash-verkettetes PostgreSQL-Audit-Ledger** (`ledger_entry`) mit externem Anker-Volume.
+   - **Fernwartungs-Verlauf (`/sitzungen`)**: die Sitzungen aus der Protokollkette im Browser — Sitzungs-Nr., Gerät, Mandant, Zone, Beginn, Ende und Dauer; der Nachweis einer Sitzung führt in das Audit-Log des Geräts.
    - **WebXR-3D-VR-Steuerpult (`/steuerpult`)** mit deutscher QWERTZ-Tastatur, Trackpad und RustDesk-Protokoll-Transport.
 2. **Gehärteter Self-Hosted Server-Stack ([deploy/rustdesk-server/](deploy/rustdesk-server/)):**
    - Baut `hbbs` / `hbbr` (`v1.1.16`) **aus dem öffentlichen Quellcode ohne Build-Time-Secret-Patches** (gegen das offizielle Docker-Hub-Image, das bei Build ein nicht einsehbares `COMMON_PATCH`-Secret einspielt), ergänzt um Zwei-Zonen-Trennung, automatisierte Key-Backups/Restore-Tests und Relay-Missbrauchs-Alarme.
@@ -29,7 +30,7 @@ Dieses Repository liefert die **vollständige, selbstgehostete Verwaltungsschich
 
 | Bestandteil | Status & Herkunft | Lizenz |
 | --- | --- | --- |
-| Konsole (`/geraete`, `/audit`, `/benutzer`, `/server`, `/steuerpult`), Geräte-API, Hash-Ledger, Passkey/OIDC-SSO | **Eigenentwicklung (`@Ralle1976`)** | Apache-2.0 (`LICENSE`) |
+| Konsole (`/geraete`, `/sitzungen`, `/audit`, `/benutzer`, `/server`, `/steuerpult`), Geräte-API, Hash-Ledger, Passkey/OIDC-SSO | **Eigenentwicklung (`@Ralle1976`)** | Apache-2.0 (`LICENSE`) |
 | Native Windows C++17 1-Klick-EXEs (`Wartung-Spontan.exe`, `Wartung-Festzugang-Setup.exe`, `wartung-pack.exe`) & Builder | **Eigenentwicklung (`@Ralle1976`)** | Apache-2.0 (`LICENSE`) |
 | Server-Wrapper (`build/`, `alerts/`, `backup-keys.sh`), Linux 1-Click, Mobile QR-Contract (`make-setup-qr.mjs`) | **Eigenentwicklung (`@Ralle1976`)** | Apache-2.0 (`LICENSE`) |
 | RustDesk Client (`v1.5.3` Desktop & Mobile) | **Unverändertes Upstream-Original** (kein Client-Code-Fork; Ansteuerung über offizielle Protokolle, CLI, Quick-Support-Schema & QR-Contract), SHA-256 geprüft | AGPL-3.0 (`THIRD_PARTY_LICENSES/`) |
@@ -126,7 +127,7 @@ npm --prefix console run build
 - **[`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md)** & **[`NOTICE`](NOTICE)** — Urheberschaft (`@Ralle1976`, Apache-2.0) & RustDesk AGPL-3.0
 
 ### Code & Deployment
-- [`console/`](console/) — Next.js Wartungszentrale (Pro-API `/api/*`, Passkeys/OIDC-SSO, Audit-Ledger, 3D-WebXR-VR-Steuerpult `/steuerpult`)
+- [`console/`](console/) — Next.js Wartungszentrale (Pro-API `/api/*`, Passkeys/OIDC-SSO, Audit-Ledger, Sitzungs-Verlauf `/sitzungen`, 3D-WebXR-VR-Steuerpult `/steuerpult`)
 - [`deploy/console-stack/`](deploy/console-stack/) — Produktions-Docker-Compose-Stack für die Konsole + PostgreSQL
 - [`deploy/rustdesk-server/`](deploy/rustdesk-server/) — From-Source-Docker-Stack für `hbbs` / `hbbr` (`1.1.16`), Key-Backups & Relay-Alarme
 - [`deploy/one-click-windows/`](deploy/one-click-windows/) — Native C++17 Win32 1-Klick-Installer (Variante 1 & Variante 2) + PE-Packer + CMake-Tests

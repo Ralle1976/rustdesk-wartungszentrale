@@ -4,9 +4,26 @@ import type { AuditFilterValues } from './auditLabels';
 // The list grows with every change: it is read a page at a time (limit and offset of /api/admin/audit).
 export const PAGE_SIZE = 25;
 
+// The filter of the address bar: a link from a device or a session brings its ID with it. A name that stands for
+// several values takes the first.
+export function auditFilterValues(params: Record<string, string | string[] | undefined>): AuditFilterValues {
+  const one = (name: keyof AuditFilterValues): string => {
+    const value = params[name];
+    return (Array.isArray(value) ? value[0] : value ?? '').trim();
+  };
+  return {
+    kind: one('kind'),
+    action: one('action'),
+    actor: one('actor'),
+    device: one('device'),
+    from: one('from'),
+    to: one('to'),
+    q: one('q'),
+  };
+}
+
 // The filter as /api/admin/audit and /api/admin/audit/export read it.
-export function toParams(filter: AuditFilterValues): URLSearchParams {
-  const params = new URLSearchParams();
+export function toParams(filter: AuditFilterValues): URLSearchParams {  const params = new URLSearchParams();
   if (filter.kind) params.set('kind', filter.kind);
   if (filter.action) params.set('action', filter.action);
   if (filter.actor.trim()) params.set('actor', filter.actor.trim());

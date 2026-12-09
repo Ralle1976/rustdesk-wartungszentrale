@@ -1,12 +1,12 @@
 import { requireFresh, requireSignedIn } from '../../../../features/auth/guard';
 import { Refused, handle, readJson, textField } from '../../../../features/auth/route';
+import { listAdminUsers } from '../../../../features/admin/users';
 import {
   changeUserRole,
   changeUserState,
   inviteEnterpriseUser,
-  listAdminUsers,
   resetUserPasskeys,
-} from '../../../../features/admin/users';
+} from '../../../../features/admin/userActions';
 
 export const dynamic = 'force-dynamic';
 
