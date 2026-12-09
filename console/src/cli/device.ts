@@ -1,4 +1,4 @@
-import { assignDevice, type AdminDb, type Actor } from '../features/devices/admin';
+import { assignDevice, setDeviceState, type AdminDb, type Actor } from '../features/devices/admin';
 import { onlineStatus, type OnlineStatus } from '../features/devices/status';
 import { listDevices } from '../features/devices/store';
 import type { AnchorSource } from '../features/ledger/ledger';
@@ -36,4 +36,24 @@ export async function deviceAssign(
 ): Promise<string> {
   const { ledgerSeq, device } = await assignDevice(db, command, actor, anchors);
   return `Gerät [${device.rustdesk_id}] ist dem Kunden ${command.tenant} zugeordnet (Zustand ${device.state}). Eintrag ${ledgerSeq} in der Protokollkette.`;
+}
+
+export async function deviceLock(
+  db: AdminDb,
+  command: { rustdeskId: string; uuidPrefix: string },
+  actor: Actor,
+  anchors: AnchorSource,
+): Promise<string> {
+  const { ledgerSeq, device } = await setDeviceState(db, { ...command, state: 'disabled' }, actor, anchors);
+  return `Gerät [${device.rustdesk_id}] ist gesperrt (Zustand disabled). Seine Meldungen nehmen die Endpunkte nicht mehr in die Kette auf. Eintrag ${ledgerSeq} in der Protokollkette.`;
+}
+
+export async function deviceUnlock(
+  db: AdminDb,
+  command: { rustdeskId: string; uuidPrefix: string },
+  actor: Actor,
+  anchors: AnchorSource,
+): Promise<string> {
+  const { ledgerSeq, device } = await setDeviceState(db, { ...command, state: 'active' }, actor, anchors);
+  return `Gerät [${device.rustdesk_id}] ist freigegeben (Zustand active). Seine Meldungen stehen wieder in der Kette. Eintrag ${ledgerSeq} in der Protokollkette.`;
 }

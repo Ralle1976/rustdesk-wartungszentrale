@@ -84,8 +84,21 @@ export async function addPerson(db: AdminDb, args: { name: string; role: string 
   return invite(db, { name, role }, 'invite', carrier, anchors, now);
 }
 
-// Switches a person off or on. Switching off lets the open words of the person expire, so that no word switches them
-// back on. The owner cannot be switched off.
+// Whether a person has a way back in: a key or an SSO link that counts, or a word that is still open. The lock lets
+// the open words expire, so a word that is still open on a locked person was issued after the lock, on purpose —
+// the way back the error message of a refused unlock names.
+async function waysBack(db: AdminDb, person: PersonRecord, now: Date): Promise<boolean> {
+  const [keys, links, words] = await Promise.all([
+    db.prisma.passkey.count({ where: { person_id: person.id, revoked_at: null } }),
+    db.prisma.sso_identity.count({ where: { person_id: person.id, revoked_at: null } }),
+    db.prisma.invitation.count({ where: { person_id: person.id, used_at: null, expires_at: { gt: now } } }),
+  ]);
+  return keys > 0 || links > 0 || (person.state === 'disabled' && words > 0);
+}
+
+// Switches a person off or on. Switching off ends the sessions, lets the open words of the person expire and leaves
+// the keys: the lock itself is reversible, the keys are the person's proof and stay until they are reset. The owner
+// cannot be switched off.
 export async function setPersonState(
   db: AdminDb,
   args: { personId: string; state: 'active' | 'disabled' },
@@ -99,14 +112,19 @@ export async function setPersonState(
   const person = toRecord(row);
   if (person.role === 'owner' && args.state === 'disabled') throw new AdminError('Den Eigentümer lässt sich nicht sperren. Der Weg zurück für den Eigentümer sind die Wiederherstellungscodes.');
   if (person.state === args.state) throw new AdminError(`„${person.name}“ ist bereits ${args.state === 'active' ? 'freigeschaltet' : 'gesperrt'}.`);
-  if (args.state === 'active' && (await db.prisma.passkey.count({ where: { person_id: person.id, ...unusedKeys } })) === 0) {
-    throw new AdminError(`„${person.name}“ hat keinen Passkey. Mit „Passkey zurücksetzen“ ein neues Einrichtungswort ausgeben und danach freischalten.`);
+  if (args.state === 'active' && !(await waysBack(db, person, now))) {
+    throw new AdminError(`„${person.name}“ hat keinen Passkey, keine SSO-Verknüpfung und kein offenes Einrichtungswort. Mit „Passkey zurücksetzen“ ein neues Wort ausgeben und dann freischalten.`);
   }
   await appendLedger(db.pool, {
     kind: 'ADMIN', payload: { type: args.state === 'active' ? 'person_enable' : 'person_disable', person: brief(person), ...actorOf(carrier) },
   }, anchors);
-  await db.prisma.person.update({ where: { id: person.id }, data: { state: args.state } });
-  if (args.state === 'disabled') await db.prisma.invitation.updateMany({ where: { person_id: person.id, used_at: null }, data: { expires_at: now } });
+  await db.prisma.$transaction([
+    db.prisma.person.update({ where: { id: person.id }, data: { state: args.state } }),
+    ...(args.state === 'disabled' ? [
+      db.prisma.invitation.updateMany({ where: { person_id: person.id, used_at: null }, data: { expires_at: now } }),
+      db.prisma.console_session.updateMany({ where: { person_id: person.id, ended_at: null }, data: { ended_at: now } }),
+    ] : []),
+  ]);
   return { ...person, state: args.state };
 }
 

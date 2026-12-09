@@ -28,6 +28,12 @@ Verbindliches Notfall-Handbuch für Betrieb und Support der **RustDesk Wartungsz
   docker compose run --rm cli npm run cli -- anchor create
   ```
   *(Schlägt fehl, falls die Datenbank auf einen Stand vor dem letzten externen Anker zurückgespielt wurde — so wird Manipulation oder Datenverlust sofort sichtbar.)*
+- **Aktionen ohne Weboberfläche (Datenbank läuft):** Gerät sperren oder freigeben, ohne auf die Konsole zu warten:
+  ```bash
+  docker compose run --rm cli npm run cli -- device lock <rustdeskId> --by <adminName> [--uuid <anfangDerUuid>]
+  docker compose run --rm cli npm run cli -- device unlock <rustdeskId> --by <adminName> [--uuid <anfangDerUuid>]
+  ```
+  Dieselben Wege gibt es für Personen (`person list`, `person lock`, `person unlock`, `person passkey-reset`, siehe Fall 4). Jede Aktion steht in der Protokollkette, getragen von der Person aus `--by` und dem Konto des Betriebssystems.
 
 ---
 
@@ -65,10 +71,10 @@ Verbindliches Notfall-Handbuch für Betrieb und Support der **RustDesk Wartungsz
 ### Passkey verloren (Eigentümer oder Admin)
 1. Bei Verdacht auf Diebstahl: Konto sofort durch einen anderen Admin unter `/benutzer` sperren lassen.
 2. Eigentümer (`owner`): Die Web-Wiederherstellung ist standardmäßig geschlossen (`ALLOW_WEB_RECOVERY=0` → `/wiederherstellung` antwortet mit 404). Kurzzeitig freischalten: per SSH in `deploy/console-stack/.env` `ALLOW_WEB_RECOVERY=1` setzen und die Konsole neu starten. Dann einen der beim Bootstrap gesicherten Einmal-Wiederherstellungscodes unter `/wiederherstellung` eingeben, sofort einen neuen Passkey unter `/einrichtung` registrieren und danach den Wert wieder auf `0` schließen.
-3. Andere Rollen (`admin`, `technician`, `observer`): Ein Admin setzt die Passkeys unter `/benutzer` zurück und händigt ein neues 15-Minuten-Einrichtungswort aus.
+3. Andere Rollen (`admin`, `technician`, `observer`): Ein Admin setzt die Passkeys unter `/benutzer` zurück und händigt ein neues 15-Minuten-Einrichtungswort aus. Ohne Weboberfläche per CLI: `person passkey-reset <name> --by <adminName>` druckt das neue Wort, danach `person unlock <name> --by <adminName>`.
 
 ### Mitarbeiter-Austritt (Checkliste)
-1. Konto unter `/benutzer` sofort sperren (`state = disabled` — bei OIDC Domain-SSO zusätzlich AD/Entra-Gruppe entziehen).
+1. Konto sofort sperren — über `/benutzer` oder, wenn die Konsole ausfällt, per CLI: `npm run cli -- person lock <name> --by <adminName>` (bei OIDC Domain-SSO zusätzlich AD/Entra-Gruppe entziehen).
 2. Liste der betroffenen Mandanten und genutzten Server-Zugänge im Audit-Log (`/audit`) prüfen.
 3. Geräte-Passwörter von Servern (`Variante 2b`), auf denen die Person Vollzugriff hatte, rotieren.
 

@@ -110,3 +110,55 @@ export async function assignDevice(
     },
   };
 }
+
+// Locks a device or gives it back, the same rules as on the devices page, carried by the command line. A locked
+// device stays known, but its reports no longer reach the chain (endpoints.ts asks the state before every append).
+// Giving it back needs a customer: no device without one goes active again.
+export async function setDeviceState(
+  db: AdminDb,
+  args: { rustdeskId: string; uuidPrefix: string; state: 'active' | 'disabled' },
+  actor: Actor,
+  anchors: AnchorSource,
+): Promise<{ ledgerSeq: bigint; device: DeviceRecord }> {
+  const known = await db.prisma.device.findMany({ where: { rustdesk_id: args.rustdeskId }, orderBy: { device_uuid: 'asc' } });
+  const matching = known.filter((device) => device.device_uuid.startsWith(args.uuidPrefix));
+  if (matching.length === 0) {
+    throw new AdminError(known.length === 0
+      ? `Es gibt kein Gerät mit der RustDesk-ID [${args.rustdeskId}].`
+      : `Kein Gerät mit der RustDesk-ID [${args.rustdeskId}] beginnt mit diesem UUID-Anfang.`);
+  }
+  if (matching.length > 1) {
+    const uuids = matching.map((device) => `[${device.device_uuid.slice(0, 12)}]`).join(', ');
+    throw new AdminError(`Die RustDesk-ID [${args.rustdeskId}] nennt ${matching.length} Geräte (${uuids}). Den Anfang der UUID mit --uuid angeben.`);
+  }
+  const device = matching[0];
+  if (device.state === args.state) {
+    throw new AdminError(`Das Gerät [${device.rustdesk_id}] ist bereits ${args.state === 'active' ? 'freigegeben' : 'gesperrt'}.`);
+  }
+  if (args.state === 'active' && !device.tenant_id) {
+    throw new AdminError(`Das Gerät [${device.rustdesk_id}] gehört keinem Kunden. Erst zuordnen, dann freigeben.`);
+  }
+  const entry = await appendLedger(db.pool, {
+    kind: 'ADMIN',
+    payload: {
+      type: args.state === 'active' ? 'device_enable' : 'device_disable',
+      device: { id: device.id, rustdesk_id: device.rustdesk_id, device_uuid: device.device_uuid, zone: device.zone },
+      previous_state: device.state,
+      by: actor.by,
+      os_user: actor.osUser,
+    },
+  }, anchors);
+  // Still in its old state: a second admin may have changed the device between the lookup and this line.
+  const changed = await db.prisma.device.updateMany({
+    where: { id: device.id, state: device.state },
+    data: { state: args.state },
+  });
+  if (changed.count !== 1) throw new AdminError(`Das Gerät wurde zwischenzeitlich anders verändert. Der Versuch steht in der Kette als Eintrag ${entry.seq}.`);
+  return {
+    ledgerSeq: entry.seq,
+    device: {
+      id: device.id, rustdesk_id: device.rustdesk_id, device_uuid: device.device_uuid, zone: device.zone as Zone, state: args.state,
+      tenant_id: device.tenant_id, address_tag_last: device.address_tag_last, addressChanged: false,
+    },
+  };
+}

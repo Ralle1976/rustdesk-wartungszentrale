@@ -10,6 +10,36 @@ AGPL-3.0-Kerne (RustDesk Client & Server) stehen in
 
 ---
 
+## [Unreleased]
+
+### Hinzugefügt
+
+#### Konsole (`console/`, Apache-2.0)
+
+- **Notfall-CLI: Konto- und Gerätesperre ohne Weboberfläche** (Ausfallplan
+  Fall 1 und Fall 4): `device lock`/`device unlock` sperrt ein Gerät über
+  RustDesk-ID und UUID-Anfang mit denselben Regeln wie die Benutzer- und
+  Geräteseiten; `person list` zeigt Rollen, Zustand, Schlüsselzahl und
+  Wiederherstellungs-Codes; `person lock`/`person unlock`/`person
+  passkey-reset` spiegeln die Aktionen unter `/benutzer`. Jede Aktion trägt
+  `--by` und das Konto des Betriebssystems in die Protokollkette; die Hilfe
+  (`npm run cli` ohne Aufruf) nennt die Wege für den Ausfallplan.
+
+### Behoben
+
+#### Konsole (`console/`, Apache-2.0)
+
+- **Freischalten ohne Sackgasse**: ein gesperrtes Konto ohne Schlüssel und
+  SSO-Verknüpfung ließ sich weder über die Weboberfläche noch über die CLI
+  wieder freischalten, obwohl die Meldung selbst zum Passkey-Reset riet — die
+  Freischalt-Prüfung zählte das offene Einrichtungswort nicht mit, das der
+  Reset ausstellt. Ein solches Wort kann auf einer gesperrten Person nur nach
+  der Sperrung entstanden sein (die Sperre lässt offene Worte verfallen) und
+  zählt jetzt als Weg zurück. Weboberfläche und CLI teilen sich dieselbe
+  Regel; die Sperre selbst ändert sich nicht.
+
+---
+
 ## [1.0.1] – 2026-12-08
 
 Nachziehender Feinschliff der Konsole gegen die Befundliste des visuellen Gates

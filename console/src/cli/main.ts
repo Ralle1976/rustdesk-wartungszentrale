@@ -8,18 +8,24 @@ import { nameProblem } from '../features/persons/admin';
 import { describeFailure } from '../lib/failure';
 import { anchorCreate } from './anchor';
 import { connectionList } from './connection';
-import { deviceAssign, deviceList } from './device';
-import { personAdd, personBootstrap } from './person';
+import { deviceAssign, deviceList, deviceLock, deviceUnlock } from './device';
+import { personAdd, personBootstrap, personList, personLock, personPasskeyReset, personUnlock } from './person';
 import { tenantAdd } from './tenant';
 
 type Command =
   | { name: 'device_list' }
   | { name: 'device_assign'; rustdeskId: string; uuidPrefix: string; tenant: string; by: string }
+  | { name: 'device_lock'; rustdeskId: string; uuidPrefix: string; by: string }
+  | { name: 'device_unlock'; rustdeskId: string; uuidPrefix: string; by: string }
   | { name: 'tenant_add'; tenantName: string; kind: TenantKind; status: string; by: string }
   | { name: 'connection_list'; rustdeskId: string; limit: number; page: number }
   | { name: 'anchor_create' }
   | { name: 'person_bootstrap'; personName: string }
-  | { name: 'person_add'; personName: string; role: string; by: string };
+  | { name: 'person_add'; personName: string; role: string; by: string }
+  | { name: 'person_list' }
+  | { name: 'person_lock'; personName: string; by: string }
+  | { name: 'person_unlock'; personName: string; by: string }
+  | { name: 'person_passkey_reset'; personName: string; by: string };
 
 // Every option a command may know. Which ones a command takes says its case in readCommand.
 const OPTIONS = {
@@ -33,19 +39,26 @@ export class UsageError extends Error {}
 const USAGE = `Aufruf:
   npm run cli -- device list
   npm run cli -- device assign <rustdeskId> <tenant> --by <name> [--uuid <anfangDerUuid>]
+  npm run cli -- device lock <rustdeskId> --by <name> [--uuid <anfangDerUuid>]
+  npm run cli -- device unlock <rustdeskId> --by <name> [--uuid <anfangDerUuid>]
   npm run cli -- tenant add <name> --kind customer --by <name> [--status <text>]
   npm run cli -- connection list [--device <rustdeskId>] [--limit <zahl>] [--page <zahl>]
   npm run cli -- anchor create
   npm run cli -- person bootstrap --name <name>
   npm run cli -- person add <name> <role> --by <name>
+  npm run cli -- person list
+  npm run cli -- person lock <name> --by <name>
+  npm run cli -- person unlock <name> --by <name>
+  npm run cli -- person passkey-reset <name> --by <name>
 
 <tenant> ist der Name oder die Kennung eines Kunden. --by nennt, wer die Änderung trägt (1 bis 100 Zeichen, keine
-Steuerzeichen); der Name und das Konto des Betriebssystems stehen in der Protokollkette. --uuid unterscheidet wartende Geräte mit derselben RustDesk-ID.
+Steuerzeichen); der Name und das Konto des Betriebssystems stehen in der Protokollkette. --uuid unterscheidet Geräte mit derselben RustDesk-ID.
 Einen internen Kunden gibt es genau einmal, die Migration hat ihn angelegt. connection list zeigt 100 Zeilen je
 Seite, höchstens 1000. anchor create prüft zuerst die ganze Kette und hängt dann ihren aktuellen Kopf an die Datei
 des Kettenstands. person bootstrap legt den Eigentümer an, einmalig; person add eine weitere Person (admin,
 technician oder observer), getragen von der Person aus --by. Beide drucken ein Einrichtungswort, das 15 Minuten
-gilt und einmal auf /einrichtung eingegeben wird.`;
+gilt und einmal auf /einrichtung eingegeben wird. device lock und person lock gelten auch, wenn die Weboberfläche
+ausgefallen ist (Ausfallplan, Fall 1 und Fall 4); person unlock braucht einen Passkey, device unlock einen Kunden.`;
 
 // The message of parseArgs is English and has changed between versions of Node. Only the option is taken from it.
 function describeParseError(error: unknown): string {
@@ -102,6 +115,14 @@ function readCommand(argv: string[]): Command {
       allow('by', 'uuid');
       needs(2);
       return { name: 'device_assign', rustdeskId: positional[0], uuidPrefix: values.uuid ?? '', tenant: positional[1], by: by() };
+    case 'device lock':
+    case 'device unlock':
+      allow('by', 'uuid');
+      needs(1);
+      return {
+        name: call === 'device lock' ? 'device_lock' : 'device_unlock',
+        rustdeskId: positional[0], uuidPrefix: values.uuid ?? '', by: by(),
+      };
     case 'tenant add': {
       allow('kind', 'status', 'by');
       needs(1);
@@ -128,6 +149,19 @@ function readCommand(argv: string[]): Command {
       allow('by');
       needs(2);
       return { name: 'person_add', personName: positional[0], role: positional[1], by: by() };
+    case 'person list':
+      allow();
+      needs(0);
+      return { name: 'person_list' };
+    case 'person lock':
+    case 'person unlock':
+    case 'person passkey-reset':
+      allow('by');
+      needs(1);
+      return {
+        name: call === 'person lock' ? 'person_lock' : call === 'person unlock' ? 'person_unlock' : 'person_passkey_reset',
+        personName: positional[0], by: by(),
+      };
   }
   throw new UsageError(argv.length === 0 ? 'Kein Aufruf' : `Unbekannter Aufruf: ${argv.join(' ')}`);
 }
@@ -150,6 +184,12 @@ async function main(argv: string[]): Promise<number> {
       case 'device_assign':
         console.log(await deviceAssign(db, command, actor, anchors));
         break;
+      case 'device_lock':
+        console.log(await deviceLock(db, command, actor, anchors));
+        break;
+      case 'device_unlock':
+        console.log(await deviceUnlock(db, command, actor, anchors));
+        break;
       case 'tenant_add':
         console.log(await tenantAdd(db, command, actor, anchors));
         break;
@@ -164,6 +204,18 @@ async function main(argv: string[]): Promise<number> {
         break;
       case 'person_add':
         console.log(await personAdd(db, command, anchors));
+        break;
+      case 'person_list':
+        console.log(await personList(db));
+        break;
+      case 'person_lock':
+        console.log(await personLock(db, command, anchors));
+        break;
+      case 'person_unlock':
+        console.log(await personUnlock(db, command, anchors));
+        break;
+      case 'person_passkey_reset':
+        console.log(await personPasskeyReset(db, command, anchors));
         break;
     }
   } finally {

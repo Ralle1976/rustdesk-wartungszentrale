@@ -261,13 +261,16 @@ export async function changeUserState(
   }
 
   if (args.state === 'active') {
-    const [keyCount, ssoCount] = await Promise.all([
+    const [keyCount, ssoCount, wordCount] = await Promise.all([
       ctx.prisma.passkey.count({ where: { person_id: person.id, revoked_at: null } }),
       ctx.prisma.sso_identity.count({ where: { person_id: person.id, revoked_at: null } }),
+      // A word that is still open on a locked person was issued after the lock, on purpose: the lock lets the open
+      // words expire. It is the way back that the refusal of a person without key and link names.
+      ctx.prisma.invitation.count({ where: { person_id: person.id, used_at: null, expires_at: { gt: now } } }),
     ]);
-    if (keyCount === 0 && ssoCount === 0) {
+    if (keyCount === 0 && ssoCount === 0 && !(person.state === 'disabled' && wordCount > 0)) {
       throw new Refused(
-        `„${person.name}“ besitzt weder einen aktiven Passkey noch eine aktive SSO-Verknüpfung. Bitte zuerst Passkey zurücksetzen/einrichten.`,
+        `„${person.name}“ besitzt weder einen aktiven Passkey noch eine aktive SSO-Verknüpfung und hat kein offenes Einrichtungswort. Mit „Passkey zurücksetzen“ ein neues Wort ausgeben und dann freischalten.`,
       );
     }
   }
