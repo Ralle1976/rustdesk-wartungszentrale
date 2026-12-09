@@ -156,6 +156,23 @@ describe('view verbindung', () => {
     expect(await verifyLedger(pool)).toMatchObject({ ok: true });
   });
 
+  it('view_holdsTheFilterInTheOrderOfItsPartition', async () => {
+    // The read of one device is the path an operator takes; without this index it walks every connection report of
+    // the chain. The definition is asserted, not a plan: the planner may take another index when the table is small.
+    const { rows } = await owner.query<{ definition: string }>(
+      `SELECT indexdef AS definition FROM pg_indexes
+       WHERE schemaname = 'public' AND indexname = 'ledger_entry_connection_ordnung'`);
+    expect(rows).toHaveLength(1);
+    // The column list in the order of the window partition, the chain number last: an exchanged part or a missing
+    // seq would leave the window sorting again and the measured gain gone. The parentheses are PostgreSQL's print.
+    expect(rows[0].definition).toContain(
+      "((((nutzlast -> 'reported'::text) ->> 'id'::text)), " +
+      "(((nutzlast -> 'reported'::text) ->> 'uuid'::text)), " +
+      "(((nutzlast -> 'reported'::text) ->> 'conn_id'::text)), " +
+      "(((nutzlast -> 'observed'::text) ->> 'zone'::text)), seq)");
+    expect(rows[0].definition).toContain("WHERE ((art = 'SESSION'::text) AND ((nutzlast ->> 'type'::text) = 'connection'::text))");
+  });
+
   it('listConnections_readsInPages', async () => {
     for (const conn of ['853', '854', '855']) await report('new', `n${conn}`, { conn });
     const first = await listConnections(pool, { limit: 2 });
