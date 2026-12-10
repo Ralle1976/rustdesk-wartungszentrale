@@ -238,21 +238,27 @@ Regeln:
 | Entdopplung | Zuerst wird **jeder** Eintrag von `deviceIds` auf UUID-Form geprüft (`UUID_RE` in `admin/devices.ts:10` gilt für jede Schreibweise). Ein Eintrag ohne diese Form — auch einer, der keine Zeichenkette ist — wird an seiner Position das Ergebnis `invalid` und nimmt an der Entdopplung nicht teil. Die übrigen Einträge werden in Kleinbuchstaben gesetzt, dann werden Wiederholungen entfernt; die erste Position bleibt. Die Datenbank erhält die klein geschriebene ID. |
 | Reihenfolge | Verarbeitung in der Reihenfolge der Anfrage; die Antwort führt die Ergebnisse in derselben Reihenfolge — je Nennung ohne UUID-Form und je eindeutiger ID ein Ergebnis, Wiederholungen entfallen. |
 | Antwort | `200` auch bei Teilfehlern; `batchId`, `summary {requested, unique, assigned, refused, conflict, ledgerFailed, updateFailed, notAttempted}` und `results[]`. |
-| Ergebnis je Gerät | `status`: `assigned`, `refused`, `conflict`, `not_found`, `invalid`, `ledger_failed`, `update_failed`, `not_attempted`; dazu `deviceId`, optional `rustdeskId`, `reason` (Code + deutscher Satz), `ledgerSeq` bei jedem Gerät mit Eintrag. |
+| Ergebnis je Gerät | `status`: `assigned`, `refused`, `conflict`, `not_found`, `invalid`, `ledger_failed`, `update_failed`, `not_attempted`; dazu `deviceId`, optional `rustdeskId` und `reason` (Code + deutscher Satz). `reason` steht bei jedem Ergebnis außer `assigned` — auch bei `not_attempted` (§3.1.3, „Grundcodes je Ergebnis“). `ledgerSeq` steht bei jedem Gerät mit **bestätigtem** Eintrag. |
 | Fehler vor dem ersten Gerät | `400`/`401`/`403`/`404`; es entsteht **kein** Eintrag. |
-| Fehler **nach** Beginn der Verarbeitung | Die Route antwortet **immer** `200` und vergibt für jedes Gerät ein Ergebnis; kein `500`, kein Abreißen. Scheitert das Lesen eines Geräts an der Datenbank, enden dieses und die übrigen Geräte als `not_attempted` mit Grund `database` (Abbruch, fail-closed). |
+| Fehler **nach** Beginn der Verarbeitung | Die Route antwortet **immer** `200` und vergibt für jedes Gerät ein Ergebnis; kein `500`, kein Abreißen. Scheitert das Lesen eines Geräts an der Datenbank, enden dieses und die übrigen Geräte als `not_attempted` mit Grund `database` (Abbruch, fail-closed). Jeder Fehler beim Ledger-Anhang beendet den Batch (§3.1.3, Nachlese-Regel); ein **bestätigtes** Einzelproblem der Gerätezeile lässt die übrigen Geräte weiterlaufen (§3.1.5). |
 
 **Zählung der Zusammenfassung:** `requested` ist die Länge des Anfragefeldes,
 `unique` die Zahl der Ergebnisse — die Nennungen ohne UUID-Form plus die IDs
 nach der Entdopplung. `assigned` zählt `assigned`; `refused` zählt `refused`,
 `not_found` und `invalid` (kein Eintrag entstanden); `conflict` zählt
 `conflict` (Eintrag als Versuch entstanden, Update ohne Wirkung);
-`ledgerFailed` zählt `ledger_failed` (**kein** Eintrag entstanden);
+`ledgerFailed` zählt `ledger_failed` (**kein bestätigter** Eintrag: entweder
+sicher keiner, oder der Nachweis konnte nicht gelesen werden);
 `updateFailed` zählt `update_failed` (Eintrag als Versuch entstanden);
 `notAttempted` zählt `not_attempted`. Damit gilt
 
 - `assigned + refused + conflict + ledgerFailed + updateFailed + notAttempted = unique`
 - `assigned + conflict + updateFailed` = Zahl der Einträge dieses Batches in der Kette.
+
+Eine Ausnahme nennt §3.1.3: Verliert die Route die Bestätigung eines Anhangs
+und kann die Kette nicht nachlesen, steht möglicherweise ein Eintrag mehr in
+der Kette, als die Formel zählt. Die Antwort sagt das mit dem Grund
+`LEDGER_UNCONFIRMED` und liefert den Link ins Audit-Log (§3.1.6).
 
 Warum drei Zähler getrennt stehen: Ein Eintrag in der Kette entsteht für
 `assigned`, `conflict` und `updateFailed` — für `ledgerFailed` nicht, obwohl
@@ -284,25 +290,42 @@ Vertrags und der Abnahme.
    die 1-basierte Position des Ergebnisses in `results[]`, `size` die Zahl der
    Ergebnisse (`unique`).
    Der Eintrag läuft in **eigener Transaktion** (`appendLedger`), wie jeder
-   andere Eintrag. Schlägt er fehl, ist das ein Kettenfehler → `ledger_failed`
-   für dieses Gerät, **Abbruch** der restlichen Geräte als `not_attempted`
-   (fail-closed; die Kette ist die Quelle der Wahrheit, ein unklarer
-   Kettenzustand darf nicht weiter beschrieben werden). Die Grundcodes stehen
-   unter der Liste.
+   andere Eintrag. Wirft er, gilt die **Nachlese-Regel**: Die Kette wird
+   einmal nach einem Eintrag mit dieser `batch.id` und diesem `index`
+   durchsucht.
+   - Kein Eintrag: Nichts ist geschrieben. Ergebnis `ledger_failed` mit dem
+     Grundcode der Ursache (Tabelle unten), **Abbruch**.
+   - Eintrag gefunden: Die Bestätigung des `COMMIT` ist auf dem Weg verloren
+     worden. Das Gerät bleibt unverändert; Ergebnis `update_failed` mit dem
+     Grund `LEDGER_UNCONFIRMED`, **ebenfalls Abbruch** — die Ursache ist
+     unbekannt, und eine Kette mit unklarer Schreiblage wird nicht weiter
+     beschrieben.
+   - Nachlesen scheitert: Ergebnis `ledger_failed` mit dem Grund
+     `LEDGER_UNCONFIRMED`, **Abbruch**.
+   In allen drei Fällen enden die übrigen Geräte als `not_attempted` mit
+   demselben Grundcode (fail-closed; die Kette ist die Quelle der Wahrheit).
 6. **Bedingtes Update** `updateMany({ where: { id, state: 'pending' }, data: { tenant_id, state: 'active' } })`.
    - `count = 1` → `assigned` mit `ledgerSeq`.
    - `count = 0` → `conflict`: ein zweiter Bediener war schneller. Der Eintrag
      bleibt als **Versuch** in der Kette; das Gerät bleibt, wie es ist.
+   - Wirft das Update, wird die Gerätezeile **einmal** nachgelesen. Ist sie
+     `active` und beim Zielmandanten, hat das Update gegriffen und nur seine
+     Bestätigung ging verloren: `assigned` mit `ledgerSeq`. Sonst
+     `update_failed` mit dem Grund `UPDATE_FAILED`; der Eintrag bleibt als
+     Versuch, das Gerät bleibt, wie es ist. Scheitert das Nachlesen:
+     `update_failed` mit dem Grund `UPDATE_UNCONFIRMED` und Abbruch — der Rest
+     endet als `not_attempted` mit diesem Code.
 7. **Weiter** mit dem nächsten Gerät. Nach Beginn der Verarbeitung verlässt
    keine Ausnahme die Schleife mehr: Jeder Fehler wird Ergebnis eines Geräts
    (§3.1.2). Eine unerwartete Ausnahme wird nach dem Stand des Geräts
    eingeordnet — ohne eigenen Eintrag `not_attempted`, mit schon geschriebenem
-   Eintrag `update_failed`, beides mit Grund `internal`; die restlichen Geräte
-   enden als `not_attempted`. So bleibt die Zählformel der Zusammenfassung
+   Eintrag wie in Schritt 6 nachgelesen (`assigned` oder `update_failed`),
+   beides mit dem Grund `internal`; die restlichen Geräte enden als
+   `not_attempted` mit `internal`. So bleibt die Zählformel der Zusammenfassung
    auch im Fehlerfall richtig (§3.1.2).
 
 **Grundcodes eines Kettenfehlers:** `ledger_failed` trägt einen Grundcode. Vier
-der sechs Codes sind die Alarme, die `alarmOf`
+der sieben Codes sind die Alarme, die `alarmOf`
 (`console/src/features/ledger/alarms.ts:33`) aus den Fehlern der Kette gewinnt;
 `LEDGER_BUSY` und `LEDGER_UNAVAILABLE` sind neu und kein Alarm.
 
@@ -314,15 +337,30 @@ der sechs Codes sind die Alarme, die `alarmOf`
 | `AnchorMissingError` | `LEDGER_ANCHOR_MISSING` | Es gibt keinen Anker für die Kette. Bitte prüfen. | ja |
 | `AnchorSourceTimeoutError` | `LEDGER_ANCHOR_TIMEOUT` | Die Ankerquelle antwortet nicht. Bitte wiederholen. | ja |
 | `AnchorViolationError` | `LEDGER_ANCHOR_VIOLATION` | Die Kette passt nicht zum Anker. Bitte prüfen. | ja |
+| Bestätigung eines Anhangs verloren, Nachlesen der Kette scheitert | `LEDGER_UNCONFIRMED` | Der Nachweis konnte nicht bestätigt werden. Bitte prüfen Sie das Audit-Log. | nein |
 
-Alle sechs brechen den Batch ab. Drei laden zur Wiederholung ein
+Alle sieben brechen den Batch ab. Drei laden zur Wiederholung ein
 (`LEDGER_BUSY`, `LEDGER_UNAVAILABLE`, `LEDGER_ANCHOR_TIMEOUT`); vier tragen
 einen Alarm, der wie jeder Alarm der Kette im Log der Anwendung steht. Ein
-anderer `LedgerAlarm` trägt den Code seines Alarms. **Die Kette trägt keinen
-Grundcode:** Das Anketten des betroffenen Geräts scheitert, also entsteht kein
-Eintrag, und der Eintrag des vorherigen Geräts gehört einem anderen Versuch.
-Die Grundcodes stehen nur in der Antwort (`results[].reason`) und im Log der
-Anwendung (mit `batchId`, ohne Gerätedaten, §7).
+anderer `LedgerAlarm` trägt den Code seines Alarms. `LEDGER_UNCONFIRMED` ist
+keins von beiden: Er lädt nicht zur Wiederholung ein, sondern zur Prüfung.
+**Die Kette trägt keinen Grundcode.** Die Grundcodes stehen nur in der Antwort
+(`results[].reason`) und im Log der Anwendung (mit `batchId`, ohne
+Gerätedaten, §7). Steht nach der Nachlese-Regel ein Eintrag ohne Bestätigung
+in der Kette, trägt er genau die Payload von §3.1.4; warum er ohne Bestätigung
+blieb, weiß nur die Antwort.
+
+**Grundcodes je Ergebnis** (`results[].reason`; Pflicht außer bei `assigned`):
+
+| Ergebnis | Grundcodes |
+| --- | --- |
+| `refused` | `state` (mit dem gefundenen Zustand), `zone` |
+| `not_found` | `not_found` |
+| `invalid` | `invalid` |
+| `conflict` | `conflict` |
+| `update_failed` | `UPDATE_FAILED`, `UPDATE_UNCONFIRMED`, `internal` |
+| `ledger_failed` | die sieben Codes der Tabelle oben, `internal` |
+| `not_attempted` | der Code, der den Batch beendet hat; `database` (Lesen des Geräts scheiterte); `internal` |
 
 **Transaktions-Semantik (ehrlich):** Je Gerät gibt es eine eigene
 Ledger-Transaktion und danach ein bedingtes Update. Eintrag und Gerätezeile
@@ -367,11 +405,17 @@ Teilfehler verhindert nicht die übrigen Geräte.
   "previous_tenant_id": null,
   "batch": { "id": "<uuid>", "index": 1, "size": 3 },
   "by": "<Anzeigename>",
-  "by_role": "admin"
+  "by_id": "<uuid>",
+  "by_role": "admin",
+  "os_user": null,
+  "verified_at": "<ISO-Zeitstempel der Passkey-Bestätigung>"
 }
 ```
 
 - **Keine** IP, kein Peer-Name, kein Dateiname, kein Token, keine E-Mail.
+- Die fünf Akteursfelder sind unverändert die von `actorOf`
+  (`console/src/features/persons/entry.ts:28–34`). `os_user` ist im Webweg
+  `null`, im Kommandozeilenweg das Konto.
 - `batch.id` gruppiert die Einträge einer Anfrage. Die Audit-Seite bekommt in
   Wave 6 den exakten Filter „Sammelzuordnung“ (`nutzlast->'batch'->>'id' = <id>`);
   die Antwort der Route nennt `batchId`, die Oberfläche verlinkt darauf. Keine Migration.
@@ -392,19 +436,33 @@ Teilfehler verhindert nicht die übrigen Geräte.
 Das ist eindeutig, weil ein Gerät genau einmal aus `pending` herausführt und
 nicht zurückkehren kann (§1.1). Die Auflösung ist eine reine Funktion
 (`features/devices/assignEffect.ts`); Audit-Liste, Audit-Export und Detailseite
-nutzen nur sie:
+nutzen nur sie: `assignEffect(entry, device, attempts)`.
+
+- `entry`: der Eintrag (`device.id`, `tenant.id`).
+- `device`: die Gerätezeile zum Lesezeitpunkt (`state`, `tenant_id`).
+- `attempts`: die Zahl der `device_assign`-Einträge mit derselben
+  `device.id` und demselben `tenant.id` in der ganzen Kette, diesen Eintrag
+  eingeschlossen. Die Zählung ist notwendig: Steht das Gerät beim Mandanten,
+  ist nur der **einzige** Versuch als wirksam belegbar; bei mehreren lässt sich
+  an der Zeile nicht erkennen, welcher von ihnen die Änderung bewirkt hat.
 
 | Befund an der Gerätezeile | Ergebnis | Zusatzzeile |
 | --- | --- | --- |
 | Gerät wartet noch (`state = 'pending'`) | Versuch ohne Wirkung | „nicht wirksam – Gerät wartet noch“ |
 | Gerät gehört einem anderen Mandanten | Versuch ohne Wirkung | „nicht wirksam – Gerät gehört inzwischen einem anderen Mandanten“ |
-| Gerät gehört diesem Mandanten, und es ist der einzige solche Eintrag | wirksam | „wirksam“ |
-| Gerät gehört diesem Mandanten, mehrere Einträge nennen ihn | nicht belegbar | „einer von n Versuchen mit demselben Mandanten; welcher gewirkt hat, ist nicht belegbar“ |
+| Gerät gehört diesem Mandanten, `attempts = 1` | wirksam | „wirksam“ |
+| Gerät gehört diesem Mandanten, `attempts > 1` | nicht belegbar | „einer von n Versuchen mit demselben Mandanten; welcher gewirkt hat, ist nicht belegbar“ (n = `attempts`) |
 
 Die Regel gilt auch für Einträge vor Wave 6. Sie gilt **nicht** für Sperren und
 Freigeben: Dort sind die Zustände zyklisch, ein verlorener Versuch bleibt ohne
 Zusatzzeile (§3.2.5). Die Leser laden die Gerätezeilen der betroffenen Einträge
-mit (eine Abfrage für alle); die Kette wird dafür nicht verändert.
+mit (eine Abfrage für alle) und zählen die Versuche in **einer gruppierten
+Abfrage je Seite** — über alle Einträge der geladenen Geräte, ohne `LIMIT`,
+ohne `OFFSET`. Es gibt keinen Index auf Payload-Feldern: Diese Abfrage liest
+die Kette, ihr Aufwand wächst mit jeder Sitzung. Sie gehört deshalb zur
+Messung an der langen Kette (AT-W6-22/34). Die Spalte des Audit-Exports heißt
+„Wirksamkeit (Stand des Exports)“, weil der Wert zum Zeitpunkt des Exports
+aufgelöst wird und sich danach ändern kann.
 
 #### 3.1.5 Grenzen, Teilfehler und Fail-Closed-Regeln
 
@@ -419,10 +477,30 @@ mit (eine Abfrage für alle); die Kette wird dafür nicht verändert.
 | Gerät nicht `pending` | Ergebnis `refused(state)` | nein |
 | Fremde Zone | Ergebnis `refused(zone)` | nein |
 | Zwei Bediener, gleiches Gerät | einer `assigned`; der andere `conflict` (Append vor dem Update) oder `refused(state)` (Append nach dem Update) | ja, je Versuch |
-| Ledger-Append scheitert | `ledger_failed` mit Grundcode (§3.1.3), Rest `not_attempted`, Abbruch | nein |
-| Geräte-Update wirft DB-Fehler nach Eintrag | `update_failed`; Eintrag bleibt als Versuch, Gerät unverändert, die übrigen Geräte laufen weiter | ja |
+| Ledger-Append scheitert vor dem Schreiben | `ledger_failed` mit Grundcode (§3.1.3), Rest `not_attempted` mit demselben Code, Abbruch | nein |
+| Ledger-Append ohne Bestätigung, Eintrag steht in der Kette | `update_failed` mit `LEDGER_UNCONFIRMED`; Gerät unverändert, Abbruch | ja, ohne Bestätigung |
+| Ledger-Append ohne Bestätigung, Nachlesen scheitert | `ledger_failed` mit `LEDGER_UNCONFIRMED`, Abbruch; die Oberfläche bietet den Audit-Link an | nicht ablesbar |
+| Geräte-Update wirft DB-Fehler nach Eintrag | Zeile einmal nachlesen: schon `active` beim Zielmandanten → `assigned`; sonst `update_failed` (`UPDATE_FAILED`), Eintrag bleibt als Versuch, Gerät unverändert, die übrigen Geräte laufen weiter | ja |
+| Geräte-Update wirft, Nachlesen der Zeile scheitert | `update_failed` mit `UPDATE_UNCONFIRMED`, Abbruch | ja |
 | Datenbank beim Lesen eines Geräts nicht erreichbar | dieses und die übrigen Geräte `not_attempted` mit Grund `database`; Antwort `200` | nein |
-| Unerwartete Ausnahme nach Beginn der Verarbeitung | nach dem Stand des betroffenen Geräts: Ist sein Eintrag **noch nicht** geschrieben → `not_attempted` mit Grund `internal`; ist er **schon** geschrieben → `update_failed` mit Grund `internal` (Eintrag als Versuch, Gerät unverändert). Der Rest in beiden Fällen `not_attempted` mit Grund `internal`; Antwort `200` mit vollständiger `results[]` | ja, für die bereits geschriebenen Einträge |
+| Unerwartete Ausnahme nach Beginn der Verarbeitung | nach dem Stand des betroffenen Geräts: Ist sein Eintrag **noch nicht** geschrieben → `not_attempted` mit Grund `internal`; ist er **schon** geschrieben → Zeile wie oben nachlesen (`assigned` oder `update_failed`), mit Grund `internal`. Der Rest in beiden Fällen `not_attempted` mit Grund `internal`; Antwort `200` mit vollständigen `results[]` | ja, für die bereits geschriebenen Einträge |
+
+**Fehlerklassen — fortsetzen oder abbrechen.** Die Regel: Ein **bestätigtes
+Einzelproblem** der Gerätezeile lässt den Batch weiterlaufen; alles
+**Unbestätigte** und jeder **Kettenfehler** beenden ihn.
+
+| Fehlerklasse | Woran sie erkannt wird | Ergebnis des Geräts | Fortsetzen oder Abbruch |
+| --- | --- | --- | --- |
+| Anhang verweigert vor dem Schreiben (Lock-Zeitlimit, Anker, Lücke, Datenbank vor `COMMIT`) | `appendLedger` wirft; Nachlesen findet keinen Eintrag mit `batch.id` und `index` | `ledger_failed` mit dem Grundcode der Ursache | Abbruch |
+| Anhang ohne Bestätigung, Eintrag steht in der Kette | Nachlesen findet den Eintrag | `update_failed` mit `LEDGER_UNCONFIRMED` | Abbruch |
+| Anhang ohne Bestätigung, Nachlesen scheitert | Nachlesen wirft | `ledger_failed` mit `LEDGER_UNCONFIRMED` | Abbruch |
+| Update wirft, Zeile unverändert | Nachlesen der Zeile: nicht `active` oder anderer Mandant | `update_failed` mit `UPDATE_FAILED` | Fortsetzen |
+| Update wirft, Zeile schon geändert | Nachlesen der Zeile: `active` und Zielmandant | `assigned` | Fortsetzen |
+| Update wirft, Nachlesen scheitert | Nachlesen wirft | `update_failed` mit `UPDATE_UNCONFIRMED` | Abbruch |
+
+Ein Abbruch nennt in jedem `not_attempted` den Grundcode, der ihn ausgelöst
+hat. Der Link-Regel von §3.1.6 folgt daraus: Angeboten wird er, sobald ein
+Ergebnis einen Eintrag haben kann — auch bei `LEDGER_UNCONFIRMED`.
 | Person des Akteurs wird während des Laufs gesperrt | bereits geschriebene Einträge bleiben; die nächste Anfrage wird abgewiesen | ja, für den Teil vor der Sperre |
 
 **Personensperre:** Die Sammel-Aktion nimmt **nicht** die Personensperre. Sie
@@ -498,10 +576,25 @@ steht im Bedrohungsmodell (T13) und ist eine offene Entscheidung (E3).
   Konflikt gebrachte, unbekannte und ungültige Geräte fallen heraus, und mit
   ihnen die mit Grund `state` abgewiesenen: Sie waren schon vor dem Batch nicht
   mehr wartend.
+- **Fehler vor dem ersten Gerät (`400`/`401`/`403`/`404`):** Fehlermeldung,
+  kein Eintrag, keine Änderung; die Auswahl bleibt unverändert, die Liste wird
+  nicht neu geladen. Bricht der Bediener den Passkey-Flow ab, bleibt es bei
+  der Fehlermeldung — es wird keine zweite Anfrage gesendet
+  (`console/src/features/admin/clientAction.ts:23`).
 - **Ergebnis unbekannt:** Kommt keine Antwort (Verbindung abgerissen, `5xx`,
   Abbruch), lädt die Oberfläche die Liste neu und sagt: „Das Ergebnis ist
   unbekannt. Die Liste wurde neu geladen; bitte prüfen Sie den Zustand der
-  Geräte.“ Sie sagt nie „nichts geändert“ und wählt nichts neu aus.
+  Geräte.“ Sie sagt nie „nichts geändert“. Die Auswahl enthält danach die
+  zuvor gewählten Geräte, die noch wartend sind. Die Kennung des Batches ist
+  mit der Antwort verloren; deshalb bietet die Oberfläche den zweiten Weg zu
+  den Einträgen: „Einträge dieser Aktion im Audit-Log“ auf
+  `/audit?action=device_assign&actor=<Anzeigename>&from=<ISO-Zeit des Absendens>`.
+  Dieser Filter ist eine Suchhilfe, kein Beweis.
+- **Server nach Abbruch der Verbindung:** Der Server führt einen begonnenen
+  Batch zu Ende, auch wenn der Client die Verbindung vorher trennt (AT-W6-36).
+  Die Kette ist die Quelle der Wahrheit; ein halber Batch wäre undeutlicher
+  als ein ganzer. Vor dem ersten Gerät entsteht kein halber Zustand: Sitzung,
+  Rolle, Step-Up und Körper sind geprüft, bevor geschrieben wird.
 - **Leerzustände:** keine wartenden Geräte → Sammelleiste ausgeblendet, Hinweis
   im Panel; Auswahl ohne Mandant → Knopf aus, Hinweis „Bitte Mandant wählen“;
   keine passenden Mandanten → Hinweis mit Verweis auf das Mandanten-Formular.
@@ -515,7 +608,7 @@ steht im Bedrohungsmodell (T13) und ist eine offene Entscheidung (E3).
 ```mermaid
 flowchart TD
   A["POST /api/admin/devices<br/>action=assign_batch"] --> B{"signedIn:<br/>Sitzung gültig und<br/>Person aktiv?"}
-  B -- "nein" --> B1["401/403<br/>kein Eintrag, keine Änderung"]
+  B -- "nein" --> B1["401<br/>kein Eintrag, keine Änderung"]
   B -. "Personensperre während des Laufs" .-> B2["bereits geschriebene Einträge bleiben;<br/>die nächste Anfrage wird abgewiesen"]
   B -- "ja" --> C{"Rolle owner/admin?"}
   C -- "nein" --> C1["403<br/>kein Eintrag"]
@@ -535,11 +628,17 @@ flowchart TD
   K -- "ja" --> L{"Zone passt zu<br/>Mandant.art?"}
   L -- "nein" --> L1["refused: zone<br/>kein Eintrag"]
   L -- "ja" --> M["appendLedger device_assign<br/>eigene Transaktion,<br/>batch {id,index,size}"]
-  M -- "Fehler" --> M1["ledger_failed mit Grundcode<br/>Rest not_attempted,<br/>Abbruch, fail-closed"]
+  M -- "Fehler" --> MA{"Kette einmal nachlesen:<br/>Eintrag mit batch.id und index?"}
+  MA -- "keiner" --> M1["ledger_failed mit Grundcode der Ursache<br/>Rest not_attempted mit demselben Code,<br/>Abbruch, fail-closed"]
+  MA -- "da" --> M3["update_failed, LEDGER_UNCONFIRMED<br/>Gerät unverändert; Rest not_attempted, Abbruch"]
+  MA -- "Nachlesen scheitert" --> M4["ledger_failed, LEDGER_UNCONFIRMED<br/>Rest not_attempted, Abbruch"]
   M -- "ok" --> N{"updateMany<br/>id + state=pending"}
   N -- "0 Zeilen" --> N1["conflict<br/>Eintrag bleibt als Versuch"]
   N -- "1 Zeile" --> N2["assigned<br/>ledgerSeq"]
-  N -- "DB-Fehler" --> N3["update_failed<br/>Eintrag bleibt als Versuch"]
+  N -- "DB-Fehler" --> NA{"Gerätezeile einmal nachlesen:<br/>active und Zielmandant?"}
+  NA -- "ja" --> N2
+  NA -- "nein" --> N3["update_failed, UPDATE_FAILED<br/>Eintrag bleibt als Versuch"]
+  NA -- "Nachlesen scheitert" --> N5["update_failed, UPDATE_UNCONFIRMED<br/>Rest not_attempted, Abbruch"]
   H -. "unerwartete Ausnahme" .-> Q2["Abbruch:<br/>betroffenes Gerät ohne Eintrag not_attempted,<br/>mit Eintrag update_failed, Grund internal;<br/>Rest not_attempted, Grund internal"]
   J1 --> O{"weitere Geräte?"}
   K1 --> O
@@ -550,6 +649,9 @@ flowchart TD
   O -- "ja" --> H
   O -- "nein" --> P["200:<br/>batchId, summary, results"]
   M1 --> P
+  M3 --> P
+  M4 --> P
+  N5 --> P
   Q --> P
   Q2 --> P
 ```
@@ -575,10 +677,11 @@ flowchart TD
   I -- "bestätigen" --> J["POST assign_batch"]
   J -- "403 confirmation_required" --> J1["Passkey-Flow<br/>dann Wiederholung"]
   J1 --> J
-  J -- "400/401/403/404<br/>(vor dem ersten Gerät)" --> J2["Fehlermeldung<br/>kein Eintrag, keine Änderung"]
-  J -- "keine Antwort oder 5xx" --> J3["Liste neu laden<br/>Hinweis: Ergebnis unbekannt"]
+  J1 -. "Passkey-Flow abgebrochen" .-> J4["Fehlermeldung<br/>keine zweite Anfrage, kein Eintrag"]
+  J -- "400/401/403/404<br/>(vor dem ersten Gerät)" --> J2["Fehlermeldung<br/>kein Eintrag, keine Änderung<br/>Auswahl bleibt"]
+  J -- "keine Antwort oder 5xx" --> J3["Liste neu laden<br/>Auswahl: zuvor Gewählte, noch wartend<br/>Hinweis: Ergebnis unbekannt<br/>Link Audit-Log über actor und from"]
   J -- "200" --> K["Liste neu laden<br/>Auswahl: zuvor Gewählte,<br/>die noch wartend sind"]
-  K --> L["Meldung: sechs Zähler,<br/>eine Zeile je Gerät mit Eintragsnummer,<br/>Link /audit?batch= nur bei mindestens einem Eintrag"]
+  K --> L["Meldung: sechs Zähler,<br/>eine Zeile je Gerät mit Eintragsnummer,<br/>Link /audit?batch= bei jedem Eintrag,<br/>auch bei LEDGER_UNCONFIRMED"]
   J3 --> M["keine Erfolgsmeldung,<br/>keine Meldung: nichts geändert"]
 ```
 
@@ -589,15 +692,22 @@ flowchart TD
   die Vorbereitung der Liste (prüfen vor dem Entdoppeln, AT-W6-6/7), die
   Zählung der Zusammenfassung (sechs Zähler, Summe und Zahl der Einträge je
   Batch, AT-W6-8/24), Grundcode je Kettenfehler und deutscher Satz,
-  Ergebnistexte.
+  Ergebnistexte; die Batch-Schleife öffnet keine eigene Transaktion über
+  mehrere Geräte (AT-W6-22).
 - **DB:** Happy Path 3 Geräte; Fremdzone; nicht wartend; unbekannt; Eintrag ohne
   UUID-Form; Entdopplung; Wettlauf zweier Batches; Wettlauf im Einzelweg und
   zwischen Sperren und Zuordnen (AT-W6-25); Kettenfehler-Abbruch mit Grundcode
   (AT-W6-28); Ausnahme und Datenbankfehler nach Beginn der Verarbeitung
-  (AT-W6-27); Payload-Vertrag; Kette verifiziert.
+  (AT-W6-27); die Nachlese-Fälle — Anhang ohne Bestätigung und Eintrag in der
+  Kette, Nachlesen der Kette scheitert, Update-Fehler mit Nachlesen der Zeile
+  (zutreffend, nicht zutreffend, scheiternd) (AT-W6-27); Sperre während des
+  Laufs und Abbruch der Client-Verbindung (AT-W6-36); Payload-Vertrag; Kette
+  verifiziert.
 - **Wirksamkeit:** `assignEffect` als reine Funktion für die vier Zeilen der
-  Tabelle in §3.1.4 und für einen Eintrag vor Wave 6; Audit-Liste,
-  Audit-Export und Detailseite zeigen dieselbe Zusatzzeile (AT-W6-26).
+  Tabelle in §3.1.4 — je Zeile mit `attempts = 1` und `attempts > 1` — und für
+  einen Eintrag vor Wave 6; die Zählung der Versuche als eine gruppierte
+  Abfrage (AT-W6-26); Audit-Liste, Audit-Export und Detailseite zeigen
+  dieselbe Zusatzzeile.
 - **E2E:** Auswahl und Deckel bei mehr als 100 wartenden Geräten (AT-W6-29),
   zwei gleichnamige Mandanten, Zonen-Hinweis, Rückfrage mit „nicht
   rückgängig“, Ergebnis mit sechs Zählern und Zeile je Gerät, „Ergebnis
