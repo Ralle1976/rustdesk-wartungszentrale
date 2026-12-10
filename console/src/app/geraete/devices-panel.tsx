@@ -3,63 +3,52 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { postAdminAction } from '../../features/admin/clientAction';
 import type { AdminDeviceRow, DevicesDashboardData } from '../../features/admin/devices';
+import {
+  matchesDeviceFilter,
+  type DeviceStatusFilter,
+  type DeviceZoneFilter,
+} from '../../features/devices/deviceList';
 import { useFocusWhenReady } from '../../components/focus-when-ready';
 import { Icon } from '../../components/icons';
+import { messageLine, type Message } from '../../components/message-line';
 import { RowConfirm } from '../../components/row-confirm';
 import { ScrollingTable } from '../../components/scrolling-table';
 import { formatMinute } from '../../lib/pageTime';
+import { exportDevices } from './devices-actions';
 import {
   STATUS_FILTERS,
   ZONE_FILTERS,
   deviceName,
-  matchesStatus,
   nextStep,
   statusBadge,
   zoneLabel,
-  type StatusFilter,
-  type ZoneFilter,
 } from './devices-labels';
+import { DevicesTenantForm } from './devices-tenant-form';
 
 type Props = {
   initialData: DevicesDashboardData;
   canManage: boolean;
   // Decided on the server: read-only roles do not reach the remote control (docs/SSO_AND_ENTERPRISE_ADMIN.md).
   mayUseDesk: boolean;
+  // Decided on the server as well: the inventory as a file is for the roles that may export (keyrule, mayExportAudit).
+  canExport: boolean;
 };
-
-// The result of the last action, shown by the list or by the form that caused it.
-type Message = { kind: 'error' | 'notice'; text: string };
-
-function messageLine(message: Message | null) {
-  if (!message) return null;
-  return message.kind === 'error' ? (
-    <p className="fehler" role="alert">
-      {message.text}
-    </p>
-  ) : (
-    <p className="erfolg" role="status">
-      {message.text}
-    </p>
-  );
-}
 
 // One row has one button for its state, called "Sperren" or "Freigeben": the focus finds it again by this id.
 const actionButtonId = (deviceId: string): string => `geraete-aktion-${deviceId}`;
 
-export function DevicesPanel({ initialData, canManage, mayUseDesk }: Props) {
+export function DevicesPanel({ initialData, canManage, mayUseDesk, canExport }: Props) {
   const [data, setData] = useState<DevicesDashboardData>(initialData);
   const [search, setSearch] = useState('');
-  const [zoneFilter, setZoneFilter] = useState<ZoneFilter>('all');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [zoneFilter, setZoneFilter] = useState<DeviceZoneFilter>('all');
+  const [statusFilter, setStatusFilter] = useState<DeviceStatusFilter>('all');
   const [tenantSelections, setTenantSelections] = useState<Record<string, string>>({});
-  const [newTenantName, setNewTenantName] = useState('');
-  // As with the invitation: the hint is for a field that was written in and emptied again.
-  const [tenantNameTouched, setTenantNameTouched] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [listMessage, setListMessage] = useState<Message | null>(null);
   // The device whose lock is asked about; null while no question is open.
   const [confirming, setConfirming] = useState<string | null>(null);
-  const [formMessage, setFormMessage] = useState<Message | null>(null);
+  const [exporting, setExporting] = useState<'csv' | 'json' | null>(null);
+  const [exportMessage, setExportMessage] = useState<Message | null>(null);
 
   const reload = async (): Promise<void> => {
     const res = await fetch('/api/admin/devices', { cache: 'no-store' });
@@ -69,19 +58,8 @@ export function DevicesPanel({ initialData, canManage, mayUseDesk }: Props) {
   };
 
   const filteredDevices = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return data.devices.filter((d) => {
-      if (zoneFilter !== 'all' && d.zone !== zoneFilter) return false;
-      if (!matchesStatus(d, statusFilter)) return false;
-      if (q !== '') {
-        const hay = [d.hostname, d.rustdeskId, d.tenantName, d.os, d.username, d.zone, d.deviceUuid]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
+    const current = { search, zone: zoneFilter, status: statusFilter };
+    return data.devices.filter((device) => matchesDeviceFilter(device, current));
   }, [data.devices, search, zoneFilter, statusFilter]);
 
   const handleAssign = async (device: AdminDeviceRow): Promise<void> => {
@@ -140,25 +118,22 @@ export function DevicesPanel({ initialData, canManage, mayUseDesk }: Props) {
     }
   };
 
-  const handleCreateTenant = async (event: React.FormEvent): Promise<void> => {
-    event.preventDefault();
-    if (!newTenantName.trim()) return;
-    setFormMessage(null);
-    setBusyId('new-tenant');
+  // The inventory as a file: the same filter as the rows on screen (deviceList), and a ledger entry that names who
+  // read it.
+  const handleExport = async (format: 'csv' | 'json'): Promise<void> => {
+    setListMessage(null);
+    setExportMessage(null);
+    setExporting(format);
     try {
-      const res = await postAdminAction<{ ledgerSeq: string; tenant: { name: string } }>('/api/admin/devices', {
-        action: 'create_tenant',
-        name: newTenantName.trim(),
-        contractStatus: 'active',
+      const seq = await exportDevices(format, { search, zone: zoneFilter, status: statusFilter });
+      setExportMessage({
+        kind: 'notice',
+        text: `Gerätebestand als ${format.toUpperCase()}-Datei exportiert und als Eintrag #${seq} protokolliert.`,
       });
-      setNewTenantName('');
-      setTenantNameTouched(false);
-      await reload();
-      setFormMessage({ kind: 'notice', text: `Mandant „${res.tenant.name}“ wurde angelegt (Protokoll-Eintrag #${res.ledgerSeq}).` });
     } catch (err) {
-      setFormMessage({ kind: 'error', text: err instanceof Error ? err.message : 'Mandant konnte nicht erstellt werden.' });
+      setExportMessage({ kind: 'error', text: err instanceof Error ? err.message : 'Export fehlgeschlagen.' });
     } finally {
-      setBusyId(null);
+      setExporting(null);
     }
   };
 
@@ -173,6 +148,16 @@ export function DevicesPanel({ initialData, canManage, mayUseDesk }: Props) {
           <button type="button" onClick={() => void reload()}>
             <Icon name="refresh" /> Aktualisieren
           </button>
+          {canExport ? (
+            <>
+              <button type="button" onClick={() => void handleExport('csv')} disabled={exporting !== null}>
+                <Icon name="download" /> {exporting === 'csv' ? 'Exportiere CSV…' : 'CSV exportieren'}
+              </button>
+              <button type="button" onClick={() => void handleExport('json')} disabled={exporting !== null}>
+                <Icon name="download" /> {exporting === 'json' ? 'Exportiere JSON…' : 'JSON exportieren'}
+              </button>
+            </>
+          ) : null}
           {mayUseDesk ? (
             <Link href="/steuerpult" className="btn btn-primary">
               <Icon name="headset" /> VR-Steuerpult öffnen
@@ -183,6 +168,9 @@ export function DevicesPanel({ initialData, canManage, mayUseDesk }: Props) {
           Die Geräte aller RustDesk-Zonen mit dem Stand ihrer letzten Meldung; „Aktualisieren“ liest den Stand neu
           ein.
           {canManage ? ' In jedem Eintrag ordnen Sie ein Gerät einem Mandanten zu, geben es frei oder sperren es.' : ''}
+          {canExport
+            ? ' Der gefilterte Bestand lässt sich als CSV- oder JSON-Datei exportieren; jeder Export steht in der Kette.'
+            : ''}
           {mayUseDesk ? (
             <>
               {' '}
@@ -191,6 +179,7 @@ export function DevicesPanel({ initialData, canManage, mayUseDesk }: Props) {
             </>
           ) : null}
         </p>
+        {messageLine(exportMessage)}
       </div>
 
       <section className="kpi-grid" aria-label="Geräte-Kennzahlen">
@@ -246,7 +235,7 @@ export function DevicesPanel({ initialData, canManage, mayUseDesk }: Props) {
           </label>
           <label>
             Zone
-            <select value={zoneFilter} onChange={(e) => setZoneFilter(e.target.value as ZoneFilter)}>
+            <select value={zoneFilter} onChange={(e) => setZoneFilter(e.target.value as DeviceZoneFilter)}>
               {ZONE_FILTERS.map((zone) => (
                 <option key={zone.value} value={zone.value}>
                   {zone.label}
@@ -256,7 +245,7 @@ export function DevicesPanel({ initialData, canManage, mayUseDesk }: Props) {
           </label>
           <label>
             Status
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}>
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as DeviceStatusFilter)}>
               {STATUS_FILTERS.map((status) => (
                 <option key={status.value} value={status.value}>
                   {status.label}
@@ -448,41 +437,7 @@ export function DevicesPanel({ initialData, canManage, mayUseDesk }: Props) {
         {messageLine(listMessage)}
       </section>
 
-      {canManage ? (
-        <section className="panel" aria-label="Mandant anlegen">
-          <div className="panel-header">
-            <div>
-              <h2>Mandant anlegen</h2>
-              <p className="panel-desc">
-                Neuer Mandant für Geräte aus der Kunden-Zone. Wartende Geräte lassen sich ihm danach direkt zuordnen.
-              </p>
-            </div>
-          </div>
-          <form className="inline-form" onSubmit={(e) => void handleCreateTenant(e)}>
-            <label htmlFor="tenant-name">
-              Name des Mandanten
-              <input
-                id="tenant-name"
-                type="text"
-                maxLength={200}
-                placeholder="z. B. Musterbau GmbH"
-                value={newTenantName}
-                onChange={(e) => {
-                  setNewTenantName(e.target.value);
-                  setTenantNameTouched(true);
-                }}
-              />
-            </label>
-            <button type="submit" className="btn-primary" disabled={busyId === 'new-tenant' || newTenantName.trim() === ''}>
-              + Mandant anlegen
-            </button>
-          </form>
-          {tenantNameTouched && newTenantName.trim() === '' ? (
-            <p className="cell-sub">Noch kein Name eingegeben.</p>
-          ) : null}
-          {messageLine(formMessage)}
-        </section>
-      ) : null}
+      {canManage ? <DevicesTenantForm onCreated={reload} /> : null}
     </div>
   );
 }

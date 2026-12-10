@@ -13,7 +13,7 @@ const STORED_ACTIONS = [
   'tenant_add', 'device_assign', 'device_enable', 'device_disable',
   'person_add', 'person_enable', 'person_disable', 'person_role_change',
   'passkey_add', 'passkey_reset', 'recovery_codes_created', 'recovery',
-  'hardware_key_exception', 'audit_export', 'session_export',
+  'hardware_key_exception', 'audit_export', 'session_export', 'device_export',
   'sso_login_denied', 'sso_person_provisioned', 'sso_login', 'sso_link_revoke', 'sso_link_restore',
   'connection', 'file', 'alarm',
 ];
@@ -131,6 +131,25 @@ describe('describeEntry', () => {
       text: 'Sitzungen exportiert',
       detail: 'CSV · 3 Sitzungen',
     });
+  });
+
+  it('names the filter a device export was read with', () => {
+    expect(
+      describeEntry({
+        actionType: 'device_export',
+        payload: { format: 'json', row_count: 7, filter: { search: 'berlin', zone: 'kunden', status: 'pending' } },
+      }),
+    ).toEqual({
+      text: 'Gerätebestand exportiert',
+      detail: 'JSON · 7 Geräte · Zone Kunden-Zone · Status wartend · Suche „berlin“',
+    });
+    // Without a filter the sentence names the file and its rows, nothing else.
+    expect(
+      describeEntry({
+        actionType: 'device_export',
+        payload: { format: 'csv', row_count: 2, filter: { search: null, zone: 'all', status: 'all' } },
+      }),
+    ).toEqual({ text: 'Gerätebestand exportiert', detail: 'CSV · 2 Geräte' });
   });
 
   it('keeps the stored name of an action it does not know', () => {

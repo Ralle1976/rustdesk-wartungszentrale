@@ -6,7 +6,7 @@ import type { AdminUserRow } from '../../features/admin/users';
 import { useFocusWhenReady } from '../../components/focus-when-ready';
 import { RowConfirm } from '../../components/row-confirm';
 import { formatMinute } from '../../lib/pageTime';
-import type { Message } from './users-message';
+import type { Message } from '../../components/message-line';
 import { ssoLinkAction } from './users-labels';
 
 type Props = {

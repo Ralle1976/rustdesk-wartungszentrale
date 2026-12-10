@@ -2,7 +2,7 @@
 import { useState, type FormEvent } from 'react';
 import { postAdminAction } from '../../features/admin/clientAction';
 import { ASSIGNABLE_ROLES, type InviteRole } from './users-labels';
-import { messageLine, type Message } from './users-message';
+import { messageLine, type Message } from '../../components/message-line';
 import { SetupWord } from './users-setup-word';
 
 type Props = {

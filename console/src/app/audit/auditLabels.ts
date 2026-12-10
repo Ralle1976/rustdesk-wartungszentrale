@@ -1,5 +1,6 @@
 import type { AuditEntryView } from '../../features/audit/service';
 import { roleLabel } from '../../features/auth/keyrule';
+import { deviceZoneLabel } from '../../features/devices/deviceList';
 import { formatDateInput } from '../../lib/pageTime';
 
 type Payload = Record<string, unknown>;
@@ -29,6 +30,7 @@ const ACTION_NAMES: Record<string, string> = {
   hardware_key_exception: 'Ausnahme von der Hardware-Schlüssel-Regel',
   audit_export: 'Audit-Log exportiert',
   session_export: 'Sitzungen exportiert',
+  device_export: 'Gerätebestand exportiert',
   sso_login_denied: 'Anmeldung mit Domänenkonto abgelehnt',
   sso_person_provisioned: 'Person aus dem Domänenkonto angelegt',
   sso_login: 'Anmeldung mit Domänenkonto',
@@ -71,6 +73,13 @@ const DENIED_BECAUSE: Record<string, string> = {
   no_matching_group: 'keine passende Gruppe im Domänenkonto',
   sso_revoked: 'der Zugang über das Domänenkonto wurde entzogen',
   person_disabled: 'die Person ist gesperrt',
+};
+// The state filter of the device list in one word, as the file's status column names it.
+const DEVICE_STATUS_WORDS: Record<string, string> = {
+  online: 'online',
+  pending: 'wartend',
+  offline: 'offline',
+  disabled: 'gesperrt',
 };
 const object = (value: unknown): Payload | null =>
   typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Payload) : null;
@@ -170,6 +179,24 @@ export function describeEntry(entry: Pick<AuditEntryView, 'actionType' | 'payloa
       const format = text(payload.format)?.toUpperCase() ?? null;
       const rows = count(payload.row_count);
       return { text: 'Sitzungen exportiert', detail: joined([format, rows ? `${rows} Sitzungen` : null]) };
+    }
+    case 'device_export': {
+      const format = text(payload.format)?.toUpperCase() ?? null;
+      const rows = count(payload.row_count);
+      const filter = object(payload.filter);
+      const zone = text(filter?.zone);
+      const status = text(filter?.status);
+      const search = text(filter?.search);
+      return {
+        text: 'Gerätebestand exportiert',
+        detail: joined([
+          format,
+          rows ? `${rows} Geräte` : null,
+          zone && zone !== 'all' ? `Zone ${deviceZoneLabel(zone)}` : null,
+          status && status !== 'all' ? `Status ${DEVICE_STATUS_WORDS[status] ?? status}` : null,
+          search ? `Suche „${search}“` : null,
+        ]),
+      };
     }
     case 'sso_login_denied': {
       const reason = text(payload.reason);

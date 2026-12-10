@@ -4,7 +4,7 @@ import { RowConfirm } from '../../components/row-confirm';
 import { formatMinute } from '../../lib/pageTime';
 import { SsoCell } from './users-sso-cell';
 import { ASSIGNABLE_ROLES, accountAction, assignableLabel, statePill, wordAction } from './users-labels';
-import type { Message } from './users-message';
+import type { Message } from '../../components/message-line';
 
 // The confirm question that is open: one row and one of its two actions at a time.
 export type Confirming = { userId: string; action: 'account' | 'word' };

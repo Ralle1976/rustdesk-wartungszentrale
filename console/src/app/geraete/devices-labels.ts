@@ -1,31 +1,20 @@
 import type { AdminDeviceRow } from '../../features/admin/devices';
-
-export type StatusFilter = 'all' | 'online' | 'pending' | 'offline' | 'disabled';
-export type ZoneFilter = 'all' | 'kunden' | 'intern';
+import { deviceZoneLabel, type DeviceStatusFilter, type DeviceZoneFilter } from '../../features/devices/deviceList';
 
 // The values are the zones as the devices carry them; the words are the ones the list shows.
-export const ZONE_FILTERS: readonly { value: ZoneFilter; label: string }[] = [
+export const ZONE_FILTERS: readonly { value: DeviceZoneFilter; label: string }[] = [
   { value: 'all', label: 'Alle Zonen' },
   { value: 'kunden', label: 'Kunden-Zone' },
   { value: 'intern', label: 'Interne Zone' },
 ];
 
-export const STATUS_FILTERS: readonly { value: StatusFilter; label: string }[] = [
+export const STATUS_FILTERS: readonly { value: DeviceStatusFilter; label: string }[] = [
   { value: 'all', label: 'Alle Status' },
   { value: 'online', label: 'Online' },
   { value: 'pending', label: 'Wartend' },
   { value: 'offline', label: 'Offline / Inaktiv' },
   { value: 'disabled', label: 'Gesperrt' },
 ];
-
-// The filter offers the states the status pill shows (statusBadge), so nobody looks for a state without a word.
-export function matchesStatus(device: Pick<AdminDeviceRow, 'state' | 'onlineStatus'>, filter: StatusFilter): boolean {
-  if (filter === 'pending') return device.state === 'pending';
-  if (filter === 'disabled') return device.state === 'disabled';
-  if (filter === 'online') return device.state === 'active' && device.onlineStatus === 'online';
-  if (filter === 'offline') return device.state === 'active' && device.onlineStatus !== 'online';
-  return true;
-}
 
 export function statusBadge(device: Pick<AdminDeviceRow, 'state' | 'onlineStatus'>): { className: string; label: string } {
   if (device.state === 'pending') return { className: 'pill pill-warn', label: '◐ Wartend' };
@@ -55,7 +44,7 @@ export function nextStep(device: Pick<AdminDeviceRow, 'state'>, canManage: boole
 }
 
 export function zoneLabel(zone: string): string {
-  return zone === 'intern' ? 'Interne Zone' : 'Kunden-Zone';
+  return deviceZoneLabel(zone);
 }
 
 // How a message names a device: the host name with the RustDesk-ID, or only the ID when no name arrived.

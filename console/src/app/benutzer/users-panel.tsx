@@ -6,7 +6,7 @@ import { useFocusWhenReady } from '../../components/focus-when-ready';
 import { Icon } from '../../components/icons';
 import { ScrollingTable } from '../../components/scrolling-table';
 import { InviteForm } from './users-invite-form';
-import { messageLine, type Message } from './users-message';
+import { messageLine, type Message } from '../../components/message-line';
 import { SetupWord } from './users-setup-word';
 import { UsersRow, type Confirming } from './users-row';
 import { accountAction, assignableLabel, matchesSearch } from './users-labels';
