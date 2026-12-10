@@ -4,6 +4,7 @@ import type { PrismaClient } from '../../generated/prisma/client';
 import type { Zone } from '../../lib/zones';
 import { describeFailure } from '../../lib/failure';
 import { appendLedger, type AnchorSource } from '../ledger/ledger';
+import { UNASSIGN_GUARD_SENTENCE, deviceHasConnectionEvidence, unassignStateSentence, unassignVerdict } from '../devices/unassignRule';
 import type { TenantKind } from './identity';
 import type { DeviceRecord } from './store';
 
@@ -170,6 +171,58 @@ export async function setDeviceState(
     device: {
       id: device.id, rustdesk_id: device.rustdesk_id, device_uuid: device.device_uuid, zone: device.zone as Zone, state: args.state,
       tenant_id: device.tenant_id, address_tag_last: device.address_tag_last, addressChanged: false,
+    },
+  };
+}
+
+// Takes an assignment back (wave 7), the mirror of assignDevice: the same prefix search with its refusals,
+// the rule, the tenant the row points at, the guard against the device's connection evidence, the entry
+// first and the guarded row change after it. A disabled device becomes waiting — its lock falls with the
+// assignment (LR-3).
+export async function unassignDevice(
+  db: AdminDb,
+  args: { rustdeskId: string; uuidPrefix: string },
+  actor: Actor,
+  anchors: AnchorSource,
+): Promise<{ ledgerSeq: bigint; device: DeviceRecord }> {
+  const { matching, all } = await devicesByPrefix(db.prisma, args.rustdeskId, args.uuidPrefix);
+  if (matching.length === 0) {
+    throw new AdminError(all.length === 0
+      ? `Es gibt kein Gerät mit der RustDesk-ID [${args.rustdeskId}].`
+      : `Kein Gerät mit der RustDesk-ID [${args.rustdeskId}] beginnt mit diesem UUID-Anfang.`);
+  }
+  if (matching.length > 1) {
+    const uuids = matching.map((device) => `[${device.device_uuid.slice(0, 12)}]`).join(', ');
+    throw new AdminError(`Die RustDesk-ID [${args.rustdeskId}] nennt ${matching.length} Geräte (${uuids}). Den Anfang der UUID mit --uuid angeben.`);
+  }
+  const device = matching[0];
+  const verdict = unassignVerdict(device);
+  if (!verdict.ok) throw new AdminError(unassignStateSentence(verdict.state));
+  const tenant = await db.prisma.tenant.findUnique({ where: { id: verdict.tenantId } });
+  if (!tenant) throw new AdminError('Der Mandant dieses Geräts wurde nicht gefunden. Ohne ihn kann die Rücknahme ihren Eintrag nicht schreiben.');
+  if (await deviceHasConnectionEvidence(db.pool, device)) throw new AdminError(UNASSIGN_GUARD_SENTENCE);
+  const entry = await appendLedger(db.pool, {
+    kind: 'ADMIN',
+    payload: {
+      type: 'device_unassign',
+      device: { id: device.id, rustdesk_id: device.rustdesk_id, device_uuid: device.device_uuid, zone: device.zone },
+      tenant: { id: tenant.id, name: tenant.name, kind: tenant.kind },
+      previous_state: device.state,
+      by: actor.by,
+      os_user: actor.osUser,
+    },
+  }, anchors);
+  // Still in its old state: a second admin may have changed the device between the lookup and this line.
+  const changed = await db.prisma.device.updateMany({
+    where: { id: device.id, state: device.state },
+    data: { tenant_id: null, state: 'pending' },
+  });
+  if (changed.count !== 1) throw new AdminError(`Das Gerät wurde zwischenzeitlich anders verändert. Der Versuch steht in der Kette als Eintrag ${entry.seq}.`);
+  return {
+    ledgerSeq: entry.seq,
+    device: {
+      id: device.id, rustdesk_id: device.rustdesk_id, device_uuid: device.device_uuid, zone: device.zone as Zone, state: 'pending',
+      tenant_id: null, address_tag_last: device.address_tag_last, addressChanged: false,
     },
   };
 }

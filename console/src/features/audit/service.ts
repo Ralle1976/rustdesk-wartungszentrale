@@ -1,7 +1,7 @@
 import type { Context } from '../auth/context';
 import { checkAnchor, readHead, verifyLedger } from '../ledger/ledger';
 import type { ChainCheck, LedgerKind } from '../ledger/chain';
-import { assignEffect } from '../devices/assignEffect';
+import { assignEffect, unassignEffect } from '../devices/assignEffect';
 import { periodOf } from './period';
 
 export type AuditFilter = {
@@ -278,24 +278,28 @@ function formatChainCheck(check: ChainCheck): AuditIntegrityReport['chain'] {
   };
 }
 
-// The effectiveness of an assignment on the page (wave 6, §3.1.4): one reading for the whole page — the rows of
-// the devices once, the counts of the attempts once over the whole chain (no LIMIT, no OFFSET). The list, the
-// export and the detail page read the same lines from the same reader, so nothing can drift apart.
+// The effectiveness of an assignment or unassignment on the page (wave 6 §3.1.4, wave 7 §4.6): one reading for
+// the whole page — the rows of the devices once, the counts of the attempts once over the whole chain (no LIMIT,
+// no OFFSET). The list, the export and the detail page read the same lines from the same reader, so nothing can
+// drift apart. The unassignment is read by its own branch of the same reader: its expectation is the mirror of
+// the assignment's (§4.6), and it needs no attempts — a device carries at most one unassignment per assignment.
 export async function attachAssignEffects(pool: Context['pool'], entries: AuditEntryView[]): Promise<void> {
   const objAt = (value: unknown): Record<string, unknown> | null =>
     value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
   const wanted = entries
-    .filter((e) => e.kind === 'ADMIN' && e.actionType === 'device_assign')
+    .filter((e) => e.kind === 'ADMIN' && (e.actionType === 'device_assign' || e.actionType === 'device_unassign'))
     .flatMap((e) => {
       const device = objAt(e.payload.device);
       const tenant = objAt(e.payload.tenant);
       if (!device || !tenant || typeof device.id !== 'string' || typeof tenant.id !== 'string') return [];
-      return [{ seq: e.seq, deviceId: device.id, tenantId: tenant.id }];
+      return [{ seq: e.seq, deviceId: device.id, tenantId: tenant.id, type: e.actionType }];
     });
   if (wanted.length === 0) return;
 
   const deviceIds = [...new Set(wanted.map((w) => w.deviceId))];
-  const tenantIds = [...new Set(wanted.map((w) => w.tenantId))];
+  // The attempts count the assignments of a pair (§3.1.4); the unassignment needs no attempts, so its devices
+  // stay out of this query — the search itself keeps to device_assign, exactly as before (wave 6).
+  const tenantIds = [...new Set(wanted.filter((w) => w.type === 'device_assign').map((w) => w.tenantId))];
   const [deviceRows, attemptRows] = await Promise.all([
     pool.query<{ id: string; state: string; tenant_id: string | null }>(`
       SELECT id, state, tenant_id FROM public.device WHERE id = ANY($1::uuid[])`, [deviceIds]),
@@ -319,10 +323,12 @@ export async function attachAssignEffects(pool: Context['pool'], entries: AuditE
     if (!w) continue;
     const device = deviceOf.get(w.deviceId);
     if (!device) continue;
-    e.assignEffectLine = assignEffect(
-      { device: { id: w.deviceId }, tenant: { id: w.tenantId } },
-      { state: device.state, tenant_id: device.tenant_id },
-      attemptsOf.get(`${w.deviceId}|${w.tenantId}`) ?? 1,
-    );
+    e.assignEffectLine = w.type === 'device_unassign'
+      ? unassignEffect(device)
+      : assignEffect(
+          { device: { id: w.deviceId }, tenant: { id: w.tenantId } },
+          { state: device.state, tenant_id: device.tenant_id },
+          attemptsOf.get(`${w.deviceId}|${w.tenantId}`) ?? 1,
+        );
   }
 }

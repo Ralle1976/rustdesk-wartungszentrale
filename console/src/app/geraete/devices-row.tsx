@@ -1,10 +1,11 @@
 'use client';
 import Link from 'next/link';
 import type { AdminDeviceRow, AdminTenantRow } from '../../features/admin/devices';
+import { unassignVerdict } from '../../features/devices/unassignRule';
 import { Icon } from '../../components/icons';
 import { RowConfirm } from '../../components/row-confirm';
 import { formatMinute } from '../../lib/pageTime';
-import { deviceName, nextStep, statusBadge, zoneLabel } from './devices-labels';
+import { deviceName, nextStep, statusBadge, unassignQuestion, zoneLabel } from './devices-labels';
 
 type Props = {
   device: AdminDeviceRow;
@@ -24,16 +25,21 @@ type Props = {
   onAskToggle: (deviceId: string) => void;
   onConfirmToggle: (device: AdminDeviceRow, state: 'active' | 'disabled') => void;
   onCancelToggle: (deviceId: string, state: string) => void;
+  unassignAsking: boolean;
+  onAskUnassign: (deviceId: string) => void;
+  onConfirmUnassign: (device: AdminDeviceRow) => void;
+  onCancelUnassign: (deviceId: string) => void;
 };
-
-// The id the state button carries; the focus finds it again by it after the change.
+// The ids the focus finds the row's buttons by: state button after the change, Zuruecknehmen on failure.
 export const actionButtonId = (deviceId: string): string => `geraete-aktion-${deviceId}`;
+export const unassignButtonId = (deviceId: string): string => `geraete-zuruecknehmen-${deviceId}`;
 
 // One row of the device list. What a row says and offers was the middle of the panel; it stands here alone so
 // that the panel keeps to its orchestration (§3.3). The words and the classes are the ones of before.
 export function DevicesRow({
   device, compatibleTenants, selectedTenant, onTenantChange, onAssign, busy, canManage, mayUseDesk,
   selected, onToggleSelect, confirming, onAskToggle, onConfirmToggle, onCancelToggle,
+  unassignAsking, onAskUnassign, onConfirmUnassign, onCancelUnassign,
 }: Props) {
   const badge = statusBadge(device);
   const step = nextStep(device, canManage);
@@ -185,6 +191,25 @@ export function DevicesRow({
               >
                 Freigeben
               </button>
+            ) : null}
+            {canManage && unassignVerdict({ state: device.state, tenant_id: device.tenantId }).ok ? (
+              unassignAsking ? (
+                <RowConfirm
+                  label="Zurücknehmen"
+                  question={unassignQuestion(device, compatibleTenants)}
+                  busy={isBusy}
+                  onConfirm={() => onConfirmUnassign(device)}
+                  onCancel={() => onCancelUnassign(device.id)}
+                />
+              ) : (
+                <button
+                  id={unassignButtonId(device.id)}
+                  type="button" className="btn-sm"
+                  disabled={isBusy} onClick={() => onAskUnassign(device.id)}
+                >
+                  Zurücknehmen
+                </button>
+              )
             ) : null}
           </div>
         </td>

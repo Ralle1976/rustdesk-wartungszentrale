@@ -12,6 +12,7 @@ export const SSO_LINKS_DIR = join(PROOF_ROOT, 'wave4_sso_verknuepfung');
 export const DEVICE_EXPORT_DIR = join(PROOF_ROOT, 'wave5_geraete_export');
 export const BATCH_DIR = join(PROOF_ROOT, 'wave6_geraete_sammel');
 export const DEVICE_DETAIL_DIR = join(PROOF_ROOT, 'wave6_geraete_detail');
+export const UNASSIGN_DIR = join(PROOF_ROOT, 'wave7_geraete_unassign');
 
 export function ensureProofDirs(): void {
   mkdirSync(DASHBOARD_DIR, { recursive: true });
@@ -21,6 +22,7 @@ export function ensureProofDirs(): void {
   mkdirSync(DEVICE_EXPORT_DIR, { recursive: true });
   mkdirSync(BATCH_DIR, { recursive: true });
   mkdirSync(DEVICE_DETAIL_DIR, { recursive: true });
+  mkdirSync(UNASSIGN_DIR, { recursive: true });
 }
 
 // What no page of this console may produce while a test looks at it: script errors, CSP reports and answers

@@ -75,6 +75,25 @@ export function tenantLabel(
   return `${tenant.name} · ${zone} · ${count} · …${uuid.slice(-length)}`;
 }
 
+// The question of „Zurücknehmen“ (§4.7), verbatim from the blueprint: where the assignment goes, what the
+// device becomes, and the guard that may refuse. The lock line only stands at a disabled device (AT-W7-27):
+// an active one loses nothing but the assignment. The tenant is named like everywhere on the page (LR-6);
+// when the label finds no tenant, the name of the row stands in.
+export function unassignQuestion(
+  device: Pick<AdminDeviceRow, 'hostname' | 'rustdeskId' | 'state' | 'tenantId' | 'tenantName'>,
+  tenants: readonly { id: string; kind: string; name: string; deviceCount: number }[],
+): string {
+  const labeled = device.tenantId === null ? null : tenantLabel(tenants, device.tenantId);
+  const tenant = labeled !== null && labeled !== device.tenantId ? labeled : device.tenantName ?? 'Mandant';
+  const base =
+    `Zuordnung von Gerät ${deviceName(device)} an ${tenant} zurücknehmen? Das Gerät ist danach wartend, ` +
+    'kann neu zugeordnet werden und meldet keine Sitzungsnachweise mehr.';
+  const lock = device.state === 'disabled' ? ' War es gesperrt, wird auch die Sperre aufgehoben.' : '';
+  const guard =
+    ' Hat das Gerät bereits Sitzungen geführt (Verbindungsnachweise in der Kette), verhindert das die Rücknahme.';
+  return base + lock + guard;
+}
+
 // The word for one result of a Sammel-Freigabe. The page shows the reason sentence beside it, the entry
 // number when the chain holds one, "kein Eintrag" when it does not.
 export const BATCH_RESULT_WORDS: Record<string, string> = {

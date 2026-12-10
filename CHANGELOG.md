@@ -16,6 +16,18 @@ AGPL-3.0-Kerne (RustDesk Client & Server) stehen in
 
 #### Konsole (`console/`, Apache-2.0)
 
+- **Zuordnung zurücknehmen (`/geraete`)**: die Zuordnung eines aktiven oder
+  gesperrten, zugeordneten Geräts lässt sich in der Geräteliste zurücknehmen —
+  mit Rückfrage (Mandant, Folgen, Überwachungs-Stille, Hinweis des
+  Kettenwächters), frischer Bestätigung wie bei jedem kritischen Schritt,
+  Ketteneintrag `device_unassign` mit Wirksamkeits-Zeile und bedingtem Update
+  der Gerätezeile (409 mit der Nummer des Versuchs-Eintrags im Wettlauf).
+  Eine Sperre fällt mit der Zuordnung. Stehen Verbindungsnachweise des
+  Geräte-Tripels in der Protokollkette (Sicht `verbindung`), verweigert der
+  Schritt mit Wegweiser zum Sperren — die Mandanten-Angabe der Nachweise wird
+  über das Gerät gelesen und müsste sonst nachträglich leer werden. Auch per
+  CLI (`device unassign`) mit denselben Regeln; der Wächter liest über den
+  Teilindex konstant (0,8 ms bei 1 000 000 Ketteneinträgen, Grenze 800 ms).
 - **Sammel-Freigabe wartender Geräte (`/geraete`)**: bis 100 wartende Geräte
   lassen sich in einem Zug einem Mandanten freigeben (`BATCH_MAX = 100`).
   Die Aktion fragt nach, arbeitet Gerät für Gerät mit eigenem Ketteneintrag

@@ -7,6 +7,7 @@ import {
   updateDeviceState,
 } from '../../../../features/admin/devices';
 import { BATCH_MAX, assignDeviceBatch } from '../../../../features/admin/deviceBatch';
+import { unassignDeviceTenant } from '../../../../features/admin/deviceUnassign';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,6 +29,12 @@ export function POST(request: Request): Promise<Response> {
       const deviceId = textField(body, 'deviceId', 64);
       const tenantId = textField(body, 'tenantId', 64);
       const result = await assignDeviceTenant(ctx, me, { deviceId, tenantId });
+      return Response.json({ ok: true, ...result });
+    }
+
+    if (action === 'unassign') {
+      const deviceId = textField(body, 'deviceId', 64);
+      const result = await unassignDeviceTenant(ctx, me, { deviceId });
       return Response.json({ ok: true, ...result });
     }
 

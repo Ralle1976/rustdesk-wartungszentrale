@@ -17,6 +17,7 @@ export function kindName(kind: string): string {
 const ACTION_NAMES: Record<string, string> = {
   tenant_add: 'Mandant angelegt',
   device_assign: 'Gerät zugeordnet',
+  device_unassign: 'Zuordnung zurückgenommen',
   device_enable: 'Gerät freigegeben',
   device_disable: 'Gerät gesperrt',
   person_add: 'Person angelegt',
@@ -123,6 +124,8 @@ export function describeEntry(entry: Pick<AuditEntryView, 'actionType' | 'payloa
       return { text: withTarget('Mandant angelegt', text(object(payload.tenant)?.name)), detail: null };
     case 'device_assign':
       return { text: withTarget('Gerät zugeordnet', device), detail: withTarget('Mandant', text(object(payload.tenant)?.name)) };
+    case 'device_unassign':
+      return { text: withTarget('Zuordnung zurückgenommen', device), detail: withTarget('Mandant', text(object(payload.tenant)?.name)) };
     case 'device_enable':
       return { text: withTarget('Gerät freigegeben', device), detail: null };
     case 'device_disable':

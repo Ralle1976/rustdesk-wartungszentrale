@@ -8,7 +8,7 @@ import { nameProblem } from '../features/persons/admin';
 import { describeFailure } from '../lib/failure';
 import { anchorCreate } from './anchor';
 import { connectionList } from './connection';
-import { deviceAssign, deviceList, deviceLock, deviceUnlock } from './device';
+import { deviceAssign, deviceList, deviceLock, deviceUnlock, deviceUnassign } from './device';
 import { personAdd, personBootstrap, personList, personLock, personPasskeyReset, personUnlock } from './person';
 import { tenantAdd } from './tenant';
 
@@ -17,6 +17,7 @@ type Command =
   | { name: 'device_assign'; rustdeskId: string; uuidPrefix: string; tenant: string; by: string }
   | { name: 'device_lock'; rustdeskId: string; uuidPrefix: string; by: string }
   | { name: 'device_unlock'; rustdeskId: string; uuidPrefix: string; by: string }
+  | { name: 'device_unassign'; rustdeskId: string; uuidPrefix: string; by: string }
   | { name: 'tenant_add'; tenantName: string; kind: TenantKind; status: string; by: string }
   | { name: 'connection_list'; rustdeskId: string; limit: number; page: number }
   | { name: 'anchor_create' }
@@ -41,6 +42,7 @@ const USAGE = `Aufruf:
   npm run cli -- device assign <rustdeskId> <tenant> --by <name> [--uuid <anfangDerUuid>]
   npm run cli -- device lock <rustdeskId> --by <name> [--uuid <anfangDerUuid>]
   npm run cli -- device unlock <rustdeskId> --by <name> [--uuid <anfangDerUuid>]
+  npm run cli -- device unassign <rustdeskId> --by <name> [--uuid <anfangDerUuid>]
   npm run cli -- tenant add <name> --kind customer --by <name> [--status <text>]
   npm run cli -- connection list [--device <rustdeskId>] [--limit <zahl>] [--page <zahl>]
   npm run cli -- anchor create
@@ -118,10 +120,11 @@ function readCommand(argv: string[]): Command {
       return { name: 'device_assign', rustdeskId: positional[0], uuidPrefix: values.uuid ?? '', tenant: positional[1], by: by() };
     case 'device lock':
     case 'device unlock':
+    case 'device unassign':
       allow('by', 'uuid');
       needs(1);
       return {
-        name: call === 'device lock' ? 'device_lock' : 'device_unlock',
+        name: call === 'device lock' ? 'device_lock' : call === 'device unlock' ? 'device_unlock' : 'device_unassign',
         rustdeskId: positional[0], uuidPrefix: values.uuid ?? '', by: by(),
       };
     case 'tenant add': {
@@ -190,6 +193,9 @@ async function main(argv: string[]): Promise<number> {
         break;
       case 'device_unlock':
         console.log(await deviceUnlock(db, command, actor, anchors));
+        break;
+      case 'device_unassign':
+        console.log(await deviceUnassign(db, command, actor, anchors));
         break;
       case 'tenant_add':
         console.log(await tenantAdd(db, command, actor, anchors));

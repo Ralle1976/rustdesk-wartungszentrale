@@ -12,12 +12,14 @@ import { useFocusWhenReady } from '../../components/focus-when-ready';
 import { messageLine, type Message } from '../../components/message-line';
 import { ScrollingTable } from '../../components/scrolling-table';
 import { exportDevices } from './devices-actions';
-import { STATUS_FILTERS, ZONE_FILTERS, deviceName } from './devices-labels';
+import { deviceName } from './devices-labels';
 import { DevicesBatchBar } from './devices-batch-bar';
+import { DevicesFilterBar } from './devices-filter-bar';
 import { DevicesHeader } from './devices-header';
 import { DevicesRow, actionButtonId } from './devices-row';
 import { DevicesTenantForm } from './devices-tenant-form';
 import { useBatchRun } from './use-batch-run';
+import { useUnassignRun } from './use-unassign-run';
 
 type Props = {
   initialData: DevicesDashboardData;
@@ -54,6 +56,8 @@ export function DevicesPanel({ initialData, canManage, mayUseDesk, canExport, ac
 
   // The Sammel-Freigabe (§3.1.6): its whole state machine lives in the hook beside the panel.
   const batch = useBatchRun({ actorName, reload, readDevices: () => data.devices, setListMessage });
+  // The „Zurücknehmen“ state machine (§4.7): its whole state machine lives in the hook beside the panel.
+  const unassign = useUnassignRun({ reload, setListMessage });
 
   const filteredDevices = useMemo(() => {
     const current = { search, zone: zoneFilter, status: statusFilter };
@@ -187,34 +191,10 @@ export function DevicesPanel({ initialData, canManage, mayUseDesk, canExport, ac
             <p className="panel-desc">Suche nach Hostname, RustDesk-ID, Betriebssystem, Benutzer oder Mandant.</p>
           </div>
         </div>
-
-        <div className="filter-bar">
-          <label>
-            Suche
-            <input
-              type="search"
-              placeholder="Hostname, RustDesk-ID, OS, Mandant…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </label>
-          <label>
-            Zone
-            <select value={zoneFilter} onChange={(e) => setZoneFilter(e.target.value as DeviceZoneFilter)}>
-              {ZONE_FILTERS.map((zone) => (
-                <option key={zone.value} value={zone.value}>{zone.label}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Status
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as DeviceStatusFilter)}>
-              {STATUS_FILTERS.map((status) => (
-                <option key={status.value} value={status.value}>{status.label}</option>
-              ))}
-            </select>
-          </label>
-        </div>
+        <DevicesFilterBar
+          search={search} onSearchChange={setSearch} zoneFilter={zoneFilter} onZoneChange={setZoneFilter}
+          statusFilter={statusFilter} onStatusChange={setStatusFilter}
+        />
 
         <ScrollingTable className="devices-rows">
           <table role="table">
@@ -252,7 +232,7 @@ export function DevicesPanel({ initialData, canManage, mayUseDesk, canExport, ac
                     device={device}
                     canManage={canManage}
                     mayUseDesk={mayUseDesk}
-                    busy={busyId === device.id}
+                    busy={busyId === device.id || unassign.busyId === device.id}
                     selected={batch.selected.has(device.id)}
                     onToggleSelect={batch.toggle}
                     confirming={confirming}
@@ -266,6 +246,10 @@ export function DevicesPanel({ initialData, canManage, mayUseDesk, canExport, ac
                       setConfirming(null);
                       focusStateButton(actionButtonId(id), state);
                     }}
+                    unassignAsking={unassign.askingId === device.id}
+                    onAskUnassign={unassign.ask}
+                    onConfirmUnassign={(d) => void unassign.run(d)}
+                    onCancelUnassign={unassign.cancel}
                   />
                 ))
               )}
