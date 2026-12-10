@@ -14,7 +14,7 @@ describe('the filter of the sessions', () => {
   });
 
   it('filter_readsTheDeviceAndTheZone', () => {
-    const filter = parseSessionFilter({ device: ' 234567890 ', zone: 'kunden', from: '', to: '' });
+    const filter = parseSessionFilter({ device: ' 234567890 ', zone: 'kunden', uuid: '', from: '', to: '' });
     expect([filter.rustdeskId, filter.zone]).toEqual(['234567890', 'kunden']);
     // A zone that the list does not know is no zone: the list is not narrowed by it.
     expect(parseSessionFilter({ ...EMPTY_SESSION_FILTER, zone: 'KUNDEN' }).zone).toBeUndefined();
@@ -44,6 +44,7 @@ describe('the filter of the sessions', () => {
     expect(sessionFilterValues({ device: '234567890', zone: 'intern', from: '2026-12-03', to: '' })).toEqual({
       device: '234567890',
       zone: 'intern',
+      uuid: '',
       from: '2026-12-03',
       to: '',
     });

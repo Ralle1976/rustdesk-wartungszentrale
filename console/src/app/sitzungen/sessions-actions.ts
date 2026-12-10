@@ -6,6 +6,7 @@ export function toParams(values: SessionFilterValues, page: number): URLSearchPa
   const params = new URLSearchParams();
   if (values.device.trim()) params.set('device', values.device.trim());
   if (values.zone.trim()) params.set('zone', values.zone.trim());
+  if (values.uuid.trim()) params.set('uuid', values.uuid.trim());
   if (values.from.trim()) params.set('from', values.from.trim());
   if (values.to.trim()) params.set('to', values.to.trim());
   params.set('page', String(page));
@@ -32,6 +33,7 @@ export async function exportSessions(format: 'csv' | 'json', values: SessionFilt
       format,
       device: values.device.trim(),
       zone: values.zone.trim(),
+      uuid: values.uuid.trim(),
       from: values.from.trim(),
       to: values.to.trim(),
     }),

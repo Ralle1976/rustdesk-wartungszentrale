@@ -66,7 +66,7 @@ export type AuditIntegrityReport = {
   };
 };
 
-type RawLedgerRow = {
+export type RawLedgerRow = {
   seq: string;
   hash: string;
   hash_vorgaenger: string;
@@ -75,7 +75,7 @@ type RawLedgerRow = {
   erstellt_am: Date;
 };
 
-function summarizeRow(row: RawLedgerRow): AuditEntryView {
+export function summarizeRow(row: RawLedgerRow): AuditEntryView {
   let payload: Record<string, unknown> = {};
   try {
     const parsed = JSON.parse(row.nutzlast_canonical) as unknown;
@@ -280,7 +280,7 @@ function formatChainCheck(check: ChainCheck): AuditIntegrityReport['chain'] {
 // The effectiveness of an assignment on the page (wave 6, §3.1.4): one reading for the whole page — the rows of
 // the devices once, the counts of the attempts once over the whole chain (no LIMIT, no OFFSET). The list, the
 // export and the detail page read the same lines from the same reader, so nothing can drift apart.
-async function attachAssignEffects(pool: Context['pool'], entries: AuditEntryView[]): Promise<void> {
+export async function attachAssignEffects(pool: Context['pool'], entries: AuditEntryView[]): Promise<void> {
   const objAt = (value: unknown): Record<string, unknown> | null =>
     value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
   const wanted = entries

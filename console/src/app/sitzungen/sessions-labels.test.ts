@@ -28,9 +28,9 @@ describe('the words of the sessions page', () => {
   });
 
   it('filter_isNamedInWords', () => {
-    expect(describeSessionFilter({ device: '', zone: '', from: '', to: '' })).toEqual([]);
+    expect(describeSessionFilter({ device: '', zone: '', uuid: '', from: '', to: '' })).toEqual([]);
     expect(
-      describeSessionFilter({ device: '234567890', zone: 'intern', from: '2026-12-03', to: '2026-12-04' }),
+      describeSessionFilter({ device: '234567890', zone: 'intern', uuid: '', from: '2026-12-03', to: '2026-12-04' }),
     ).toEqual([
       { label: 'Gerät', value: '234567890' },
       { label: 'Zone', value: 'Intern' },

@@ -84,6 +84,32 @@ export function AuditFilterSection({ form, setForm, open, setOpen, actions, busy
             onChange={(event) => setField('device')(event.target.value)}
           />
         </label>
+        <label className={styles.span2}>
+          Geräte-UUID
+          <input
+            type="search"
+            placeholder="Kennung des Clients"
+            value={form.uuid}
+            onChange={(event) => setField('uuid')(event.target.value)}
+          />
+        </label>
+        <label className={styles.span2}>
+          Zone
+          <select value={form.zone} onChange={(event) => setField('zone')(event.target.value)}>
+            <option value="">Alle Zonen</option>
+            <option value="kunden">Kunden-Zone</option>
+            <option value="intern">Interne Zone</option>
+          </select>
+        </label>
+        <label className={styles.span2}>
+          Sammelzuordnung
+          <input
+            type="search"
+            placeholder="Kennung der Sammel-Freigabe"
+            value={form.batch}
+            onChange={(event) => setField('batch')(event.target.value)}
+          />
+        </label>
         <div className={styles.range} role="group" aria-label="Zeitraum">
           <label>
             Von

@@ -34,6 +34,7 @@ export function describeSessionFilter(values: SessionFilterValues): { label: str
   };
   add('Gerät', values.device);
   if (values.zone.trim() !== '') rows.push({ label: 'Zone', value: zoneLabel(values.zone.trim()) });
+  add('Geräte-UUID', values.uuid);
   add('Von', values.from ? formatDateInput(values.from) : '');
   add('Bis', values.to ? formatDateInput(values.to) : '');
   return rows;

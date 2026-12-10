@@ -21,6 +21,7 @@ export default async function Page() {
         canManage={mayChange(me.role)}
         mayUseDesk={!isReadOnlyRole(me.role)}
         canExport={mayExportAudit(me.role)}
+        actorName={me.name}
       />
     </Shell>
   );

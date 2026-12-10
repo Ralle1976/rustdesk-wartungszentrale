@@ -40,6 +40,9 @@ export type SessionPage = {
 export type SessionFilter = {
   rustdeskId?: string;
   zone?: Zone;
+  // The UUID the client reports. The device is unique with ID, UUID and zone; the exact device link of wave 6
+  // carries all three, so sessions of a device with the same ID in another zone stay out.
+  deviceUuid?: string;
   // The first instant in and the first instant out: a session belongs to the period when it overlaps it.
   from?: Date | null;
   to?: Date | null;
@@ -48,9 +51,9 @@ export type SessionFilter = {
 };
 
 // The values the page and the route read from the address bar. They are the words of the form.
-export type SessionFilterValues = { device: string; zone: string; from: string; to: string };
+export type SessionFilterValues = { device: string; zone: string; uuid: string; from: string; to: string };
 
-export const EMPTY_SESSION_FILTER: SessionFilterValues = { device: '', zone: '', from: '', to: '' };
+export const EMPTY_SESSION_FILTER: SessionFilterValues = { device: '', zone: '', uuid: '', from: '', to: '' };
 
 export const SESSIONS_PER_PAGE = 25;
 export const SESSIONS_MAX_PER_PAGE = 100;
@@ -78,11 +81,13 @@ function dayBounds(raw: string): { start: Date; end: Date } | null {
 export function parseSessionFilter(values: SessionFilterValues, page = 1): SessionFilter {
   const device = values.device.trim();
   const zone = ZONES.find((known) => known === values.zone.trim());
+  const uuid = values.uuid.trim();
   const from = dayBounds(values.from);
   const to = dayBounds(values.to);
   return {
     rustdeskId: device === '' ? undefined : device,
     zone,
+    deviceUuid: uuid === '' ? undefined : uuid,
     from: from?.start ?? null,
     to: to?.end ?? null,
     page: Number.isInteger(page) && page > 0 ? page : 1,
@@ -96,7 +101,7 @@ export function sessionFilterValues(params: Record<string, string | string[] | u
     const value = params[name];
     return (Array.isArray(value) ? value[0] : value ?? '').trim();
   };
-  return { device: one('device'), zone: one('zone'), from: one('from'), to: one('to') };
+  return { device: one('device'), zone: one('zone'), uuid: one('uuid'), from: one('from'), to: one('to') };
 }
 
 type SessionRowRaw = {
@@ -157,6 +162,7 @@ export async function listSessions(pool: Pool, filter: SessionFilter = {}): Prom
   };
   if (filter.rustdeskId) clauses.push(`v.rustdesk_id = ${push(filter.rustdeskId)}`);
   if (filter.zone) clauses.push(`v.zone = ${push(filter.zone)}`);
+  if (filter.deviceUuid) clauses.push(`v.device_uuid = ${push(filter.deviceUuid)}`);
   if (filter.from || filter.to) {
     // A session belongs to the period when it runs in it: it began before the period ended and did not end before
     // it began. A session without a beginning has no place in a period. A bound that was not given is open on that

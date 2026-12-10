@@ -51,3 +51,73 @@ export function zoneLabel(zone: string): string {
 export function deviceName(device: Pick<AdminDeviceRow, 'hostname' | 'rustdeskId'>): string {
   return device.hostname ? `„${device.hostname}“ (${device.rustdeskId})` : device.rustdeskId;
 }
+
+// How the Sammel-Freigabe names a tenant (§3.1.6): names are not unique, so the label carries the zone, the
+// number of assigned devices and the ending of the tenant UUID. The ending is not an assumption (AT-W6-29):
+// while another tenant shares name, kind, device count and the ending, the label grows until the two differ.
+export function tenantLabel(
+  tenants: readonly { id: string; kind: string; name: string; deviceCount: number }[],
+  tenantId: string,
+): string {
+  const tenant = tenants.find((t) => t.id === tenantId);
+  if (!tenant) return tenantId;
+  const rivals = tenants.filter(
+    (t) => t.id !== tenantId && t.name === tenant.name && t.kind === tenant.kind && t.deviceCount === tenant.deviceCount,
+  );
+  const uuid = tenantId.toLowerCase();
+  let length = 4;
+  // The growth stops at the whole UUID: a rival that matched every digit cannot exist, but the loop must end.
+  while (length < uuid.length && rivals.some((r) => r.id.toLowerCase().slice(-length) === uuid.slice(-length))) {
+    length = Math.min(length + 4, uuid.length);
+  }
+  const zone = tenant.kind === 'internal' ? 'Interne Zone' : 'Kunden-Zone';
+  const count = `${tenant.deviceCount} ${tenant.deviceCount === 1 ? 'Gerät' : 'Geräte'}`;
+  return `${tenant.name} · ${zone} · ${count} · …${uuid.slice(-length)}`;
+}
+
+// The word for one result of a Sammel-Freigabe. The page shows the reason sentence beside it, the entry
+// number when the chain holds one, "kein Eintrag" when it does not.
+export const BATCH_RESULT_WORDS: Record<string, string> = {
+  assigned: 'zugeordnet',
+  refused: 'abgewiesen',
+  conflict: 'im Konflikt',
+  not_found: 'unbekannt',
+  invalid: 'ungültig',
+  ledger_failed: 'Nachweis nicht geschrieben',
+  update_failed: 'Gerät nicht aktualisiert',
+  not_attempted: 'nicht versucht',
+};
+
+export type BatchMessage = {
+  kind: 'notice' | 'error';
+  text: string;
+  // The link to the entries of the batch: only when the batch can have written one (§3.1.6).
+  link: string | null;
+  // One line per device: RustDesk-ID, word, sentence, entry.
+  lines: string[];
+};
+
+// The message of a finished Sammel-Freigabe (§3.1.6): the six counters apart, one line per device, the audit
+// link only when the batch can hold entries. It is a success word only when every naming was assigned.
+export function batchMessageOf(outcome: {
+  batchId: string;
+  summary: { assigned: number; unique: number; refused: number; conflict: number; ledgerFailed: number; updateFailed: number; notAttempted: number };
+  results: readonly { status: string; rustdeskId?: string; ledgerSeq?: string; reason?: { code: string; message: string } }[];
+}): BatchMessage {
+  const s = outcome.summary;
+  const counters =
+    `Zugeordnet ${s.assigned} · Im Konflikt ${s.conflict} · Nachweis nicht geschrieben ${s.ledgerFailed} · ` +
+    `Gerät nicht aktualisiert ${s.updateFailed} · Abgewiesen ${s.refused} · Nicht versucht ${s.notAttempted}`;
+  const entries = s.assigned + s.conflict + s.updateFailed;
+  return {
+    kind: s.assigned === s.unique ? 'notice' : 'error',
+    text: `Die Sammel-Freigabe ist abgeschlossen. ${counters}.`,
+    link: entries > 0 ? `/audit?batch=${outcome.batchId}` : null,
+    lines: outcome.results.map((r) => {
+      const word = BATCH_RESULT_WORDS[r.status] ?? r.status;
+      const entry = r.ledgerSeq ? `Eintrag #${r.ledgerSeq}` : 'kein Eintrag';
+      const sentence = r.reason ? ` — ${r.reason.message}` : '';
+      return `${r.rustdeskId ?? '?'}: ${word}${sentence} (${entry}).`;
+    }),
+  };
+}

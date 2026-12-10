@@ -21,14 +21,21 @@ export async function postAdminAction<T = Record<string, unknown>>(
     try {
       await passkeyFlow('/api/auth/confirm/options', '/api/auth/confirm/verify', 'get');
     } catch (error) {
-      throw new Error(`Erneute Passkey-Bestätigung fehlgeschlagen: ${messageOf(error)}`);
+      // Nothing was sent yet: the failure travels as a refusal, so a batch run keeps its selection.
+      const failure = new Error(`Erneute Passkey-Bestätigung fehlgeschlagen: ${messageOf(error)}`);
+      (failure as Error & { status?: number }).status = 403;
+      throw failure;
     }
     response = await send();
     body = (await response.json().catch(() => ({}))) as { error?: string; code?: string };
   }
 
   if (!response.ok) {
-    throw new Error(body.error || `Aktion fehlgeschlagen (HTTP ${response.status}).`);
+    // The status travels with the message: the Sammel-Freigabe reads it to tell a refusal (the selection
+    // stays) from an unknown result (the list is read again).
+    const error = new Error(body.error || `Aktion fehlgeschlagen (HTTP ${response.status}).`);
+    (error as Error & { status?: number }).status = response.status;
+    throw error;
   }
   return body as T;
 }

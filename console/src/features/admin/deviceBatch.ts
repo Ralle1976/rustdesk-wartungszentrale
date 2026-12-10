@@ -2,15 +2,17 @@ import { randomUUID } from 'node:crypto';
 import type { Context } from '../auth/context';
 import { Refused } from '../auth/route';
 import type { SignedIn } from '../auth/sessions';
-import { assignVerdict } from '../devices/assignRule';
+import { BATCH_MAX, assignVerdict } from '../devices/assignRule';
 import { alarmOf } from '../ledger/alarms';
 import { appendLedger } from '../ledger/ledger';
 import { actorOf, carrierOf } from '../persons/entry';
 import { UUID_RE } from './devices';
 
 // The Sammel-Freigabe (wave 6, §3.1.2/3.1.3): at most 100 devices in one request, one entry per device, one
-// result per naming. The request answers 200 once it has begun; every device stands on its own.
-export const BATCH_MAX = 100;
+// result per naming. The request answers 200 once it has begun; every device stands on its own. The cap itself
+// lives with the pure rule (assignRule.ts), where the page reads it from as well.
+
+export { BATCH_MAX };
 
 export type BatchStatus =
   | 'assigned' | 'refused' | 'conflict' | 'not_found' | 'invalid'

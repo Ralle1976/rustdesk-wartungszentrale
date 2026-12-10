@@ -17,6 +17,7 @@ export function POST(request: Request): Promise<Response> {
     const values: SessionFilterValues = {
       device: typeof body.device === 'string' ? body.device : '',
       zone: typeof body.zone === 'string' ? body.zone : '',
+      uuid: typeof body.uuid === 'string' ? body.uuid : '',
       from: typeof body.from === 'string' ? body.from : '',
       to: typeof body.to === 'string' ? body.to : '',
     };

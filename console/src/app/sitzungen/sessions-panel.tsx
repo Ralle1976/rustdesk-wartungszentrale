@@ -160,6 +160,15 @@ export function SessionsPanel({ initial, initialFilter, canExport }: Props) {
               </select>
             </label>
             <label>
+              Geräte-UUID
+              <input
+                type="search"
+                placeholder="Kennung des Clients"
+                value={filter.uuid}
+                onChange={(e) => setField('uuid')(e.target.value)}
+              />
+            </label>
+            <label>
               Von
               <input type="date" value={filter.from} onChange={(e) => setField('from')(e.target.value)} />
             </label>

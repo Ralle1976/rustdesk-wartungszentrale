@@ -42,5 +42,8 @@ export function proxy(request: NextRequest) {
   headers.set('content-security-policy', contentSecurityPolicy(nonce));
   const response = NextResponse.next({ request: { headers } });
   for (const [name, value] of Object.entries(securityHeaders(nonce))) response.headers.set(name, value);
+  // The device detail page answers per request and carries the identifiers of one row (AT-W6-31): no client or
+  // shared cache may keep it. The list `/geraete` keeps its behaviour — the rule starts at the second segment.
+  if (request.nextUrl.pathname.startsWith('/geraete/')) response.headers.set('cache-control', 'no-store');
   return response;
 }
