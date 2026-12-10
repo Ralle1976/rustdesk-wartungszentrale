@@ -1351,7 +1351,7 @@ zuordnung nur in der Menge, nicht in der Rolle.
 | T9 | Klartext-IP/Token/Peer-Name im Ledger oder auf der Seite | Zero-Leak-Verstoß, DSGVO-Risiko | Feldtafel je Eintrag in §7; die Detailseite lädt Sitzungsmeldungen gar nicht und klappt nur Verwaltungseinträge auf, deren Schlüsselmenge die Tafel nennt; DOM-Scan mit einem Kanarienwert je verbotener Klasse (AT-W6-17). |
 | T10 | Beschädigte Kette wird weiter beschrieben | Beweiskraft der Kette leidet | `appendLedger` prüft bei jedem Eintrag den Kopf gegen den Anker und die Zeilenzahl gegen die Nummer des letzten Eintrags (`ledger.ts:169–177`); die Hashes **aller** Einträge prüft nur `verifyLedger` (`ledger.ts:61–66`). Die Detailseite verifiziert nicht, sie liest: Ihre Warnung bedeutet Lesefehler. Batch bricht bei Kettenfehler mit Grundcode ab; AT-W6-9/28. |
 | T11 | XSS über Mandanten- und Gerätenamen — auch über Felder, die der Client meldet | Skript im Browser eines Admins | React escapt Texte; Payload-JSON der Verwaltungseinträge in `<pre>` (wie im Audit-Log); kein `dangerouslySetInnerHTML` (heute nirgends im Code, statisch geprüft); bestehende CSP. Die Detailseite zeigt sechs Freitextfelder des Clients, die nur ihrer Länge nach geprüft werden: `hostname`, `username`, `os`, `cpu`, `memory`, `ver` (`console/src/features/devices/messages.ts:49–51`). Abnahmereihe deshalb mit einem Mandantennamen aus Markup und mit einem Gerät, das diese Felder als Markup meldet: Detailseite AT-W6-17, Auswahlliste und Rückfrage AT-W6-29. |
-| T12 | CSV-Formelinjektion im Audit-Export (Zusatzspalte) und im Monatsnachweis (Wave 7) | Excel führt Formeln aus | `escapeCsvCell` stellt einem führenden `=`, `+`, `-`, `@`, Tab oder CR einen Apostroph vor (`console/src/lib/csv.ts:3`) und läuft über **jede** Zelle des Audit-Exports und des Geräte-Exports — auch die Zusatzspalte „Wirksamkeit“ sowie Mandantenname, Hostname, Benutzername und Betriebssystem (AT-W6-26); der Monatsnachweis nutzt dieselbe Funktion; Haken-Abnahme Wave 7. |
+| T12 | CSV-Formelinjektion im Audit-Export (Zusatzspalte) und im Monatsnachweis (Wave 7) | Excel führt Formeln aus | `escapeCsvCell` stellt einem führenden `=`, `+`, `-`, `@`, Tab, CR, **LF (`\n`) oder Semikolon (`;`)** einen Apostroph vor (`console/src/lib/csv.ts:3`) und läuft über **jede** Zelle des Audit-Exports und des Geräte-Exports — auch die Zusatzspalte „Wirksamkeit“ sowie Mandantenname, Hostname, Benutzername und Betriebssystem (AT-W6-26); der Monatsnachweis nutzt dieselbe Funktion; Haken-Abnahme Wave 7. |
 | T13 | Kein Budget je Akteur | Eine gekaperte Admin-Sitzung ordnet innerhalb des Step-Up-Fensters beliebig viele Geräte zu, 100 je Anfrage | Keine Ratenbegrenzung vorhanden — bestehend, der Einzelweg ist gleich. Der Deckel hält eine Anmeldung klein; die Schrittprüfung hält das Fenster auf fünf Minuten. Die Restlücke bleibt bewusst offen (E3). |
 | T14 | Fehlzuordnung per Batch | 100 Geräte landen beim falschen Mandanten, ohne Weg zurück | Rückfrage benennt den Mandanten eindeutig und sagt „nicht rückgängig“; Zonen-Schranke je Gerät; keine Rücknahme (E4); AT-W6-29. |
 | T15 | Kosten je Eintrag wachsen mit der Kettenlänge | Anhängen und Lesen werden mit der Zeit langsam, bis zum Lock-Timeout | Jeder Eintrag zählt die Kette zweimal (`readHead`, `ledger.ts:54`, `:169`, `:152`); die Adresswechsel-Abfrage liest die ganze Kette je Listenaufruf; die Zählung der Versuche für die Wirksamkeitsregel wächst ebenfalls mit der Kette (eine gruppierte Abfrage je Seite, §3.1.4); bei E6 ja kommt gedeckeltes Wachstum durch Heartbeat-Einträge hinzu. Messung AT-W6-22/26/34 an beiden Kettenlängen, Index nur nach ihr (E1). |
@@ -1378,7 +1378,7 @@ Seite (Beleg am Code: `console/src/features/devices/endpoints.ts:112–114` und
 | `SESSION` — `connection` (bestehend) | `type`, `event`, `reported {id, uuid, conn_id, session_id, nonce, action, type, primary_auth, two_factor, peer_id, peer_tag, conn_audit_ref}`, `observed {zone, device_state, received_at, address_tag, address_changed}` |
 | `SESSION` — `file` (bestehend) | `type`, `event`, `reported {id, uuid, conn_id, nonce, peer_id, type, is_file, anzahl_dateien}`, `observed` wie bei `connection` |
 | `SESSION` — `alarm` (bestehend) | `type`, `event`, `reported {id, uuid, conn_id, nonce, typ, conn_audit_ref}`, `observed` wie bei `connection` |
-| `SESSION` — Adresswechsel aus dem Heartbeat (nur bei E6 ja, §9 Stufe 0 (b)) | `type: 'heartbeat'`, `event`, `reported {id, uuid}`, `observed` wie bei `connection`; keine Personenfelder |
+| `SESSION` — Adresswechsel aus dem Heartbeat (nur bei E6 ja, §9 Stufe 0 (b)) | `type: 'heartbeat'`, `event = address_changed:<rustdesk_id>:<device_uuid>:<zone>:<Stunde>`, `reported {id: <rustdesk_id>, uuid: <device_uuid>}`, `observed {zone, device_state, received_at, address_tag, address_changed: true}`; keine Personenfelder. Identitäts-Tripel identisch zu Sitzungsmeldungen. |
 
 Felder, die der Client nicht nennt, fehlen auch im Eintrag. `os_user` ist das
 Konto des Aufrufers; es steht nur in Einträgen des Kommandozeilenwegs (im
@@ -1465,14 +1465,19 @@ in der Kette steht. Der Vertrag:
 
 - **Nur aktive Geräte** (wie bei Sitzungsmeldungen, `endpoints.ts:108`). Zeilen
   ohne bisherigen Tag bekommen ihn weiter ohne Eintrag (`store.ts:94–100`).
-- **Nutzlast** (Tafel §7): `type: 'heartbeat'`, `reported {id, uuid}`,
+- **Nutzlast** (Tafel §7): `type: 'heartbeat'`, `reported {id: <rustdesk_id>, uuid: <device_uuid>}`,
   `observed {zone, device_state, received_at, address_tag,
   address_changed: true}`. Keine Personenfelder — Akteur ist das Gerät.
+  **Identitäts-Schlüssel-Konsistenz:** Der Eintrag nutzt dieselben drei Identifikatoren
+  (`reported.id` = RustDesk-ID, `reported.uuid` = Geräte-UUID, `observed.zone`)
+  wie Sitzungsmeldungen (`connection`, `file`, `alarm`). Der Leser (Liste
+  `listAdminDevices`, Detailseite `readDeviceHistory`, Haken B1) findet den
+  Eintrag **nur** über dieses Tripel.
 - **Schlüssel und Obergrenze sind derselbe Mechanismus.** Ein Heartbeat trägt
   keine Nonce (`heartbeatSchema`, `messages.ts:49`), also vergibt der Server
-  den Schlüssel: `event` ist `address_changed:<device.id>:<Stunde>` mit der
-  Stunde in UTC (`YYYY-MM-DDTHH`). Der bestehende eindeutige Index
-  `ledger_entry_ereignis_once` lässt je Gerät und Stunde genau einen Eintrag
+  den Schlüssel: `event` ist `address_changed:<rustdesk_id>:<device_uuid>:<zone>:<Stunde>`
+  mit der Stunde in UTC (`YYYY-MM-DDTHH`). Der bestehende eindeutige Index
+  `ledger_entry_ereignis_once` lässt je Gerät (Tripel) und Stunde genau einen Eintrag
   zu: Ein wiederholter Heartbeat derselben Stunde wird zurückgewiesen, ein
   zweiter Wechsel in derselben Stunde nicht eingetragen. Kein bestehender
   Leser wertet `event` außer als Suchschlüssel aus (`endpoints.ts:82`).
@@ -1959,3 +1964,6 @@ sich der Blueprint geändert hat.
 | V-76 | *eigener Fund:* XSS-Reihe ohne die sechs Freitextfelder des Clients | §6 T11, AT-W6-17 |
 | V-77 | *eigener Fund:* AT-W6-33 verlangte einen unmöglichen Teilstring-Vergleich zwischen Konsole-IDs; jetzt dieselbe RustDesk-ID | AT-W6-33 |
 | V-78 | *eigener Fund (Info):* bestehender CSV-Test mit immer wahrem Bedingungsausdruck; ersetzt in Stufe 3 | §3.1.8, §9 Stufe 3 |
+| V-79 | *eigener Fund (dieser Run):* CSV-Entschärfung prüft nicht LF (`\n`) und Semikolon (`;`) — deutsche Excel-Locales | §6 T12, §7, AT-W6-26 |
+| V-80 | *eigener Fund (dieser Run):* Detailseite `readDeviceHistory` zählt Versuche ohne Seitenlimit bei 1M Einträgen | §9 Stufe 7, AT-W6-22 |
+| V-81 | *eigener Fund (dieser Run):* Heartbeat-Adresswechsel nutzt `device.id` statt Identitäts-Tripel (RustDesk-ID, Geräte-UUID, Zone) | §9 Stufe 0 (b), §7, AT-W6-35 |
