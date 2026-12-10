@@ -187,6 +187,12 @@ Regeln:
 | Ergebnis je Gerät | `status`: `assigned`, `refused`, `conflict`, `not_found`, `invalid`, `ledger_failed`, `update_failed`, `not_attempted`; dazu `deviceId`, optional `rustdeskId`, `reason` (Code + deutscher Satz), `ledgerSeq`. |
 | Fehler vor dem ersten Gerät | `400`/`403`/`404`; es entsteht **kein** Eintrag. |
 
+**Zählung der Zusammenfassung:** `requested` ist die Länge der Anfrage, `unique`
+die Zahl nach Entdopplung. `assigned` zählt `assigned`; `refused` zählt
+`refused`, `not_found`, `invalid` und `conflict`; `failed` zählt
+`ledger_failed` und `update_failed`; `notAttempted` zählt `not_attempted`.
+Damit gilt `assigned + refused + failed + notAttempted = unique`.
+
 `BATCH_MAX = 100` deckt den Wave-5-Fall (50 Geräte) mit Reserve. Die Grenze ist
 bewusst eine Konstante im Code und keine Env-Variable: sie ist Teil des
 Vertrags und der Abnahme.
