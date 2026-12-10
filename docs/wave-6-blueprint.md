@@ -12,7 +12,7 @@ Fassung aus zwei Richtungen (Gegenmodell auf der Abnahmeliste, ein Reviewer ohne
 Vorwissen auf beiden Dokumenten) und verwarf sie: Seine berechtigten Punkte
 (V-47 bis V-67; der Kern von V-47 ist am Code widerlegt, seine Schärfung der
 Tests ist übernommen) sind eingearbeitet. Eigene Funde beim Gegenlesen sind
-V-45, V-46, V-68 bis V-72 und die Namensklärung der vier Kennungen (§3.2.1:
+V-45, V-46, V-68 bis V-78 und die Namensklärung der vier Kennungen (§3.2.1:
 „Geräte-UUID“ ist am Code die Kennung des Clients, nicht `device.id`). §10.6
 nennt die Grenzen dieser Fassung. Dieser
 Text ist allein gültig; der eingereichte Stand ist `main` @ `ab88560`.
@@ -468,7 +468,9 @@ mit (eine Abfrage für alle) und zählen die Versuche in **einer gruppierten
 Abfrage je Seite** — über alle Einträge der geladenen Geräte, ohne `LIMIT`,
 ohne `OFFSET`. Es gibt keinen Index auf Payload-Feldern: Diese Abfrage liest
 die Kette, ihr Aufwand wächst mit jeder Sitzung. Sie gehört deshalb zur
-Messung an der langen Kette (AT-W6-22/34). Die Spalte des Audit-Exports heißt
+Messung an der langen Kette (AT-W6-22/34) — mit Grenzen: Die Audit-Liste
+einer Seite mit 25 Einträgen braucht höchstens 1 s, der Audit-Export mit
+500 Zeilen höchstens 2 s (§10.4). Die Spalte des Audit-Exports heißt
 „Wirksamkeit (Stand des Exports)“, weil der Wert zum Zeitpunkt des Exports
 aufgelöst wird und sich danach ändern kann.
 
@@ -560,7 +562,12 @@ steht im Bedrohungsmodell (T13) und ist eine offene Entscheidung (E3).
 - **Mandant eindeutig benannt:** Namen sind nicht eindeutig (`tenant.name` ohne
   Eindeutigkeit, `console/prisma/schema.prisma:20`). Auswahlliste und Rückfrage
   zeigen deshalb „Name · Kundenzone oder Interne Zone · Zahl der zugeordneten
-  Geräte · Endung …abcd der Mandanten-UUID“; die Route erhält die UUID.
+  Geräte · Endung …abcd der Mandanten-UUID“; die Route erhält die UUID. Vier
+  Endziffern sind der Regelfall, keine Annahme: Teilen zwei wählbare Mandanten
+  Name, Art, Zone, Gerätezahl **und** die letzten vier Ziffern, zeigt die
+  Liste bei beiden so viele weitere Endziffern, bis die Bezeichnungen sich
+  unterscheiden — zwei verschiedene UUIDs unterscheiden sich immer
+  (AT-W6-29).
 - **Rückfrage:** `RowConfirm`-Muster mit `aria-label="Bestätigung erforderlich"`;
   der Text nennt Zahl und die eindeutige Bezeichnung, z. B. „3 Geräte dem
   Mandanten ‚Musterbau GmbH · Kundenzone · 12 Geräte · …4f2a‘ zuordnen und
@@ -705,7 +712,14 @@ flowchart TD
   Zählung der Zusammenfassung (sechs Zähler, Summe und Zahl der Einträge je
   Batch, AT-W6-8/24), Grundcode je Kettenfehler und deutscher Satz,
   Ergebnistexte; die Batch-Schleife öffnet keine eigene Transaktion über
-  mehrere Geräte (AT-W6-22).
+  mehrere Geräte (AT-W6-22) — gezeigt am Pool-Doppel der bestehenden
+  Ledger-Tests (`console/src/features/ledger/ledger.test.ts:36–49`): Jedes
+  Geräte-Update folgt erst nach der Rückgabe des Ledger-Clients.
+- **DB, Lock im Batch:** Ein Doppel des Pools hält den Batch zwischen dem 50.
+  und dem 51. Gerät an; eine zweite Verbindung liest in der Pause und nach dem
+  Ende `pg_locks`: keine Zeile mit `locktype = 'advisory'` und den beiden
+  Schlüsselteilen des Kettenschlosses (`ledger.ts:22`). So ist beobachtet, was
+  der statische Nachweis nur erschließt (AT-W6-22).
 - **DB:** Happy Path 3 Geräte; Fremdzone; nicht wartend; unbekannt; Eintrag ohne
   UUID-Form; Entdopplung; Wettlauf zweier Batches; Wettlauf im Einzelweg und
   zwischen Sperren und Zuordnen (AT-W6-25); Kettenfehler-Abbruch mit Grundcode
@@ -719,7 +733,14 @@ flowchart TD
   Tabelle in §3.1.4 — je Zeile mit `attempts = 1` und `attempts > 1` — und für
   einen Eintrag vor Wave 6; die Zählung der Versuche als eine gruppierte
   Abfrage (AT-W6-26); Audit-Liste, Audit-Export und Detailseite zeigen
-  dieselbe Zusatzzeile.
+  dieselbe Zusatzzeile. Die Zählung gehört mit Grenzen zur Messung:
+  Audit-Liste einer Seite mit 25 Einträgen ≤ 1 s, Audit-Export mit 500 Zeilen
+  ≤ 2 s (§3.1.4, AT-W6-22).
+- **CSV:** `escapeCsvCell` je Freitextspalte beider Exporte mit den sechs
+  Zeichen am Zellanfang (AT-W6-26). Der bestehende Unit-Test
+  `console/src/features/audit/export.test.ts:8` assertet den richtigen Wert
+  über einen Bedingungsausdruck, der immer wahr ist; er wird mit dem Export in
+  Stufe 3 durch einen ohne den toten Zweig ersetzt (V-78, kein Beweismangel).
 - **E2E:** Auswahl und Deckel bei mehr als 100 wartenden Geräten (AT-W6-29),
   zwei gleichnamige Mandanten, Zonen-Hinweis, Rückfrage mit „nicht
   rückgängig“, Ergebnis mit sechs Zählern und Zeile je Gerät, „Ergebnis
@@ -1329,7 +1350,7 @@ zuordnung nur in der Menge, nicht in der Rolle.
 | T8 | Personensperre während des Laufs | gesperrter Akteur schreibt weiter | `signedIn` prüft bei jeder Anfrage; ein laufender Batch wird zu Ende geführt, seine Einträge bleiben und nennen den Akteur in fünf Feldern (§3.1.4); die nächste API-Anfrage der gesperrten Person erhält 401 (AT-W6-36); das Restfenster ist dokumentiert (§3.1.5). |
 | T9 | Klartext-IP/Token/Peer-Name im Ledger oder auf der Seite | Zero-Leak-Verstoß, DSGVO-Risiko | Feldtafel je Eintrag in §7; die Detailseite lädt Sitzungsmeldungen gar nicht und klappt nur Verwaltungseinträge auf, deren Schlüsselmenge die Tafel nennt; DOM-Scan mit einem Kanarienwert je verbotener Klasse (AT-W6-17). |
 | T10 | Beschädigte Kette wird weiter beschrieben | Beweiskraft der Kette leidet | `appendLedger` prüft bei jedem Eintrag den Kopf gegen den Anker und die Zeilenzahl gegen die Nummer des letzten Eintrags (`ledger.ts:169–177`); die Hashes **aller** Einträge prüft nur `verifyLedger` (`ledger.ts:61–66`). Die Detailseite verifiziert nicht, sie liest: Ihre Warnung bedeutet Lesefehler. Batch bricht bei Kettenfehler mit Grundcode ab; AT-W6-9/28. |
-| T11 | XSS über Geräte-/Mandantennamen | Skript im Browser eines Admins | React escapt Texte; Payload-JSON der Verwaltungseinträge in `<pre>` (wie im Audit-Log); kein `dangerouslySetInnerHTML` (heute nirgends im Code, statisch geprüft); bestehende CSP; Abnahmereihe mit einem Namen aus Markup: Detailseite AT-W6-17, Auswahlliste und Rückfrage AT-W6-29. |
+| T11 | XSS über Mandanten- und Gerätenamen — auch über Felder, die der Client meldet | Skript im Browser eines Admins | React escapt Texte; Payload-JSON der Verwaltungseinträge in `<pre>` (wie im Audit-Log); kein `dangerouslySetInnerHTML` (heute nirgends im Code, statisch geprüft); bestehende CSP. Die Detailseite zeigt sechs Freitextfelder des Clients, die nur ihrer Länge nach geprüft werden: `hostname`, `username`, `os`, `cpu`, `memory`, `ver` (`console/src/features/devices/messages.ts:49–51`). Abnahmereihe deshalb mit einem Mandantennamen aus Markup und mit einem Gerät, das diese Felder als Markup meldet: Detailseite AT-W6-17, Auswahlliste und Rückfrage AT-W6-29. |
 | T12 | CSV-Formelinjektion im Audit-Export (Zusatzspalte) und im Monatsnachweis (Wave 7) | Excel führt Formeln aus | `escapeCsvCell` stellt einem führenden `=`, `+`, `-`, `@`, Tab oder CR einen Apostroph vor (`console/src/lib/csv.ts:3`) und läuft über **jede** Zelle des Audit-Exports und des Geräte-Exports — auch die Zusatzspalte „Wirksamkeit“ sowie Mandantenname, Hostname, Benutzername und Betriebssystem (AT-W6-26); der Monatsnachweis nutzt dieselbe Funktion; Haken-Abnahme Wave 7. |
 | T13 | Kein Budget je Akteur | Eine gekaperte Admin-Sitzung ordnet innerhalb des Step-Up-Fensters beliebig viele Geräte zu, 100 je Anfrage | Keine Ratenbegrenzung vorhanden — bestehend, der Einzelweg ist gleich. Der Deckel hält eine Anmeldung klein; die Schrittprüfung hält das Fenster auf fünf Minuten. Die Restlücke bleibt bewusst offen (E3). |
 | T14 | Fehlzuordnung per Batch | 100 Geräte landen beim falschen Mandanten, ohne Weg zurück | Rückfrage benennt den Mandanten eindeutig und sagt „nicht rückgängig“; Zonen-Schranke je Gerät; keine Rücknahme (E4); AT-W6-29. |
@@ -1483,11 +1504,11 @@ entfällt. Nachweis der Stufe: AT-W6-30 (Sitzungsmeldung) und AT-W6-35
 | --- | --- | --- | --- |
 | 1 | `src/features/devices/assignRule.ts` (neu), `src/features/devices/assignEffect.ts` (neu), `src/features/admin/devices.ts` | reine Regel `assignVerdict(device, tenant)`; reine Wirksamkeitsregel; bedingtes Update im Einzelweg und bei Sperren/Freigeben | AT-W6-25/26, bestehende DB-Tests grün |
 | 2 | `src/features/admin/devices.ts`, `src/app/api/admin/devices/route.ts` | `assignDeviceBatch`, Aktion `assign_batch`, Antwortvertrag, Nachlese-Regel, Grundcodes | AT-W6-1..10, AT-W6-27/28/36 |
-| 3 | `src/features/audit/service.ts`, `src/app/audit/*`, Audit-Export | Zusatzzeilen Wirksamkeit und Sammelzuordnung; Batch-Filter Pflicht; exakter Gerätefilter (`uuid`, `zone`) — nur bei Anfragen mit allen drei Parametern; Export-Spalte „Wirksamkeit“ | AT-W6-24/26/32/33 |
+| 3 | `src/features/audit/service.ts`, `src/app/audit/*`, Audit-Export samt `src/features/audit/export.test.ts` | Zusatzzeilen Wirksamkeit und Sammelzuordnung; Batch-Filter Pflicht; exakter Gerätefilter (`uuid`, `zone`) — nur bei Anfragen mit allen drei Parametern; Export-Spalte „Wirksamkeit“; der bestehende CSV-Test ohne den immer wahren Bedingungsausdruck (V-78) | AT-W6-24/26/32/33 |
 | 4 | `src/app/geraete/devices-row.tsx` (neu), `src/app/geraete/devices-batch-bar.tsx` (neu), `src/app/geraete/devices-panel.tsx` | Zeilen-Split, Auswahl mit Deckel, eindeutig benannter Mandant, Rückfrage, Ergebnis, „Ergebnis unbekannt“, Auswahl nach Fehler | E2E AT-W6-11/12/29, AT-W6-20 (Größen und Einmaligkeit über den Importgraphen) |
 | 5 | `src/features/devices/sessions.ts`, `src/app/sitzungen/*` | Filter `deviceUuid` (exakte SQL-Bedingung), Link-Parameter | AT-W6-16/32 |
 | 6 | `src/features/devices/detail.ts` (neu), `src/app/geraete/[id]/page.tsx` (neu), `src/proxy.ts` (nur, falls AT-W6-31 den Kopf nicht an der Seite findet) | eigener Leser, exakte Prädikate, Seite, `cache-control: no-store` (Kopf der Antwort; der Proxy setzt ihn nur, falls die Messung ihn verlangt) | AT-W6-13..19, AT-W6-31/33 |
-| 7 | Messprotokoll; Messroutine in `e2e/proof.ts` | **Messung an der langen Kette:** Kosten je Eintrag, Batch-Laufzeit, Liste `/geraete`, Detailseite, nebenläufiger Append | AT-W6-22/34; scheitert sie, Stopp und Entscheidung E1 |
+| 7 | Messprotokoll; Messroutine in `e2e/proof.ts`; DB-Test zur Haltung des Locks | **Messung an der langen Kette:** Kosten je Eintrag, Batch-Laufzeit mit Ergebnisprüfung, Wirksamkeitsregel in Audit-Liste und Audit-Export, Liste `/geraete`, Detailseite, nebenläufiger Append; Beobachtung des Kettenschlosses im Batch über `pg_locks` | AT-W6-22/34; scheitert sie, Stopp und Entscheidung E1 |
 | 8 | `e2e/14-geraete-sammel.spec.ts`, `e2e/15-geraete-detail.spec.ts`, `e2e/proof.ts` | E2E, Proof-Ordner, Viewports | E2E + visuelle Abnahme |
 | 9 | Gates | `tsc --noEmit`, `eslint`, Unit, DB, E2E, Build, Zero-Leak, Diff-Scope | Protokoll |
 
@@ -1566,7 +1587,10 @@ explizit dokumentiert.
    über 100 Geräte (`BATCH_MAX`): ≤ 2 s bei 100 000 und bei 1 000 000
    Einträgen. Hält er sie nicht, senkt die Umsetzung den Deckel nicht still —
    er ist Teil des Vertrags —, sondern stoppt mit Entscheidung E1. Kein
-   stilles Timeout: Die Antwort nennt je Gerät ein Ergebnis.
+   stilles Timeout: Die Antwort nennt je Gerät ein Ergebnis. Zur selben
+   Messung gehört die Wirksamkeitsregel, die ohne Index die Kette liest:
+   Audit-Liste mit 25 Einträgen ≤ 1 s, Audit-Export mit 500 Zeilen ≤ 2 s
+   (§3.1.4) — ohne diese Grenzen bliebe die teuerste Abfrage ungemessen.
 2. **„Die Detailseite zeigt Einträge eines anderen Geräts mit gleicher
    RustDesk-ID.“**
    *Gegenmittel:* exakte Nachfilterung und ein DB-Test mit zwei UUIDs an einer
@@ -1766,6 +1790,69 @@ Mechanismus über den bestehenden Index (§9 Stufe 0 (b)).
 - **Plan-Status:** überarbeitet. Das Urteil fällt die Gegenprüfung
   (Veto-Dokument, §12), nicht der Autor der Nachschärfung.
 
+**Fünfte Runde — Abgleich der Abnahmeliste gegen Blueprint und Code.** Jede
+Zeile von Teil I wurde gegen den Vertragsabschnitt gelesen, der sie trägt, und
+gegen den Code, den sie zitiert. 22 Zeilen sind neu gefasst, AT-W6-36 ist neu,
+und der Abgleich ergab sechs eigene Funde (V-73 bis V-78 im Veto-Dokument,
+§11.3): (1) Die Wirksamkeitsregel gehörte zur Messung, ohne eine Grenze zu
+haben (§3.1.4, §10.4, AT-W6-22). (2) Dass der Batch das Kettenschloss nicht
+über mehrere Geräte hält, war nur aus der Messung erschlossen; ein Pool-Doppel
+hält den Batch jetzt an, und `pg_locks` wird in der Pause gelesen (§3.1.8,
+§9 Stufe 7, AT-W6-22). (3) Die Endung der Mandanten-UUID konnte bei
+gleichnamigen Mandanten gleich sein; die Liste verlängert sie, bis sich die
+Bezeichnungen unterscheiden (§3.1.6, AT-W6-29). (4) Die XSS-Reihe ließ die
+sechs Freitextfelder aus, die der Client meldet (§6 T11, AT-W6-17). (5)
+AT-W6-33 verlangte einen Teilstring-Vergleich zwischen Konsole-IDs — den es
+nicht geben kann, weil eine UUID eine andere nur als ganze enthalten kann; die
+fremden Einträge tragen jetzt dieselbe RustDesk-ID (AT-W6-33). (6) Ein
+bestehender Unit-Test des CSV-Exports assertet richtig, aber über einen immer
+wahren Bedingungsausdruck (Info, kein Beweismangel; §3.1.8, V-78).
+
+**🔍 Experten-Linse**
+
+- Die Grenzen für Audit-Liste und Export sind zwei Zeilen in einer Messung,
+  die ohnehin ansteht — kein vierter Messlauf.
+- Das Pool-Doppel ist das Muster der bestehenden Tests, keine neue Testhilfe.
+
+**🕳️ Blind-Spot-Scan**
+
+| Kategorie | Status | Hinweis |
+| --- | --- | --- |
+| Error paths | ⚠️ | Unverändert: „Eintrag ja, Update unbekannt“ bleibt sichtbar, nicht heilbar (E2). |
+| Testing | ⚠️ | 36 geplant, 0 ausgeführt. Der Lock-Test braucht eine zweite Verbindung und ein Doppel, das den Lauf anhält. |
+| Security | ⚠️ | Die Client-Felder sind Teil der XSS-Reihe; der immer wahre Ausdruck im CSV-Test bleibt bis Stufe 3 (V-78). |
+| Performance | ❌ | Unverändert offen, jetzt mit Grenzen für die Wirksamkeitsregel. Messung AT-W6-22/26/34. |
+| Dependencies | ✅ | Keine neue Abhängigkeit. |
+| State | ✅ | Keine Änderung an Zuständen oder Feldern. |
+| Concurrency | ⚠️ | Unverändert: zwei Versuche im engen Wettlauf, ehrlich als „einer von n“. |
+| Operational | ⚠️ | `tsc --noEmit` weiter ohne Skript und ohne CI-Schritt; Stufe 9 verlangt es im Protokoll. |
+
+**🌐 3D-Blick**
+
+- **[near]** AT-W6-17 und AT-W6-29 nennen die Felder, in die das Markup
+  geschrieben wird; ein Test ohne Feldliste findet nichts.
+- **[middle]** Die Abnahmeliste zitiert Code-Stellen; jede ist in dieser Runde
+  am Code nachgelesen.
+- **[far]** V-78 ist ein Hinweis auf den Testbestand unter dem neuen Code:
+  Tests, die richtig sind, aber schwer lesbar. Stufe 3 räumt ihn mit auf.
+
+**😈 Advocatus Diaboli**
+
+1. **„36 Abnahmezeilen sind unbedienbar.“** → Die Gruppen in §8 sind der
+   Index, die Spalte „Falsifikation“ nennt je Zeile die Bedingung, an der sie
+   bricht.
+2. **„Wer prüft, dass die Zeilen Code zitieren, den es gibt?“** → Die
+   Gegenprüfung dieser Fassung mit Code-Zugriff (Veto-Dokument, §12).
+
+**📋 Ergebnis der Reflexion**
+
+- **Übernommen:** alle sechs Funde; V-78 als Aufgabe der Stufe 3, nicht als
+  Änderung dieser Stage.
+- **Bewusst akzeptiert:** die offenen Punkte E1 bis E6 wie in der vierten
+  Runde.
+- **Plan-Status:** überarbeitet. Das Urteil fällt die Gegenprüfung
+  (Veto-Dokument, §12), nicht der Autor der Nachschärfung.
+
 ---
 
 ## 11. Nicht-Ziele und Handover
@@ -1866,3 +1953,9 @@ sich der Blueprint geändert hat.
 | V-71 | CSV-Klausel leer für den Audit-Export; jetzt jede Zelle, jede Freitextspalte | §6 T12, AT-W6-26 |
 | V-72 | „E6 ja“ nur für aktive Geräte | §9 Stufe 0 (b), AT-W6-35 |
 | — | *Eigener Fund der zweiten Nachschärfung:* „Geräte-UUID“ ist am Code `device.device_uuid` (Exportspalte), nicht `device.id`; vier Namen festgelegt | §0, §3.2.1, §3.2.3, AT-W6-13 |
+| V-73 | *eigener Fund:* Wirksamkeitsregel in der Messung ohne Grenze; jetzt Audit-Liste ≤ 1 s, Audit-Export ≤ 2 s | §3.1.4, §3.1.8, §9 Stufe 7, §10.4, AT-W6-22/26 |
+| V-74 | *eigener Fund:* Kettenschloss im Batch nur erschlossen; jetzt `pg_locks` in der Pause, Pool-Doppel für den Ablauf | §3.1.8, §9 Stufe 7, AT-W6-22 |
+| V-75 | *eigener Fund:* Endung der Mandanten-UUID konnte gleich sein; Liste verlängert sie | §3.1.6, AT-W6-29 |
+| V-76 | *eigener Fund:* XSS-Reihe ohne die sechs Freitextfelder des Clients | §6 T11, AT-W6-17 |
+| V-77 | *eigener Fund:* AT-W6-33 verlangte einen unmöglichen Teilstring-Vergleich zwischen Konsole-IDs; jetzt dieselbe RustDesk-ID | AT-W6-33 |
+| V-78 | *eigener Fund (Info):* bestehender CSV-Test mit immer wahrem Bedingungsausdruck; ersetzt in Stufe 3 | §3.1.8, §9 Stufe 3 |
