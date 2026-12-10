@@ -4,8 +4,11 @@ Deterministische, schwarzkastenfähige Abnahmekriterien zu `docs/SPEC_WALL.md`,
 Stand Wave 5. Jede Zeile nennt den Nachweis, der sie prüft. „Unit“ = `npm test`,
 „DB“ = `npm run test:db`, „E2E“ = `npm run test:e2e`.
 
-**Teil I (unten)** ist die **Planung** für Wave 6 (Stage 1, Zero-Code) und
-noch nicht umgesetzt; die Abschnitte A–H bleiben der Stand Wave 5.
+**Teil I (unten)** ist die Abnahmeliste der **Wave 6** (Sammel-Freigabe und
+Geräte-Detailseite). Sie ist seit der Wave-6-Umsetzung **umgesetzt** (Stand
+`main` @ `7270bb1`); die Belege stehen in `docs/proof/wave-6/` und der
+unabhängigen Abnahme `docs/wave-6-abnahme-cross-audit.md`. Die Abschnitte
+A–H bleiben der Stand Wave 5.
 
 ## A. Verhalten der Datenschicht
 
@@ -130,13 +133,20 @@ Einlöse-Tests, ohne Wort-Einziehung und CLI-Sperre je einer der Reset-Tests.
 
 ## I. Wave 6 — Planung (Stage 1, Zero-Code): Sammel-Freigabe und Geräte-Detailseite
 
-> **Status:** geplant, nicht umgesetzt. Dieser Teil ist die Abnahmeliste für die
-> Wave-6-Umsetzung (Blueprint: `docs/wave-6-blueprint.md`). In der Zero-Code-
-> Stage wurden keine Tests ausgeführt; jede Zeile nennt den Nachweis und die
-> **Falsifikations-Pflicht** der Umsetzung. Die Stage-2-Nachschärfung
+> **Status:** umgesetzt (as-built). Dieser Teil war die Abnahmeliste für die
+> Wave-6-Umsetzung (Blueprint: `docs/wave-6-blueprint.md`) und ist mit ihr
+> ausgeführt. Belege: `docs/proof/wave-6/fleet-job-mxhds4q2-0cdc36.md`
+> (Stage 7–9, E2E 27/27 inkl. Specs 14/15, NVMe-Gegenlauf) und
+> `docs/proof/wave-6/messung-stufe-7.md` (AT-W6-22/34 mit Herleitung der
+> Hardware-Ursache); unabhängige Wiederholung der Gates:
+> `docs/wave-6-abnahme-cross-audit.md`. Die Stage-2-Nachschärfung
 > (`docs/wave-6-egm-veto.md`, zwei blinde Angriffe) hat AT-W6-6 bis 18 und
 > 20 bis 24 verschärft (19 ist unverändert) und die Gruppe I.4 (AT-W6-25 bis
 > 35) ergänzt.
+> **Grenze:** die zwei Mess-Gates (Batch ≤ 2 000 ms, AT-W6-22/34) sind
+> hardwareabhängig — auf Datenträgern mit `fsync` ≥ ~7 ms unentscheidbar,
+> auf NVMe mit 593,7 ms (100 000 Einträge) und 488,9 ms (1 000 000) bestanden.
+> Die **Falsifikations-Pflicht** jeder Zeile bleibt bestehen.
 > Grenzen in den Messzeilen sind Vorgaben, keine Messwerte. „Unit“ = `npm test`, „DB“ =
 > `npm run test:db`, „E2E“ = `npm run test:e2e`, „Messung“ = dokumentiertes
 > Messprotokoll, „visuell“ = Screenshot in `docs/qa_visual_proof/` mit den

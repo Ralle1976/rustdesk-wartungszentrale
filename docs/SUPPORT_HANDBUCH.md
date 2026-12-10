@@ -25,6 +25,7 @@ Praxisleitfaden für Support-Mitarbeiter und Administratoren: Welches Paket beko
 2. Alle 15–18 Sekunden meldet sich der Client per `/api/heartbeat` + `/api/sysinfo` bei der Konsole.
 3. Unter `/geraete` erscheint das neue Gerät zunächst im Zustand **`pending`** (unbekannt).
 4. Admin (`owner`/`admin`) ordnet das Gerät einem Mandanten zu → Status wechselt auf **`active`**, alle künftigen Sitzungen landen mandantensauber im Audit-Ledger (`/audit`).
+5. Mehrere wartende Geräte lassen sich in einem Zug freigeben (**Sammel-Freigabe**, bis 100 je Durchgang) — mit Rückfrage und Teilergebnissen (zugeordnet / abgelehnt / „Ergebnis unbekannt“); die RustDesk-ID in der Liste führt auf die **Geräte-Detailseite** des Geräts (Inventar, Zustand, Heartbeat, Verwaltungsverlauf, Sitzungsmeldungen).
 
 ### B. Spontan-Hilfe leisten
 1. Kunde lädt `Wartung-Spontan.exe` herunter und klickt **„Fernwartung starten“**.

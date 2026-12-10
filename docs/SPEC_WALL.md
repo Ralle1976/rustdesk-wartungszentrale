@@ -14,6 +14,17 @@ Lebenszyklus einer Domänen-Verknüpfung im Enterprise-Betrieb der Konsole
 Steuerpult) sind in `ROADMAP.md`, `docs/ARCHITECTURE.md` und
 `docs/SSO_AND_ENTERPRISE_ADMIN.md` beschrieben.
 
+**Schnitt zu Wave 6/7 (Stand `main` @ `7270bb1`).** Die Wellen 6
+(Sammel-Freigabe, Geräte-Detailseite, Adresswechsel-Eintrag — Blueprint:
+`docs/wave-6-blueprint.md`) und 7 (Zuordnung zurücknehmen — Plan:
+`docs/wave-7-blueprint.md`) berühren den Lebenszyklus der Domänen-Verknüpfung
+nicht; dieser Teil der Wand bleibt, wie er ist. Dieselbe Grundeigenschaft,
+die dieser Spezifikation ihre Invarianten gibt, wird dort für Geräte
+festgehalten: **Einträge der Protokollkette werden nie nachträglich
+umgeschrieben** — die geplante Rücknahme (§4.2 des Wave-7-Blueprints)
+verweigert sich deshalb jedem Gerät mit Sitzungsnachweisen, dessen
+Mandanten-Angabe sonst zur Lesenzeit leer würde.
+
 ---
 
 ## 1. Begriffe

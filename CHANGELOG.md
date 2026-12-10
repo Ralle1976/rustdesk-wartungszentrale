@@ -16,6 +16,40 @@ AGPL-3.0-Kerne (RustDesk Client & Server) stehen in
 
 #### Konsole (`console/`, Apache-2.0)
 
+- **Sammel-Freigabe wartender Geräte (`/geraete`)**: bis 100 wartende Geräte
+  lassen sich in einem Zug einem Mandanten freigeben (`BATCH_MAX = 100`).
+  Die Aktion fragt nach, arbeitet Gerät für Gerät mit eigenem Ketteneintrag
+  und eigener Gerätezeile (kein Sammel-Commit) und meldet sechs Zähler:
+  zugeordnet, abgelehnt, Kettenfehler, Zeilenfehler, verweigert und
+  „Ergebnis unbekannt“ für Geräte, deren Zeile ein gleichzeitiger Vorgang
+  inzwischen bewegt hat (409 mit der Nummer des Versuchs-Eintrags). Sieben
+  Grundcodes (`LEDGER_BUSY` bis `LEDGER_UNCONFIRMED`) unterscheiden die
+  Fehlerarten; die Auswahl nach fehlgeschlagenen Geräten bleibt stehen, und
+  die Wirksamkeit je Batch steht als eigene Zeile in der Audit-Liste und im
+  Audit-Export.
+- **Geräte-Detailseite (`/geraete/<id>`)**: je Gerät Fakten (Inventar,
+  Zustand, Heartbeat, geändertes Adresszeichen), der vollständige
+  Verwaltungsverlauf aus der Protokollkette (Zuordnung, Sperren, Freigaben)
+  und die exakten Sitzungsmeldungen des Geräte-Tripels
+  (RustDesk-ID + Geräte-UUID + Zone) — mit exakten Filtern statt
+  Namensähnlichkeit, Links zu Audit und Sitzungen und ohne Schreibknöpfe
+  (die Seite liest; schreiben tun die Listen und die Kommandozeile).
+- **Adresswechsel steht in der Kette**: meldet der Heartbeat eines
+  freigegebenen Geräts eine neue Adresse, schreibt die Konsole jetzt einen
+  eigenen `SESSION`-Eintrag (`address_changed:<RustDesk-ID>:<UUID>:<Zone>:
+  <Stunde UTC>`) — höchstens einer je Gerät und Stunde, der Eintrag kommt
+  vor dem Zeichen in der Geräteliste. Die Kennzahl „geänderte Adresse“ liest
+  damit, was die Kette schreibt, und der Anker-Zeitraum deckt jeden
+  Adresswechsel ab.
+- **Kettenzähler statt Kettenzählung**: die Länge der Protokollkette steht
+  in einer eigenen Tabelle (`ledger_counter`, Migration
+  `20261210100000_ledger_counter`) und wird beim Anhang O(1) geprüft statt
+  je Zeile zu zählen — Audit-Liste bei 1 000 000 Einträgen von 1 188,6 ms auf
+  2,1 ms, Anhang von 44,3 ms auf 5–10 ms (Messprotokoll:
+  `docs/proof/wave-6/messung-stufe-7.md`). Die Schadenserkennung bleibt:
+  eine Zeile, die hinter dem Rücken des Triggers verschwindet, fällt beim
+  nächsten Anhang auf; Löschen und Abzählen darf die Anwendungsrolle nicht.
+
 - **Domänen-Verknüpfung entziehen und wiederherstellen (`/benutzer`)**: eine
   Verknüpfung mit dem Domänenkonto lässt sich jetzt sperren, ohne die Person
   zu löschen oder zu deaktivieren — der Weg für Austritte, verlorene
