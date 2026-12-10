@@ -6,6 +6,7 @@ import {
   listAdminDevices,
   updateDeviceState,
 } from '../../../../features/admin/devices';
+import { BATCH_MAX, assignDeviceBatch } from '../../../../features/admin/deviceBatch';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,6 +39,18 @@ export function POST(request: Request): Promise<Response> {
       }
       const result = await updateDeviceState(ctx, me, { deviceId, state });
       return Response.json({ ok: true, ...result });
+    }
+
+    if (action === 'assign_batch') {
+      // The list of the names is validated before any device is touched: 1 to 100 entries, then the service
+      // sorts invalid names and repetitions out on its own (wave 6, §3.1.2).
+      const tenantId = textField(body, 'tenantId', 64);
+      const deviceIds = body.deviceIds;
+      if (!Array.isArray(deviceIds) || deviceIds.length === 0 || deviceIds.length > BATCH_MAX) {
+        throw new Refused('Die Liste der Geräte muss 1 bis 100 Geräte-Kennungen enthalten.');
+      }
+      const outcome = await assignDeviceBatch(ctx, me, { tenantId, deviceIds });
+      return Response.json(outcome, { headers: { 'cache-control': 'no-store' } });
     }
 
     if (action === 'create_tenant') {

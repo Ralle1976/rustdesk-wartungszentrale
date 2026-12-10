@@ -3,11 +3,12 @@ import type { Context } from '../auth/context';
 import { Refused } from '../auth/route';
 import type { SignedIn } from '../auth/sessions';
 import { onlineStatus, type OnlineStatus } from '../devices/status';
+import { assignVerdict } from '../devices/assignRule';
 import { appendLedger } from '../ledger/ledger';
 import { actorOf, carrierOf } from '../persons/entry';
 import { describeFailure } from '../../lib/failure';
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type AdminDeviceRow = {
   id: string;
@@ -143,16 +144,14 @@ export async function assignDeviceTenant(
   if (!device) throw new Refused('Dieses Gerät wurde nicht gefunden.', 404);
   if (!tenant) throw new Refused('Dieser Mandant wurde nicht gefunden.', 404);
 
-  // Only a waiting device is assigned. A device that is already free or locked keeps its state: assigning it would
-  // unlock it behind the back of the operator (the command line refuses the same way).
-  if (device.state !== 'pending') {
+  // Only a waiting device of the tenant's zone is assigned — the one rule the single path and the batch share
+  // (the command line refuses the same way).
+  const verdict = assignVerdict(device, tenant);
+  if (!verdict.ok) {
     throw new Refused(
-      `Das Gerät ist nicht wartend (Zustand „${device.state}“). Nur wartende Geräte lassen sich zuordnen.`,
-    );
-  }
-  if ((tenant.kind === 'internal') !== (device.zone === 'intern')) {
-    throw new Refused(
-      `Zone-Konflikt: Gerät liegt in Zone "${device.zone}", Mandant ist "${tenant.kind === 'internal' ? 'Intern' : 'Kunde'}".`,
+      verdict.reason === 'state'
+        ? `Das Gerät ist nicht wartend (Zustand „${device.state}“). Nur wartende Geräte lassen sich zuordnen.`
+        : `Zone-Konflikt: Gerät liegt in Zone "${device.zone}", Mandant ist "${tenant.kind === 'internal' ? 'Intern' : 'Kunde'}".`,
     );
   }
 
@@ -173,10 +172,15 @@ export async function assignDeviceTenant(
     ctx.anchors,
   );
 
-  await ctx.prisma.device.update({
-    where: { id: device.id },
+  // The row only moves while it still shows the state the operator saw (wave 6, AT-W6-25): a concurrent
+  // assignment has won, and this attempt stands in the chain without having changed the device.
+  const changed = await ctx.prisma.device.updateMany({
+    where: { id: device.id, state: device.state },
     data: { tenant_id: tenant.id, state: 'active' },
   });
+  if (changed.count !== 1) {
+    throw new Refused(`Das Gerät wurde inzwischen verändert. Ihr Versuch steht als Eintrag #${entry.seq}.`, 409);
+  }
 
   return { ledgerSeq: entry.seq.toString(), deviceId: device.id, tenantId: tenant.id, state: 'active' };
 }
@@ -217,10 +221,14 @@ export async function updateDeviceState(
     ctx.anchors,
   );
 
-  await ctx.prisma.device.update({
-    where: { id: device.id },
+  // Locking and freeing write only while the row still shows the state the operator saw (AT-W6-25).
+  const changed = await ctx.prisma.device.updateMany({
+    where: { id: device.id, state: device.state },
     data: { state: args.state },
   });
+  if (changed.count !== 1) {
+    throw new Refused(`Das Gerät wurde inzwischen verändert. Ihr Versuch steht als Eintrag #${entry.seq}.`, 409);
+  }
 
   return { ledgerSeq: entry.seq.toString(), deviceId: device.id, state: args.state };
 }
