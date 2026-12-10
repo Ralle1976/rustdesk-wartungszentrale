@@ -3,6 +3,9 @@
 Fleet-Job `job-mxgojlsz-159042`, Branch `fleet/job-mxgojlsz-159042`, Stand 2026-12-09.
 Grundlage: `docs/wave-4-rustdesk-wartungszentrale.md` (§ „Ehrliche Restlücken für
 Wave 5“) und `docs/wave-4-abnahme-cross-audit.md`.
+Stage 4 (Abnahme/Cross-Audit): Job `job-mxgquljn-6c16ac`, Branch `fleet/job-mxgquljn-6c16ac`.
+Stage 5 (Zero-Leak, PR-Bereitschaft, Kundenlücken): Job `job-mxgs9sfu-8b3fbb`,
+Branch `fleet/job-mxgs9sfu-8b3fbb` (siehe §7–§10).
 
 ## Ziel dieser Welle
 
@@ -164,3 +167,132 @@ in `docs/wave-5-abnahme-cross-audit.md` §4.
 
 Kein Deploy, kein Tag, kein Merge nach `main`, keine Änderung an der
 Sicht-Definition, kein neues Datenfeld, keine Aufweichung der Sperre.
+
+## 7. Stage 5 — Gerätebestand als Datei (dritter Funktions-Fix dieser Welle)
+
+**Die Kundenlücke:** Der Sitzungs-Nachweis war exportierbar, der Gerätebestand
+nicht. Genau ihn braucht der Wartungsbetrieb bei jeder Übergabe: die Liste der
+betreuten Geräte für den Kunden, die Inventur zum Vertrag, der Abgleich nach
+einem Rollout. Bis hierher blieb dafür nur ein Screenshot der Tabelle oder ein
+Blick in die Datenbank — für einen Nachweis zu wenig.
+
+**Vorher:** `/geraete` filterte (Suche, Zone, Status) nur auf dem Bildschirm;
+die Seite hatte keinen Weg, den gefilterten Bestand als Datei herauszugeben.
+
+**Jetzt:**
+
+- **Eine Filterregel für Liste und Datei** (`console/src/features/devices/deviceList.ts`):
+  Suche über Hostname, RustDesk-ID, Mandant, Betriebssystem, Benutzer, Zone
+  und Geräte-UUID (ohne Groß-/Kleinschreibung), Zone und Zustand wie die Pille
+  der Liste, dazu `statusWord` und `deviceZoneLabel`. Die Liste auf dem
+  Bildschirm und der Export lesen dieselbe Funktion; die frühere Kopie der
+  Filterlogik in `devices-panel.tsx` ist ersetzt.
+- **Export** (`console/src/features/devices/deviceExport.ts`): CSV (BOM für
+  Excel, deutsche Spalten) und JSON (nennt, wer las, und welcher Ketteneintrag
+  ihn deckt). Je Gerät RustDesk-ID, Hostname, Zone, Mandant, Zustand, letzter
+  Heartbeat, Erstkontakt, Betriebssystem, RustDesk-Version, Benutzer, CPU,
+  Arbeitsspeicher, Geräte-UUID, „ja“ bei geänderter Adresse. Nicht gemeldete
+  Felder bleiben leer; Zellen mit Formelbeginn werden entschärft
+  (`lib/csv.ts`).
+- **Route** `POST /api/admin/devices/export` für Eigentümer, Admins und die
+  Auditor-Rolle mit Export (`mayExportAudit`); Techniker und die Auditor-Rolle
+  ohne Export bekommen 403, ohne dass ein Eintrag entsteht.
+- **Kettennachweis:** jeder Export schreibt ADMIN `device_export` mit Format,
+  Zeilenzahl, Filter (Suche, Zone, Status) und Akteur. Die Audit-Seite nennt
+  die Aktion „Gerätebestand exportiert“ samt Format, Zahl und Zone.
+- **Oberfläche:** die beiden Knöpfe stehen nur den Export-Rollen im Kopf von
+  `/geraete`; die Antwort nennt den Ketteneintrag. Das Mandanten-Formular ist
+  als `devices-tenant-form.tsx` ausgezogen (eigener Zustand, eigene Antwort);
+  `devices-panel.tsx` sinkt von 488 auf 443 Zeilen. Die Nachrichten-Zeile
+  (`messageLine`) liegt jetzt für beide Seiten in
+  `console/src/components/message-line.tsx`, statt je Seite kopiert zu werden.
+
+**Nachweis:** `deviceList.test.ts` (5 Unit-Tests: Suche über alle Felder,
+Zonen/Status-Kombinationen, Zustandswörter), `deviceExport.test.ts`
+(5 Unit-Tests: BOM, Spalten, leere Felder, Adresszeichen, Quoting/Formel),
+`deviceExport.db.test.ts` (5 DB-Tests: Rollen-Absage ohne Eintrag, CSV mit
+Zeilen und Ketteneintrag, Filterwirkung im Inhalt und im Eintrag,
+Adresswechsel, JSON mit Leser und Eintragsnummer), E2E
+`13-geraete-export.spec.ts` (Knöpfe, Download-Dateiname, BOM und Zeilen der
+Datei, JSON-Zählung, Audit-Aktion, Bilder 1440×900 und 390×844).
+
+**Falsifikation (je einzeln geprüft, danach wieder grün):** Ohne die
+Rollenprüfung scheitert `deviceExport_refusesTheRolesThatTakeNoFile`; ohne die
+Filteranwendung scheitert `deviceExport_carriesTheFilterItWasReadWith`
+(erwartet 1 Zeile, bekommt 2).
+
+## 8. Zero-Leak-Gate und PR-Bereitschaft (Stage 5)
+
+- **Zero-Leak:** `node scripts/zero-leak-check.mjs` über den Arbeitsbaum und
+  den Wave-5-Diff. Geprüft: Secrets/Tokens, absolute lokale Pfade, private
+  IPs und Hostnamen, KI-Artefakte. Ergebnis: `PASSED` mit 0 Befunden
+  (Detail im Abschlussbericht des Jobs). Test-Fixtures nutzen weiterhin
+  `203.0.113.0/24` und `.test`-Namen; `.env*` bleibt ignoriert.
+- **Branch-Stand:** `fleet/job-mxgs9sfu-8b3fbb` baut auf
+  `fleet/job-mxgquljn-6c16ac` (Stage 4) auf; dieser enthält `b071064`
+  (Stage 3, `fleet/job-mxgojlsz-159042`) vollständig. Die ältere Etappe ist
+  also enthalten, nicht parallel neu gebaut. Weitere `fleet/*`-Branches des
+  Repos sind keine Etappen dieser Welle: `fleet/job-mxg8oqdl-5ac87d`,
+  `fleet/job-mxg9xsey-83d078` und `fleet/job-mxfzsa9u-467646` liegen in der
+  Stage-4-Historie (ahead 0); `fleet/job-mxf7a21w-c563f7` trägt genau einen
+  Commit aus dem Kundenpaket-Strang (`2121cb3`, Adressen für die
+  Client-Ausrollung, 2026-12-08), der weder in `main` noch in dieser Welle
+  liegt — er bleibt bewusst außerhalb (Release-/Paket-Strang, nicht dieser
+  Auftrag).
+- **Gates:** `tsc --noEmit` sauber, `eslint .` 0 Fehler (3 unveränderte
+  Alt-Warnungen), Unit **71 Dateien / 491 Tests**, DB **28 Dateien /
+  188 Tests**, E2E **24 bestanden, 1 Showcase-Skip** (25 Tests), Build grün.
+- **PR-Text (Vorschlag, kein Merge ausgeführt):** „Wave 5 — Personensperre
+  beim Einrichtungswort und Passkey-Reset, Einziehen offener Worte,
+  `users-panel`-Split, partieller Index für die Geräteansicht der View
+  `verbindung` (47,3 ms → 1,0 ms) und Gerätebestand als CSV/JSON mit
+  Kettennachweis auf `/geraete`. Alle Suiten grün, Zero-Leak bestanden,
+  keine Migration außer dem additiven Index, kein Deploy, kein Tag.“
+- **Release-Gates unverändert:** kein Live-Deploy, kein Tag, kein Merge nach
+  `main`, kein Publish. `v1.0.1`/`v1.0.2` und Upstream-Patch #17131 bleiben
+  `waiting_go`.
+
+## 9. Post-Wave-Discovery für Wave 6 (Kunden- und Wettbewerbssicht)
+
+Aus dem Vergleich mit RustDesk Server Pro, Tactical RMM, Action1, Atera und
+ScreenConnect — und aus dem eigenen Bedienweg — bleiben diese Lücken. Jede ist
+als Endnutzer-Funktion formuliert, nicht als Doku-Punkt, und ist ohne
+Schema-Bruch machbar.
+
+1. **Sammel-Aktion für wartende Geräte** (höchster Wert für den Rollout): Ein
+   Kunde mit 50 Geräten ordnet heute jedes einzeln einem Mandanten zu. Eine
+   Auswahl mehrerer wartender Geräte und **ein** Mandant für alle (Regeln wie
+   `assignDeviceTenant`, je Gerät ein Ketteneintrag) spart den größten
+   Bedienaufwand. Abnahme: Auswahl von n Geräten ergibt n Einträge und n
+   freigegebene Geräte; ein Gerät einer fremden Zone bleibt abgewiesen.
+2. **Geräte-Detailseite** (`/geraete/<id>`): Heartbeat-Verlauf,
+   Adresswechsel, Sperr-/Freigabe-Einträge und die Sitzungen des Geräts an
+   einer Stelle. Heute führt nur die Sitzungsliste dorthin. Abnahme: eine
+   Seite je Gerät mit den letzten n Ketteneinträgen und den Sitzungen, ohne
+   neue Tabelle (die Kette trägt alles).
+3. **Benachrichtigung bei Offline und Adresswechsel** (Betrieb): Die
+   Kennzahlen zeigen die Fälle, gemeldet wird niemand. Ein Webhook oder eine
+   Mail bei „Gerät seit x offline“ und „Adresse geändert“ ist der nächste
+   Schritt; er braucht einen Zustellweg (SMTP/Webhook) und eine
+   Wiederholungsregel, also eine eigene kleine Welle. Abnahme: ein Wechsel
+   erzeugt genau eine Meldung je Gerät und Zeitfenster, mit Ketteneintrag.
+4. **Selbstbedienung für die eigene Person**: eigene Passkeys ansehen und
+   einen zusätzlichen anlegen, eigene Sitzungen beenden — heute geht das nur
+   über Admin/Reset. Das ist Sicherheits-UX und senkt Supportlast. Abnahme:
+   eine angemeldete Person sieht ihre Schlüssel (ohne Geheimnisse) und beendet
+   eine fremde eigene Sitzung; die Rollenregeln der Admin-Wege bleiben
+   unberührt.
+5. **Geplanter Monatsnachweis je Kunde** (Wettbewerb): der Geräte- und
+   Sitzungs-Export existiert, muss aber geklickt werden. Ein monatlicher Lauf,
+   der beide Dateien je Mandant ablegt und den Ketteneintrag nennt, macht die
+   Wartung abrechenbar. Setzt Punkt 3 (Zustellweg) voraus.
+6. **Code-Hygiene als Mitnahme:** `devices-panel.tsx` ist mit 444 Zeilen unter
+   der Blockgrenze, aber über der 300er-Marke; der nächste Anlass (Punkt 1
+   oder 2) sollte die Zeile als `devices-row.tsx` ausziehen, wie es
+   `users-row.tsx` in dieser Welle zeigt.
+
+## 10. Was diese Welle nicht ist (Nachtrag Stage 5)
+
+Kein Deploy, kein Tag, kein Merge nach `main`, kein Publish, keine neue
+Migration, kein neues Feld, keine Änderung an der Ketten-Semantik. Die
+Geräte-Datei ist ein Lesevorgang mit Nachweis, keine Datenänderung.

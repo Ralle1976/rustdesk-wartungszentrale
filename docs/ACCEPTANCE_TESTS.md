@@ -114,3 +114,14 @@ Einlöse-Tests, ohne Wort-Einziehung und CLI-Sperre je einer der Reset-Tests.
 | G7 | Ein Passkey-Reset (Weboberfläche) zieht offene Einrichtungsworte ein: eine Einlösung, deren Ablauf vor dem Reset begann, wird danach mit der Wort-Absage abgewiesen; kein Schlüssel, keine Sitzung; nur das neue Wort des Resets ist offen. | DB (`setupReset`) |
 | G8 | Dasselbe über `person passkey-reset`, und die Kommandozeile wartet dabei nachweislich auf dieselbe Personensperre wie die Konsole. | DB (`setupReset`) |
 | G9 | Die Rollenregel der Einlösung wird unter der Sperre mit der aktuellen Rolle entschieden: eine Beförderung (Techniker → Admin), die während der Einlösung abschließt, weist einen nicht gebundenen Schlüssel mit `HARDWARE_KEY_NEEDED` ab, bevor er gespeichert wird; kein Schlüssel, keine Sitzung, Wort unverbraucht, Person bleibt eingeladen. | DB (`setupLock`) |
+
+## H. Wave 5 (Stage 5) — Gerätebestand als Datei (`/geraete`)
+
+| Nr. | Kriterium | Nachweis |
+| --- | --- | --- |
+| H1 | CSV und JSON des Gerätebestands sind für Eigentümer, Admins und die Auditor-Rolle mit Export freigegeben; Techniker und die Auditor-Rolle ohne Export erhalten 403, und ein abgewiesener Export hinterlässt keinen Ketteneintrag. | DB (`deviceExport`) |
+| H2 | Die Datei trägt genau die Zeilen der Liste: Suche (über Hostname, RustDesk-ID, Mandant, Betriebssystem, Benutzer, Zone, Geräte-UUID, ohne Groß-/Kleinschreibung), Zone und Status werden mit derselben Regel geprüft, die die Liste auf dem Bildschirm filtert (`src/features/devices/deviceList.ts`). Eine Datei mit Filter `berlin` enthält kein Gerät `HAUS-01`. | Unit (`deviceList`) + DB (`deviceExport`) |
+| H3 | Je Gerät eine Zeile in den Worten der Seite: RustDesk-ID, Hostname, Zone („Kunden-Zone“/„Interne Zone“), Mandant, Zustand („online“, „offline“, „inaktiv“, „wartend“, „gesperrt“), letzter Heartbeat, Erstkontakt, Betriebssystem, RustDesk-Version, Benutzer, CPU, Arbeitsspeicher, Geräte-UUID und „ja“ bei geänderter Adresse; nicht gemeldete Felder bleiben leer. Die CSV beginnt mit einem Byte Order Mark, und eine Zelle, die wie eine Formel beginnt, wird entschärft. | Unit (`deviceExport`) |
+| H4 | Jeder Export schreibt einen ADMIN-Eintrag `device_export` mit Format, Zeilenzahl, Filter (Suche, Zone, Status) und Akteur; die Kette bleibt intakt. Der Eintrag nennt keine Meldungsinhalte und keine Adresse. | DB (`deviceExport`) + `verifyLedger` |
+| H5 | Die Seite `/geraete` zeigt die beiden Knöpfe nur den Export-Rollen; ein Klick lädt eine Datei `wartungszentrale-geraete-<Zeitstempel>.csv` herunter und meldet den Ketteneintrag; das Audit-Log führt die Aktion als „Gerätebestand exportiert“. Desktop 1440×900 und Telefon 390×844 ohne Überlauf. | E2E (`13-geraete-export`) + visueller Nachweis |
+

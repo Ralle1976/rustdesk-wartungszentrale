@@ -51,6 +51,19 @@ AGPL-3.0-Kerne (RustDesk Client & Server) stehen in
   Audit-Exporte darf (Eigentümer, Admins, Auditoren), und jeder Export
   trägt sich selbst mit Format, Zeilenzahl und Filter in die
   Protokollkette.
+- **Gerätebestand als Datei (`/geraete`)**: die gefilterte Geräteliste
+  (Suche, Zone, Status) lässt sich als CSV (öffnet direkt in Excel, deutsche
+  Spalten) oder als JSON (nennt, wer las, und welcher Ketteneintrag ihn
+  deckt) herunterladen — für Kundenübergabe, Inventur und Vertragsprüfung.
+  Je Gerät stehen RustDesk-ID, Hostname, Zone, Mandant, Zustand, letzter
+  Heartbeat, Erstkontakt, Betriebssystem, Client-Version, angemeldeter
+  Benutzer, CPU, Arbeitsspeicher, Geräte-UUID und das Zeichen der geänderten
+  Adresse in der Datei. Liste und Datei lesen dieselbe Filterregel
+  (`src/features/devices/deviceList.ts`), damit die Datei nie andere Zeilen
+  trägt als die Liste; jeder Export steht mit Format, Zeilenzahl und Filter
+  in der Protokollkette (`src/features/devices/deviceExport.ts`), und die
+  Audit-Seite nennt die Aktion „Gerätebestand exportiert“. Exportieren
+  dürfen Eigentümer, Admins und Auditoren.
 - **Notfall-CLI: Konto- und Gerätesperre ohne Weboberfläche** (Ausfallplan
   Fall 1 und Fall 4): `device lock`/`device unlock` sperrt ein Gerät über
   RustDesk-ID und UUID-Anfang mit denselben Regeln wie die Benutzer- und
