@@ -65,14 +65,24 @@ export async function listAdminDevices(
       orderBy: [{ kind: 'desc' }, { name: 'asc' }],
       include: { _count: { select: { devices: true } } },
     }),
-    ctx.pool.query<{ device_id: string | null }>(`
-      SELECT DISTINCT nutzlast->'device'->>'id' AS device_id
+    // The identity triple of the reports (reported.id, reported.uuid, observed.zone): a report never carries the
+    // row id of the console, so the reader follows the same three identifiers the writers wrote (wave 6, E6).
+    ctx.pool.query<{ rustdesk_id: string | null; device_uuid: string | null; zone: string | null }>(`
+      SELECT DISTINCT
+        nutzlast->'reported'->>'id' AS rustdesk_id,
+        nutzlast->'reported'->>'uuid' AS device_uuid,
+        nutzlast->'observed'->>'zone' AS zone
       FROM public.ledger_entry
       WHERE art = 'SESSION' AND nutzlast->'observed'->>'address_changed' = 'true'
     `),
   ]);
 
-  const alarmed = new Set(alarmRows.rows.map((r) => r.device_id).filter((id): id is string => Boolean(id)));
+  const alarmed = new Set(
+    alarmRows.rows
+      .filter((r): r is { rustdesk_id: string; device_uuid: string; zone: string } =>
+        r.rustdesk_id !== null && r.device_uuid !== null && r.zone !== null)
+      .map((r) => `${r.rustdesk_id}|${r.device_uuid}|${r.zone}`),
+  );
 
   const devices: AdminDeviceRow[] = rawDevices.map((d) => ({
     id: d.id,
@@ -93,7 +103,7 @@ export async function listAdminDevices(
     firstSeenAt: d.first_seen_at.toISOString(),
     lastSeenAt: d.last_seen_at ? d.last_seen_at.toISOString() : null,
     addressTagLast: d.address_tag_last,
-    addressChanged: alarmed.has(d.id),
+    addressChanged: alarmed.has(`${d.rustdesk_id}|${d.device_uuid}|${d.zone}`),
   }));
 
   const tenants: AdminTenantRow[] = rawTenants.map((t) => ({

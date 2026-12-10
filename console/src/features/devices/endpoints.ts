@@ -135,7 +135,47 @@ function audit<T extends Report>(
 export const heartbeat: DeviceEndpoint<Heartbeat> = {
   schema: heartbeatSchema,
   async handle(report, context) {
-    await ensureDevice(context, report, { lastSeenAt: new Date(), clientVersion: report.ver });
+    const device = await ensureDevice(
+      context,
+      report,
+      { lastSeenAt: new Date(), clientVersion: report.ver },
+      // The row follows the chain: the entry of an address change stands first, the tag of the row after it.
+      { deferTag: true },
+    );
+    if (device.addressChanged && device.state === 'active') {
+      // One reading of the clock per report, as the audit endpoints do: it stands in the payload.
+      const receivedAt = new Date().toISOString();
+      // The hour in UTC caps the entries of a flickering address at one per hour; the unique index on the
+      // event key (ledger_entry_ereignis_once) carries the cap. The identity triple in the key is the one
+      // the readers of the metric look for (reported.id, reported.uuid, observed.zone).
+      const event = `address_changed:${device.rustdesk_id}:${device.device_uuid}:${device.zone}:${receivedAt.slice(0, 13)}`;
+      const payload = {
+        type: 'heartbeat',
+        event,
+        reported: { id: device.rustdesk_id, uuid: device.device_uuid },
+        observed: observed(device, context.zone, context.addressTag, receivedAt),
+      };
+      // Cheap before expensive: the index answers the hour cap without an append.
+      const first = await firstEntry(context.pool, event);
+      if (!first) {
+        await context.admitAppend();
+        try {
+          await appendLedger(context.pool, { kind: 'SESSION', payload }, context.anchors);
+        } catch (error) {
+          if (!isRepeat(error)) {
+            // The chain took nothing: the row keeps its old tag, the metric stays empty, and the next
+            // heartbeat reports the change again. The client still waits for nothing.
+            return Response.json({});
+          }
+          // The concurrent heartbeat of the same change won the race: its entry counts for this one too.
+        }
+        // The entry of this change stands: the row may follow it with the tag this heartbeat saw.
+        await context.prisma.device.update({
+          where: { id: device.id },
+          data: { address_tag_last: context.addressTag },
+        });
+      }
+    }
     // An object without sysinfo, disconnect, strategy and modified_at changes nothing at the device.
     return Response.json({});
   },

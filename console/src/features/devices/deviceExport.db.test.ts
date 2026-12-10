@@ -9,7 +9,7 @@ import { queryAuditLedger } from '../audit/service';
 import { Refused } from '../auth/route';
 import type { SignedIn } from '../auth/sessions';
 import { FileAnchors } from '../ledger/anchors';
-import { appendLedger, createAnchor, verifyLedger } from '../ledger/ledger';
+import { createAnchor, verifyLedger } from '../ledger/ledger';
 import { exportDevices } from './deviceExport';
 import { EMPTY_DEVICE_FILTER, type DeviceFilter } from './deviceList';
 
@@ -161,28 +161,8 @@ describe('the export of the device inventory', () => {
     expect((queried.entries[0].payload as { filter: { zone: string } }).filter.zone).toBe('intern');
   });
 
-  it('deviceExport_namesTheAddressChangeOfTheList', async () => {
-    const changed = await seed();
-    // The list marks a device whose address tag changed; the flag comes from the reports in the chain.
-    await appendLedger(
-      pool,
-      {
-        kind: 'SESSION',
-        payload: {
-          type: 'connection',
-          device: { id: changed.id, rustdesk_id: changed.rustdeskId },
-          observed: { address_changed: true },
-        },
-      },
-      anchors,
-    );
-    const exported = await exportDevices(ctx(), me('admin'), filter(), 'csv');
-    const row = exported.body.slice(1).split('\r\n')[1];
-    expect(row.endsWith(',ja')).toBe(true);
-    expect(exported.body).toContain(',ja');
-    // The export entry of the chain follows the report; both stand under their own kind.
-    await expect(verifyLedger(pool)).resolves.toMatchObject({ ok: true });
-  });
+  // The address change of the list is proven on the real report path (endpoints.db.test.ts, wave 6 AT-W6-30):
+  // a report the device sent, whose identity triple the metric of the list reads from the chain.
 
   it('deviceExport_handsTheJsonWithWhoReadIt', async () => {
     await seed();

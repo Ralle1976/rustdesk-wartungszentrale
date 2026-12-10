@@ -60,11 +60,13 @@ export async function ensureDevice(
   context: DeviceContext,
   report: { id: string; uuid: string },
   seen: Seen = {},
+  // The heartbeat defers the changed-tag write: its entry must stand in the chain first (wave 6, E6).
+  options: { deferTag?: boolean } = {},
 ): Promise<DeviceRecord> {
   const key = { rustdesk_id: report.id, device_uuid: report.uuid, zone: context.zone };
   const where = { rustdesk_id_device_uuid_zone: key };
   const found = await context.prisma.device.findUnique({ where, select: RECORD });
-  if (found) return touch(context, found, seen);
+  if (found) return touch(context, found, seen, options);
   // Every message that found no row asks for admission before it inserts, so a message that loses the race for the
   // row has cost a point as well: two first messages of one device cost two. That only narrows the budget.
   await context.admitRegistration();
@@ -87,17 +89,18 @@ export async function ensureDevice(
     // like any known device, so that what it saw is not lost.
     const raced = isUniqueViolation(error) ? await context.prisma.device.findUnique({ where, select: RECORD }) : null;
     if (!raced) throw error;
-    return touch(context, raced, seen);
+    return touch(context, raced, seen, options);
   }
 }
 
 // What a message writes on a row that exists: the time it was seen, the version it sent, and the address tag when it
 // differs. An empty version counts as a missing one. A row without a tag so far (written by hand) gets the tag
-// without an alarm: nothing was seen before it.
-async function touch(context: DeviceContext, row: Row, seen: Seen): Promise<DeviceRecord> {
+// without an alarm: nothing was seen before it. With deferTag the heartbeat holds back the changed-tag write until
+// its entry stands in the chain; the first tag of a row needs no entry and is written as ever.
+async function touch(context: DeviceContext, row: Row, seen: Seen, options: { deferTag?: boolean } = {}): Promise<DeviceRecord> {
   const noAddressBefore = row.address_tag_last === null;
   const addressChanged = !noAddressBefore && context.addressTag !== row.address_tag_last;
-  const writeTag = noAddressBefore || addressChanged;
+  const writeTag = noAddressBefore || (addressChanged && options.deferTag !== true);
   if (seen.lastSeenAt || writeTag) {
     await context.prisma.device.update({
       where: { id: row.id },
@@ -110,7 +113,8 @@ async function touch(context: DeviceContext, row: Row, seen: Seen): Promise<Devi
       },
     });
   }
-  return { ...toRecord(row), address_tag_last: context.addressTag, addressChanged };
+  // A held-back tag leaves the row as it is; addressChanged names the change the entry has to carry first.
+  return { ...toRecord(row), address_tag_last: writeTag ? context.addressTag : row.address_tag_last, addressChanged };
 }
 
 // The inventory is a complete picture: a field the device did not send is cleared.
