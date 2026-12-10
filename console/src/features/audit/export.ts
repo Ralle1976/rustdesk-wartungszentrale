@@ -7,22 +7,26 @@ import { appendLedger } from '../ledger/ledger';
 import { actorOf, carrierOf } from '../persons/entry';
 import { queryAuditLedger, type AuditEntryView, type AuditFilter } from './service';
 
-export function formatAuditCsv(entries: readonly AuditEntryView[]): string {
-  const header = ['seq', 'created_at', 'kind', 'action', 'actor', 'actor_role', 'device', 'hash', 'prev_hash', 'payload'];
+export function formatAuditCsv(entries: readonly AuditEntryView[] = []): string {
+  const header = [
+    'seq', 'created_at', 'kind', 'action', 'actor', 'actor_role', 'device',
+    'Wirksamkeit (Stand des Exports)', 'hash', 'prev_hash', 'payload',
+  ];
   const lines = [header.join(',')];
-  for (const entry of entries) {
+  for (const o of entries) {
     lines.push(
       [
-        entry.seq,
-        entry.createdAt,
-        entry.kind,
-        entry.actionType,
-        entry.actor ?? '',
-        entry.actorRole ?? '',
-        entry.deviceRef ?? '',
-        entry.hash,
-        entry.prevHash,
-        entry.payloadCanonical,
+        o.seq,
+        o.createdAt,
+        o.kind,
+        o.actionType,
+        o.actor ?? '',
+        o.actorRole ?? '',
+        o.deviceRef ?? '',
+        o.assignEffectLine ?? '',
+        o.hash,
+        o.prevHash,
+        o.payloadCanonical,
       ]
         .map(escapeCsvCell)
         .join(','),
@@ -58,6 +62,9 @@ export async function exportAuditLedger(
           action: filter.action?.trim() || null,
           actor: filter.actor?.trim() || null,
           device: filter.device?.trim() || null,
+          uuid: filter.uuid?.trim() || null,
+          zone: filter.zone?.trim() || null,
+          batch: filter.batch?.trim() || null,
           from: filter.from?.trim() || null,
           to: filter.to?.trim() || null,
           q: filter.q?.trim() || null,

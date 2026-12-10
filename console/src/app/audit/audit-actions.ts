@@ -17,6 +17,9 @@ export function auditFilterValues(params: Record<string, string | string[] | und
     action: one('action'),
     actor: one('actor'),
     device: one('device'),
+    uuid: one('uuid'),
+    zone: one('zone'),
+    batch: one('batch'),
     from: one('from'),
     to: one('to'),
     q: one('q'),
@@ -30,6 +33,9 @@ export function toParams(filter: AuditFilterValues): URLSearchParams {
   if (filter.action) params.set('action', filter.action);
   if (filter.actor.trim()) params.set('actor', filter.actor.trim());
   if (filter.device.trim()) params.set('device', filter.device.trim());
+  if (filter.uuid.trim()) params.set('uuid', filter.uuid.trim());
+  if (filter.zone.trim()) params.set('zone', filter.zone.trim());
+  if (filter.batch.trim()) params.set('batch', filter.batch.trim());
   if (filter.from.trim()) params.set('from', filter.from.trim());
   if (filter.to.trim()) params.set('to', filter.to.trim());
   if (filter.q.trim()) params.set('q', filter.q.trim());

@@ -1,6 +1,7 @@
 import type { Context } from '../auth/context';
 import { checkAnchor, readHead, verifyLedger } from '../ledger/ledger';
 import type { ChainCheck, LedgerKind } from '../ledger/chain';
+import { assignEffect } from '../devices/assignEffect';
 import { periodOf } from './period';
 
 export type AuditFilter = {
@@ -8,6 +9,9 @@ export type AuditFilter = {
   action?: string;
   actor?: string;
   device?: string;
+  uuid?: string;
+  zone?: string;
+  batch?: string;
   from?: string;
   to?: string;
   q?: string;
@@ -27,6 +31,10 @@ export type AuditEntryView = {
   createdAt: string;
   payload: Record<string, unknown>;
   payloadCanonical: string;
+  // The two lines of wave 6 on an assignment (§3.1.4): the batch line stands from the payload alone, the
+  // effect line needs the row of the device and the count of the attempts at reading time.
+  assignBatchLine?: string | null;
+  assignEffectLine?: string | null;
 };
 
 export type AuditQueryResult = {
@@ -102,6 +110,12 @@ function summarizeRow(row: RawLedgerRow): AuditEntryView {
     (typeof reportedObj?.id === 'string' && reportedObj.id) ||
     null;
 
+  const batchObj = typeof payload.batch === 'object' && payload.batch !== null ? (payload.batch as Record<string, unknown>) : null;
+  const assignBatchLine =
+    typeof batchObj?.index === 'number' && typeof batchObj?.size === 'number'
+      ? `Teil einer Sammelzuordnung (Position ${batchObj.index} von ${batchObj.size})`
+      : null;
+
   return {
     seq: row.seq,
     hash: row.hash,
@@ -114,6 +128,7 @@ function summarizeRow(row: RawLedgerRow): AuditEntryView {
     createdAt: row.erstellt_am.toISOString(),
     payload,
     payloadCanonical: row.nutzlast_canonical,
+    assignBatchLine,
   };
 }
 
@@ -135,9 +150,23 @@ function buildWhereClause(filter: AuditFilter): { whereSql: string; values: unkn
     const p = push(`%${filter.actor.trim()}%`);
     clauses.push(`(nutzlast->>'by' ILIKE ${p} OR nutzlast->'person'->>'name' ILIKE ${p} OR nutzlast->>'os_user' ILIKE ${p})`);
   }
-  if (filter.device && filter.device.trim() !== '') {
+  if (filter.device && filter.device.trim() !== '' && filter.uuid && filter.uuid.trim() !== '' && filter.zone && filter.zone.trim() !== '') {
+    // The exact device of wave 6 (§3.2.3): all three identifiers of the identity triple are named, so the filter
+    // follows the reports and their zone exactly, whether an entry carries the triple of the report or the
+    // device part of an admin entry.
+    const d = push(filter.device.trim());
+    const u = push(filter.uuid.trim());
+    const z = push(filter.zone.trim());
+    clauses.push(
+      `((nutzlast->'reported'->>'id' = ${d} AND nutzlast->'reported'->>'uuid' = ${u} AND nutzlast->'observed'->>'zone' = ${z})` +
+      ` OR (nutzlast->'device'->>'rustdesk_id' = ${d} AND nutzlast->'device'->>'device_uuid' = ${u} AND nutzlast->'device'->>'zone' = ${z}))`,
+    );
+  } else if (filter.device && filter.device.trim() !== '') {
     const p = push(`%${filter.device.trim()}%`);
     clauses.push(`(nutzlast->'device'->>'rustdesk_id' ILIKE ${p} OR nutzlast->'device'->>'id' ILIKE ${p} OR nutzlast->>'rustdesk_id' ILIKE ${p} OR nutzlast->'reported'->>'id' ILIKE ${p})`);
+  }
+  if (filter.batch && filter.batch.trim() !== '') {
+    clauses.push(`nutzlast->'batch'->>'id' = ${push(filter.batch.trim())}`);
   }
   const period = periodOf(filter);
   if (period.from) {
@@ -190,8 +219,11 @@ export async function queryAuditLedger(
     ),
   ]);
 
+  const entries = rowsResult.rows.map(summarizeRow);
+  await attachAssignEffects(pool, entries);
+
   return {
-    entries: rowsResult.rows.map(summarizeRow),
+    entries,
     totalMatched: Number(countResult.rows[0]?.count ?? 0),
     headSeq: head.seq.toString(),
     headHash: head.hash,
@@ -245,3 +277,51 @@ function formatChainCheck(check: ChainCheck): AuditIntegrityReport['chain'] {
   };
 }
 
+// The effectiveness of an assignment on the page (wave 6, §3.1.4): one reading for the whole page — the rows of
+// the devices once, the counts of the attempts once over the whole chain (no LIMIT, no OFFSET). The list, the
+// export and the detail page read the same lines from the same reader, so nothing can drift apart.
+async function attachAssignEffects(pool: Context['pool'], entries: AuditEntryView[]): Promise<void> {
+  const objAt = (value: unknown): Record<string, unknown> | null =>
+    value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+  const wanted = entries
+    .filter((e) => e.kind === 'ADMIN' && e.actionType === 'device_assign')
+    .flatMap((e) => {
+      const device = objAt(e.payload.device);
+      const tenant = objAt(e.payload.tenant);
+      if (!device || !tenant || typeof device.id !== 'string' || typeof tenant.id !== 'string') return [];
+      return [{ seq: e.seq, deviceId: device.id, tenantId: tenant.id }];
+    });
+  if (wanted.length === 0) return;
+
+  const deviceIds = [...new Set(wanted.map((w) => w.deviceId))];
+  const tenantIds = [...new Set(wanted.map((w) => w.tenantId))];
+  const [deviceRows, attemptRows] = await Promise.all([
+    pool.query<{ id: string; state: string; tenant_id: string | null }>(`
+      SELECT id, state, tenant_id FROM public.device WHERE id = ANY($1::uuid[])`, [deviceIds]),
+    pool.query<{ device_id: string; tenant_id: string; attempts: string }>(`
+      SELECT (nutzlast->'device'->>'id') AS device_id,
+             (nutzlast->'tenant'->>'id') AS tenant_id,
+             count(*)::text AS attempts
+      FROM public.ledger_entry, unnest($1::text[], $2::text[]) AS wanted(device_id, tenant_id)
+      WHERE art = 'ADMIN'
+        AND nutzlast->>'type' = 'device_assign'
+        AND nutzlast->'device'->>'id' = wanted.device_id
+        AND nutzlast->'tenant'->>'id' = wanted.tenant_id
+      GROUP BY 1, 2`, [deviceIds, tenantIds]),
+  ]);
+
+  const wantedOf = new Map(wanted.map((w) => [w.seq, w]));
+  const deviceOf = new Map(deviceRows.rows.map((r) => [r.id, r]));
+  const attemptsOf = new Map(attemptRows.rows.map((r) => [`${r.device_id}|${r.tenant_id}`, Number(r.attempts)]));
+  for (const e of entries) {
+    const w = wantedOf.get(e.seq);
+    if (!w) continue;
+    const device = deviceOf.get(w.deviceId);
+    if (!device) continue;
+    e.assignEffectLine = assignEffect(
+      { device: { id: w.deviceId }, tenant: { id: w.tenantId } },
+      { state: device.state, tenant_id: device.tenant_id },
+      attemptsOf.get(`${w.deviceId}|${w.tenantId}`) ?? 1,
+    );
+  }
+}

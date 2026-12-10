@@ -266,10 +266,10 @@ export function actorName(entry: Pick<AuditEntryView, 'actor' | 'kind'>): string
   return entry.actor.startsWith('CLI:') ? `Dienstkonto ${entry.actor.slice(4)}` : entry.actor;
 }
 
-export type AuditFilterValues = { kind: string; action: string; actor: string; device: string; from: string; to: string; q: string };
+export type AuditFilterValues = { kind: string; action: string; actor: string; device: string; uuid: string; zone: string; batch: string; from: string; to: string; q: string };
 export type NamedValue = { label: string; value: string };
 
-export const EMPTY_FILTER: AuditFilterValues = { kind: '', action: '', actor: '', device: '', from: '', to: '', q: '' };
+export const EMPTY_FILTER: AuditFilterValues = { kind: '', action: '', actor: '', device: '', uuid: '', zone: '', batch: '', from: '', to: '', q: '' };
 
 // The filter a search ran with, in words. The empty state names it, so that the reader sees why nothing is left.
 export function describeFilter(filter: AuditFilterValues): NamedValue[] {
@@ -281,6 +281,9 @@ export function describeFilter(filter: AuditFilterValues): NamedValue[] {
   add('Aktion', filter.action ? actionName(filter.action) : '');
   add('Ausgeführt von', filter.actor);
   add('Gerät', filter.device);
+  add('Geräte-UUID', filter.uuid);
+  add('Zone', filter.zone);
+  add('Sammelzuordnung', filter.batch);
   add('Von', filter.from ? formatDateInput(filter.from) : '');
   add('Bis', filter.to ? formatDateInput(filter.to) : '');
   add('Suche', filter.q);

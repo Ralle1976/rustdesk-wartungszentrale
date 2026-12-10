@@ -42,6 +42,8 @@ export function AuditEntryList({ entries }: { entries: AuditEntryView[] }) {
                         </code>
                       </div>
                       {text.detail ? <div className="cell-sub">{text.detail}</div> : null}
+                      {entry.assignBatchLine ? <div className="cell-sub">{entry.assignBatchLine}</div> : null}
+                      {entry.assignEffectLine ? <div className="cell-sub">{entry.assignEffectLine}</div> : null}
                     </td>
                     <td>
                       <div className="cell-primary">{actorName(entry)}</div>
@@ -75,6 +77,8 @@ export function AuditEntryList({ entries }: { entries: AuditEntryView[] }) {
               </div>
               <p className={styles.blockText}>{text.text}</p>
               {text.detail ? <p className={styles.blockDetail}>{text.detail}</p> : null}
+              {entry.assignBatchLine ? <p className={styles.blockDetail}>{entry.assignBatchLine}</p> : null}
+              {entry.assignEffectLine ? <p className={styles.blockDetail}>{entry.assignEffectLine}</p> : null}
               <dl className={styles.blockList}>
                 <dt>Ausgeführt von</dt>
                 <dd>
