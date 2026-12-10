@@ -36,5 +36,10 @@ Kein Merge nach `main`, kein Tag, kein Release, kein Deployment.
 
 Der Batch hängt nicht mehr an der Kettenlänge (100k: 1 988 ms, 1M: 1 600 ms ohne Writer), sondern an zwei
 dauerhaften Commits je Gerät auf einem Datenträger mit 7,7–11,7 ms `fsync` (200 `fsync`s ≈ 1,54 s
-Untergrenze). Das ist eine offene **Eigentümer-Entscheidung** (Grenze anpassen, Dauerhaftigkeitsmodell ändern
-oder schnellerer Datenträger) — siehe „Urteil“ im Messprotokoll. Nichts wurde stillschweigend aufgeweicht.
+Untergrenze).
+
+## Abschluss-Verifikation (NVMe-Gegenlauf)
+
+Auf einem NVMe-Datenträger (`synchronous_commit = on`, `fsync = on`, unveränderte `2 000 ms`-Grenze und `BATCH_MAX = 100`) besteht derselbe Stand alle Stage-7-Gates (`4/4` in `wave6-perf.db.test.ts`):
+- **100 000 Einträge:** Batch mit Writer max. **593,7 ms** (`452,8 ms` ohne), Detail `12,1 ms`, Liste `4,7 ms`, Audit `4,5 ms`, Export `21,8 ms`, Writer max. `53 ms` (0 Fehler).
+- **1 000 000 Einträge:** Batch mit Writer max. **488,9 ms** (`444,6 ms` ohne), Detail `9,8 ms`, Liste `4,3 ms`, Audit `4,7 ms`, Export `16,7 ms`, Writer max. `63 ms` (0 Fehler).

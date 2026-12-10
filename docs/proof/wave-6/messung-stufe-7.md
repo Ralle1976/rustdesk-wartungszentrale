@@ -147,3 +147,19 @@ ein Wartungsfenster, wie jede Migration dieses Projekts.
 - Der Anwendungsrolle fehlen Schreibrechte auf `ledger_counter` und `ledger_action_type` (nur `SELECT`); der
   Trigger läuft `SECURITY DEFINER` mit festem `search_path`, wie der Trigger davor.
 - `appRole_hasOnlySelectAndInsert` bleibt unverändert: die Rechte auf `ledger_entry` sind dieselben.
+
+## Gegenmessung auf NVMe-Datenträger (Abschluss-Verifikation, Option 3)
+
+Um die oben hergeleitete Hardware-Ursache (`fsync`-Latenz vs. Kettenlänge) eindeutig zu belegen, wurde exakt derselbe Code-Stand (`875b084`, unveränderte Grenzen, `synchronous_commit = on`, `fsync = on`) auf einem NVMe-Datenträger vollständig über `vitest run --project db src/features/admin/wave6-perf.db.test.ts` gemessen (alle 4 Tests grün):
+
+| Messpunkt (NVMe-Gegenlauf) | Grenze | 100 000 Einträge | 1 000 000 Einträge | Urteil |
+| --- | --- | --- | --- | --- |
+| Batch über 100 Geräte (a), mit Writer | ≤ 2 000 ms | **593,7 ms** | **488,9 ms** | **grün** |
+| Batch über 100 Geräte, ohne Writer | — | 452,8 ms | 444,6 ms | — |
+| Detailseite, Lesepfad gesamt (b) | ≤ 500 ms | 12,1 ms | 9,8 ms | grün |
+| Liste `/geraete` ohne Filter (b) | ≤ 1 000 ms | 4,7 ms | 4,3 ms | grün |
+| Audit-Liste, 25 Einträge (c) | ≤ 1 000 ms | 4,5 ms | 4,7 ms | grün |
+| Audit-Export, 500 Zeilen (c) | ≤ 2 000 ms | 21,8 ms | 16,7 ms | grün |
+| Nebenläufiger Schreiber (d) | je ≤ 1 000 ms, 0 Fehler | max. 53,0 ms (895 Einträge) | max. 63,0 ms (624 Einträge) | grün |
+
+Ergebnis: `readHead` benötigt `0,178 ms` Execution Time (`1,0 ms` inkl. Roundtrip), `appendLedger` ohne Writer `4,7 ms`. Damit ist E1 Option 1 zusammen mit NVMe-Hardware (`AT-W6-22` / `AT-W6-34`) ohne Absenkung von `BATCH_MAX` oder der `2 000 ms`-Grenze vollständig bestanden.
