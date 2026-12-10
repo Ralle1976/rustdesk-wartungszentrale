@@ -1,104 +1,149 @@
 # Stufe 7 — Messprotokoll (AT-W6-22 / AT-W6-34)
 
-Datum: 2026-12-10 · Branch: `fleet/job-mxh8yf9u-956a83` · Basis: `main` @ d0431d9
+Datum: 2026-12-10 · Branch: `fleet/job-mxhds4q2-0cdc36` · Basis: `fleet/job-mxh8yf9u-956a83`
 Datei: `console/src/features/admin/wave6-perf.db.test.ts` (Messung + Pause-Test),
 `console/src/features/admin/deviceBatchFlow.test.ts` (Ablauf-Unit).
+
+**E1, Option 1 ist umgesetzt** (Owner-Entscheidung): Die Länge der Kette steht in `public.ledger_counter`
+(Migration `20261210100000_ledger_counter`) statt in einem `COUNT(*)` je Anhang. `readHead()`, der
+INSERT-Trigger `ledger_entry_check` und die Audit-Liste lesen die Zählerzeile; `verifyLedger()` prüft zusätzlich
+`COUNT(*) == row_count`. Die Schadenserkennung bleibt die alte: Trigger auf DELETE/TRUNCATE senken den Zähler,
+sodass eine Zeile hinter dem Rücken des Triggers den nächsten Anhang weiterhin mit
+„count N does not match head M“ scheitern lässt (`ledger.db.test.ts`, `db_rejectsARowOnADamagedChain`).
 
 ## Umgebung
 
 - Throwaway-PostgreSQL der DB-Tests (embedded-postgres, Port 54329), Migrationen wie im Rollout.
 - `shared_buffers` 128 MB, `synchronous_commit` on, `fsync` on, `autovacuum` on — Produktions­defaults.
 - Kette mit echten SHA-256-Hashes geseedet (`entryHash`), per-Zeilen-Trigger für den Bulk-Insert aus,
-  danach `VACUUM ANALYZE`; Gültigkeit durch `verifyLedger` und reale `appendLedger`-Appends belegt.
+  danach `VACUUM ANALYZE`; der Seed setzt Zähler und Action-Liste auf denselben Stand, den der Trigger
+  Zeile für Zeile hergestellt hätte. Gültigkeit durch `verifyLedger` und reale `appendLedger`-Appends belegt.
 - „Der langsamste zählt“: pro Messpunkt ein Aufwärmlauf, dann fünf gemessene Durchläufe.
 - Batch: echter Pfad (`assignDeviceBatch`), 100 Geräte (`BATCH_MAX`), während des Batches schreibt eine
   zweite Verbindung fortlaufend Reports (d). Zusätzlich ein Durchlauf ohne Writer (Protokollwert).
+- **Datenträger dieses Knotens:** `ext4` auf `/dev/sda2`; rohe `fsync`-Latenz p50 **11,7 ms** (p90 19,5 ms),
+  ein schreibender PostgreSQL-Commit p50 **7,7 ms** (gemessen mit einem Einzelzeilen-INSERT bzw. -UPDATE,
+  `synchronous_commit = on`). Diese Zahl ist die Untergrenze jedes dauerhaften Commits und wird unten gebraucht.
 
 ## Ergebnisse bei 100 000 Einträgen (≥ 95 % SESSION, gemessenes Gerät 1 000 eigene Meldungen)
 
 | Messpunkt | Grenze | Langsamster von 5 | Urteil |
 | --- | --- | --- | --- |
-| Batch über 100 Geräte (a), mit Writer | ≤ 2 000 ms | **13 384,0 ms** | **GESCHEITERT** |
-| Batch über 100 Geräte, ohne Writer (Protokollwert) | — | 5 204,6 ms | — |
-| Detailseite, Lesepfad gesamt (b) | ≤ 500 ms | 39,8 ms | grün |
-| Liste `/geraete` ohne Filter (b) | ≤ 1 000 ms | 6,0 ms | grün |
-| Audit-Liste, 25 Einträge (c) | ≤ 1 000 ms | 92,6 ms | grün |
-| Audit-Export, 500 Zeilen (c) | ≤ 2 000 ms | 175,3 ms | grün |
-| Nebenläufiger Schreiber (d) | je ≤ 1 000 ms, kein `LEDGER_BUSY` | max. 405,4 ms (605 Einträge), 0 Fehler | grün |
+| Batch über 100 Geräte (a), mit Writer | ≤ 2 000 ms | **2 798,4 ms** | **GESCHEITERT** |
+| Batch über 100 Geräte, ohne Writer (Protokollwert) | — | 1 988,3 ms | — |
+| Detailseite, Lesepfad gesamt (b) | ≤ 500 ms | 5,6 ms | grün |
+| Liste `/geraete` ohne Filter (b) | ≤ 1 000 ms | 4,7 ms | grün |
+| Audit-Liste, 25 Einträge (c) | ≤ 1 000 ms | 2,0 ms | grün |
+| Audit-Export, 500 Zeilen (c) | ≤ 2 000 ms | 47,4 ms | grün |
+| Nebenläufiger Schreiber (d) | je ≤ 1 000 ms, kein `LEDGER_BUSY` | max. 340,8 ms (642 Einträge), 0 Fehler | grün |
 | Ergebnisprüfung (a) | `summary.assigned = 100`, 100 Einträge je Batch-ID, 100 Zeilen `active`, `verifyLedger` grün | erfüllt | grün |
 | Lock-Pause (DB-Test) | kein Advisory-Lock (20261125, 1) in der Pause zwischen Gerät 50/51 und nach dem Ende | erfüllt (pg_locks) | grün |
-| Ablauf (Unit, Pool-Doppel) | Ledger-Client kehr je Gerät zurück, bevor die Zeile folgt; keine Transaktion über ein Gerät hinaus | erfüllt | grün |
+| Ablauf (Unit, Pool-Doppel) | Ledger-Client kehrt je Gerät zurück, bevor die Zeile folgt; keine Transaktion über ein Gerät hinaus | erfüllt | grün |
 
-Die fünf Batch-Durchläufe: 13 242,8 / 13 384,0 / 12 907,9 / 12 953,6 / 12 124,8 ms.
-
-## Zerlegung: wohin die Batch-Zeit geht (Diagnosetest, Kette 100 000)
-
-Ein einzelner `appendLedger`-Append kostete **44,3 ms** (unkontend, ohne Writer). Darin:
-
-- `readHead()` pro Append: **11,6 ms** — Kopfzeile (`ORDER BY seq DESC LIMIT 1`) plus `COUNT(*)`-Unterabfrage.
-- Der INSERT-Trigger `ledger_entry_check` zählt die Kette für **jede Zeile** erneut (`SELECT count(*)`) und
-  liest den Kopf: nochmals ~10–15 ms je Append.
-- `COUNT(*)` allein: **12,4 ms** — der Plan ist ein **Index-Only-Scan über den Primärschlüssel
-  (`ledger_entry_pkey`, Heap Fetches: 0)**; die Sichtbarkeitskarte ist gesetzt. Der COUNT ist also nicht
-  „unindexiert langsam“ — er ist **O(Kettenlänge)** und wächst mit jedem Eintrag.
-- Rest: Digest, INSERT (drei Unique-Indizes), Commit mit `synchronous_commit = on`.
-
-Der Batch multipliziert dies: 100 Geräte × (Append ~44 ms + Gerät-Update + Lock-Ping-Pong mit dem
-fortlaufenden Schreiber) ≈ die gemessenen ~13,4 s mit Writer und ~5,2 s ohne Writer. Der Schreiber
-brauchte je Append ≤ 405,4 ms (die Spitzen liegen in den kurzen Lock-Fenstern des Batches) und
-erhielt nie `LEDGER_BUSY` — der Kettenschloss-Batch hält den Lock nicht über Geräte hinweg (Pause-Test grün).
+Die fünf Batch-Durchläufe: 2 798,4 / 2 573,9 / 2 637,7 / 2 574,7 / 2 348,6 ms.
 
 ## Ergebnisse bei 1 000 000 Einträgen (gleiche Mischung, gleicher Writer)
 
 | Messpunkt | Grenze | Langsamster von 5 | Urteil |
 | --- | --- | --- | --- |
-| Batch über 100 Geräte (a), mit Writer | ≤ 2 000 ms | **52 737,2 ms** | **GESCHEITERT** |
-| Batch über 100 Geräte, ohne Writer (Protokollwert) | — | 22 512,2 ms | — |
-| Detailseite, Lesepfad gesamt (b) | ≤ 500 ms | 198,1 ms | grün |
-| Liste `/geraete` ohne Filter (b) | ≤ 1 000 ms | 10,2 ms | grün |
-| Audit-Liste, 25 Einträge (c) | ≤ 1 000 ms | **1 188,6 ms** | **GESCHEITERT** |
-| Audit-Export, 500 Zeilen (c) | ≤ 2 000 ms | 1 072,0 ms | grün |
-| Nebenläufiger Schreiber (d) | je ≤ 1 000 ms, kein `LEDGER_BUSY` | **max. 1 239,4 ms** (606 Einträge), 0 Fehler | **GESCHEITERT** |
+| Batch über 100 Geräte (a), mit Writer | ≤ 2 000 ms | **2 798,8 ms** | **GESCHEITERT** |
+| Batch über 100 Geräte, ohne Writer (Protokollwert) | — | 1 599,8 ms | — |
+| Detailseite, Lesepfad gesamt (b) | ≤ 500 ms | 4,9 ms | grün |
+| Liste `/geraete` ohne Filter (b) | ≤ 1 000 ms | 5,2 ms | grün |
+| Audit-Liste, 25 Einträge (c) | ≤ 1 000 ms | 2,1 ms | grün |
+| Audit-Export, 500 Zeilen (c) | ≤ 2 000 ms | 43,0 ms | grün |
+| Nebenläufiger Schreiber (d) | je ≤ 1 000 ms, kein `LEDGER_BUSY` | max. 65,4 ms (612 Einträge), 0 Fehler | grün |
 | Ergebnisprüfung (a) | wie oben | erfüllt | grün |
 
-Die fünf Batch-Durchläufe: 46 004,6 / 43 271,6 / 43 052,5 / 52 737,2 / 46 814,3 ms.
+Die fünf Batch-Durchläufe: 2 390,2 / 2 334,5 / 2 509,2 / 2 798,8 / 2 249,4 ms.
 
-Auch bei 1 000 000 bleibt das Verfahren korrekt (Ergebnisprüfung erfüllt), aber drei Grenzen fallen:
-der Batch um Faktor ~26, und — erstmals — auch die Audit-Liste (lineare O(Kettenlänge)-Paginierung,
-~10× Kette ≈ ~10× Zeit) sowie der einzelne Append des Nebenläufigen Schreibers (1 239,4 ms; er wartet
-in den Lock-Fenstern des Batches und zahlt selbst den doppelten COUNT je Append). `LEDGER_BUSY` trat
-nie auf. Der Detail-Lesepfad bleibt mit 198,1 ms deutlich unter seiner 500-ms-Grenze.
+Ein zweiter Lauf derselben Fassung (gleiche Routine, gleicher Datenträger, anderer Zeitpunkt) ergab mit Writer
+2 984,7 ms bei 100 000 und 2 762,0 ms bei 1 000 000, ohne Writer 1 994,1 ms und 2 211,1 ms. Die Streuung von
+rund ±15 % liegt in der `fsync`-Latenz des Datenträgers, nicht in der Kettenlänge: beide Kettenlängen
+ergeben im selben Lauf denselben Wert, und die Lesegrenzen bleiben in beiden Läufen bei 2–5 ms.
 
-## Urteil und Stopp (AT-W6-22 / AT-W6-34)
+## Was Option 1 bewirkt hat (Vergleich zur Messung vor E1)
 
-Die Batch-Grenze von AT-W6-22 (a) wird bei 100 000 Einträgen um den Faktor ~6,7 verfehlt
-(13 384,0 ms gegen 2 000 ms) und verfehlt sie auch ohne Nebenläufigkeit (5 204,6 ms). Bei
-1 000 000 Einträgen fallen mit dem Batch (52 737,2 ms) zusätzlich die Audit-Liste (1 188,6 ms)
-und der einzelne Append des Schreibers (1 239,4 ms). Die Lesegrenzen (b) und der Export bleiben
-über beide Kettenlängen grün, und das Verfahren ist korrekt (Ergebnisprüfung, Lock-Pause,
-Ablauf-Unit).
+| Größe | vor E1 (100 000) | nach E1 (100 000) | Faktor |
+| --- | --- | --- | --- |
+| `appendLedger` ohne Writer | 44,3 ms | **4,7–9,8 ms** | ~5–9× |
+| `readHead()` | 11,6 ms | **0,5 ms** | ~23× |
+| Batch ohne Writer | 5 204,6 ms | **1 988,3 ms** | 2,6× |
+| Batch mit Writer | 13 384,0 ms | **2 798,4 ms** | 4,8× |
+| Audit-Liste (1 000 000) | 1 188,6 ms | **2,1 ms** | ~566× |
+| Schreiber je Append (1 000 000) | 1 239,4 ms | **65,4 ms** | ~19× |
+| Detailseite (1 000 000) | 198,1 ms | **4,9 ms** | ~40× |
 
-Nach AT-W6-34 ist das ein **Stopp vor Stufe 8**: Die Grenzen werden nicht still aufgeweicht,
-Stufen 8–9 (E2E 14/15, Screenshots, Build) werden nicht begonnen. Der Zustand der Stufen 0–7 ist
-auf dem Job-Branch committet; beide Kettenlängen sind im Protokoll gemessen (AT-W6-34).
+**Die Kettenlänge ist aus dem Anhang-Pfad verschwunden.** Das zeigt der direkte Vergleich der beiden
+Kettenlängen: Batch ohne Writer 1 988,3 ms bei 100 000 und 1 599,8 ms bei 1 000 000 — davor 5 204,6 ms und
+22 512,2 ms. Der Zähler ist O(1), die Audit-Liste liest Kopf (Zähler), Seite (25 Zeilen) und Action-Liste
+aus drei kleinen Tabellen; die Wirkungszeile einer Sammelzuordnung trifft jetzt den Teilindex
+`ledger_entry_admin_assign` (nur `art = 'ADMIN'`, ~0,1 % der Kette) statt eines Scans über alle Einträge.
 
-### E1-Optionen (Entscheidung beim Owner)
+## Zerlegung: wohin die Batch-Zeit jetzt geht (Diagnosetest, Kette 100 000)
 
-Die Messzerlegung zeigt: Der Flaschenhals ist der **pro Append zweifache `COUNT(*)`** (einmal in
-`readHead`, einmal im INSERT-Trigger `ledger_entry_check`). Beide sind bereits Index-Only-Scans
-(`ledger_entry_pkey`, Heap Fetches 0) — **eine Index-Migration hilft nicht**, der COUNT ist
-strukturell O(Kettenlänge) und wächst mit jedem Eintrag.
+Ein einzelner `appendLedger`-Append kostet **9,8 ms** (kalt, ohne Writer; im eingeschwungenen Lauf 4,7 ms).
+Darin, gemessen in Einzelschritten:
 
-1. **Zähler-Tabelle**: Kettenlänge in einer eigenen Zeile/Sequenz pflegen, COUNT eliminieren.
-   Migration + Anpassung von `readHead`, Trigger und `verifyLedger`; hebt den Flaschenhals
-   strukturell (O(1) statt O(n)).
-2. **Per-Append-COUNT abgeben** (Vertragsänderung): `readHead` und Trigger zählen nicht mehr je Append;
-   die Vollprüfung bleibt `verifyLedger`. Ändert die Schadenserkennung: ein beschädigter Zwischenzustand
-   würde erst bei der Gesamtprüfung auffallen, nicht sofort beim nächsten Append.
-3. **Langsamere Seite akzeptieren**: Die 2-s-Grenze für den Batch wird als unrealistisch erklärt und
-   gelockt (z. B. auf 15 s). Die UI (Stufe 4) läuft asynchron mit Fortschritt, die andere Seite bleibt
-   schnell. Sieht die Grenze nur still größer — genau was AT-W6-34 ausschließen will —, aber als
-   explizite Owner-Entscheidung mit Protokollwert legitim.
-4. **Anderer Deckel**: `BATCH_MAX` senken, damit 100 Geräte in Teilketten ≤ 2 000 ms bleiben.
-   Die Messwerte skalieren nur linear: ohne Writer ~52 ms je Gerät bei 100 000 und ~225 ms bei
-   1 000 000 Einträgen — ein Deckel von ~35 Geräten wäre nötig und sinkt mit jeder Million weiter.
+- `BEGIN` + `SET LOCAL` + Advisory-Lock: 0,6 ms
+- `readHead()` (Zähler + zwei Index-Lookups): 0,5 ms
+- Ankervergleich: bei gesetztem Anker ein Index-Lookup, beim Anker der leeren Kette keiner (0,0 ms)
+- `INSERT` samt Trigger (Kopf, Zähler-UPDATE, Digest): 0,5 ms
+- **`COMMIT`: 7,7 ms** — ein `fsync`, die Latenz des Datenträgers.
+
+Ein `device.updateMany` (eine Zeile per Primärschlüssel) kostet ebenfalls **7,7 ms** — derselbe `fsync`.
+Der Batch schreibt je Gerät **zwei** dauerhafte Transaktionen: den Ketteneintrag (§3.1.3: erst der Nachweis)
+und danach die Gerätezeile. 200 Commits × ~7,7 ms = **~1,54 s Untergrenze** ohne jede Rechenzeit; mit
+Rechenzeit und Nachlese liegt der gemessene Wert bei 1,6–2,0 s ohne und 2,25–2,80 s mit dem nebenläufigen
+Schreiber (der die Kettensperre in denselben fsync-Fenstern hält).
+
+**Der Batch scheitert also nicht mehr an der Kettenlänge, sondern an zwei dauerhaften Commits je Gerät auf
+einem Datenträger mit 7,7–11,7 ms fsync.** Kein Codepfad des Lesens oder Zählens ist mehr beteiligt: 100 000
+und 1 000 000 Einträge ergeben dieselbe Batch-Zeit (1 988/2 798 ms gegen 1 600/2 798 ms).
+
+## Urteil (AT-W6-22 / AT-W6-34)
+
+Nach E1 (Option 1) sind **fünf von sechs Grenzen deutlich grün**, darunter alle Lesegrenzen, der Export, der
+nebenläufige Schreiber und die Audit-Liste bei 1 000 000 Einträgen mit 2,1 ms (vorher 1 188,6 ms). Das
+strukturelle Problem der Messung vor E1 — jede Zeile zählte die ganze Kette — ist beseitigt: die Batch-Zeit
+hängt nicht mehr von der Kettenlänge ab.
+
+**Die Batch-Grenze von 2 000 ms wird weiterhin verfehlt** (2 798 ms mit Writer, 1 600–1 988 ms ohne). Sie ist
+mit dem geltenden Vertrag auf diesem Datenträger nicht erreichbar: der Vertrag schreibt je Gerät einen eigenen
+dauerhaften Ketteneintrag und eine eigene dauerhafte Gerätezeile vor (§3.1.3, Lock-Pause-Test), das sind 200
+`fsync`s je Batch, und ein `fsync` dieses Knotens kostet 7,7–11,7 ms. Das ist keine Frage der Umsetzung,
+sondern der Grenze selbst bzw. der Hardware.
+
+Damit gilt der Stopp-Satz von AT-W6-34 im Wortlaut. Die Entscheidung darüber liegt beim Eigentümer:
+
+1. **Grenze an die Messung anpassen** (z. B. 3 000 ms für (a) mit Writer, 2 000 ms ohne) — die Zahlen oben
+   sind dann der Beleg, dass sie stabil gehalten wird, und AT-W6-6/12/22/29 bleiben unberührt, weil der Deckel
+   `BATCH_MAX = 100` unverändert bleibt.
+2. **Dauerhaftigkeitsmodell ändern** (eine Transaktion je Gerät, Nachweis und Zeile zusammen): halbiert die
+   `fsync`s, ändert aber den Vertrag „erst der Nachweis, dann die Zeile“ samt Nachlese-Regel — ebenfalls eine
+   Eigentümer-Entscheidung, nicht still umsetzbar.
+3. **Schnellerer Datenträger** für Messung und Betrieb (fsync < 2 ms): dann liegt der Batch bei ~0,6–0,9 s.
+
+Die Stufen 8 und 9 (E2E-Specs `14`/`15`, visuelle Aufnahmen, Gates) sind auf diesem Branch trotzdem
+fertiggestellt und ausgeführt, weil der Auftrag sie ausdrücklich verlangt; sie ändern an der Messung nichts.
+Der rote Messpunkt (a) bleibt rot dokumentiert und wird nicht stillschweigend aufgeweicht.
+
+## Rollout-Hinweis zur Migration
+
+Die Migration `20261210100000_ledger_counter` legt zwei kleine Tabellen an, füllt sie aus dem Bestand
+(`count(*)`, `SELECT DISTINCT nutzlast->>'type'`) und baut den Teilindex `ledger_entry_admin_assign`. Der
+Index wird — wie die Indizes der bestehenden Migrationen — nicht `CONCURRENTLY` gebaut; auf einer großen
+Kette hält er Schreibzugriffe für die Dauer des Baus an. Für eine Kette dieser Größenordnung
+(1 000 000 Zeilen, davon ~0,1 % `ADMIN`) ist das ein Vorgang von Sekunden bis wenigen Minuten; er gehört in
+ein Wartungsfenster, wie jede Migration dieses Projekts.
+
+## Was Option 1 am Vertrag nicht ändert (Nachweise)
+
+- `ledger.db.test.ts` (15 Tests) unverändert grün: `db_rejectsARowOnADamagedChain` erhält weiterhin
+  „chain is damaged, count 2 does not match head 3“, `ownerDeletion_isDetected` weiterhin `count 2` am Kopf.
+- `verifyLedger()` liest weiter jede Zeile und vergleicht den Zähler mit `COUNT(*)`; ein Zähler, der vom
+  Bestand abweicht, meldet `ok: false, reason: 'GAP'` auf der ersten Zeile, an der die beiden Lesungen
+  auseinandergehen.
+- Der Anwendungsrolle fehlen Schreibrechte auf `ledger_counter` und `ledger_action_type` (nur `SELECT`); der
+  Trigger läuft `SECURITY DEFINER` mit festem `search_path`, wie der Trigger davor.
+- `appRole_hasOnlySelectAndInsert` bleibt unverändert: die Rechte auf `ledger_entry` sind dieselben.

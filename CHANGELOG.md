@@ -174,6 +174,21 @@ AGPL-3.0-Kerne (RustDesk Client & Server) stehen in
   sie eine Refresh-Strategie bräuchte und Read-your-writes bräche. Die Sicht
   selbst bleibt unverändert.
 
+- **Die Länge der Protokollkette steht in einer Zählerzeile (E1)**: Migration
+  `20261210100000_ledger_counter` legt `public.ledger_counter` und
+  `public.ledger_action_type` an, gefüllt aus dem Bestand. `readHead()`, der
+  INSERT-Trigger und die Audit-Liste lesen den Zähler statt `COUNT(*)` je
+  Anhang; Trigger auf DELETE/TRUNCATE senken bzw. nullen ihn, damit eine
+  gelöschte Zeile weiterhin als „chain is damaged" auffällt, und
+  `verifyLedger()` vergleicht ihn zusätzlich mit `COUNT(*)`. Gemessen an
+  1 000 000 Einträgen: Audit-Liste 1 188,6 ms → 2,1 ms, einzelner Append des
+  nebenläufigen Schreibers 1 239,4 ms → 65,4 ms, `readHead()` 11,6 ms → 0,5 ms,
+  Batch über 100 Geräte 13,4 s → 2,8 s. Die 2-s-Grenze des Batches wird auf dem
+  Messknoten weiterhin verfehlt (zwei dauerhafte Commits je Gerät bei 7,7 ms
+  `fsync`); sie steht als offene Eigentümer-Entscheidung im Messprotokoll
+  `docs/proof/wave-6/messung-stufe-7.md`. Die Anwendungsrolle erhält auf den
+  beiden neuen Tabellen nur `SELECT`.
+
 
 ---
 

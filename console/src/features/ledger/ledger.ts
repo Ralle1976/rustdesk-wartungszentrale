@@ -47,22 +47,35 @@ const toEntry = (row: EntryRow): ChainEntry => ({
 // The ledger is always named with its schema: a temporary table of the same name in the session
 // of the application must never stand in for it.
 export async function readHead(db: Queryable): Promise<LedgerHead> {
-  // One statement for the number of the last entry, its hash and the number of rows: after a
-  // deletion the count is smaller than the number. The count runs on every append; appends are
-  // rare, so that is negligible below about a million rows.
-  const { rows } = await query<{ seq: string; hash: string; count: string }>(db, `
-    SELECT seq, hash, (SELECT COUNT(*) FROM public.ledger_entry) AS count
-    FROM public.ledger_entry ORDER BY seq DESC LIMIT 1`);
+  // The length comes from the counter the trigger keeps (migration 20261210100000_ledger_counter):
+  // constant cost, where COUNT(*) grew with every entry. The head row itself is an index lookup.
+  // After a deletion the counter is below the number of the last entry, as the count was before.
+  const { rows } = await query<{ seq: string | null; hash: string | null; count: string }>(db, `
+    SELECT (SELECT row_count FROM public.ledger_counter WHERE id = 1) AS count,
+           (SELECT seq FROM public.ledger_entry ORDER BY seq DESC LIMIT 1) AS seq,
+           (SELECT hash FROM public.ledger_entry ORDER BY seq DESC LIMIT 1) AS hash`);
   const head = rows[0];
   // The count is exact up to 2^53 rows: beyond that JavaScript rounds it, and it could no longer show a gap.
-  return head ? { seq: BigInt(head.seq), hash: head.hash, count: Number(head.count) } : { seq: 0n, hash: GENESIS_HASH, count: 0 };
+  if (!head) return { seq: 0n, hash: GENESIS_HASH, count: 0 };
+  return head.seq === null
+    ? { seq: 0n, hash: GENESIS_HASH, count: Number(head.count) }
+    : { seq: BigInt(head.seq), hash: head.hash as string, count: Number(head.count) };
 }
 
 export async function verifyLedger(db: Queryable): Promise<ChainCheck> {
   // All rows in one query: the ledger grows with sessions, not with heartbeats. This loads the
   // whole chain; page it before about 100 000 rows.
   const { rows } = await query<EntryRow>(db, `SELECT ${ENTRY_COLUMNS} FROM public.ledger_entry ORDER BY seq`);
-  return verifyChain(rows.map(toEntry));
+  const check = verifyChain(rows.map(toEntry));
+  if (!check.ok) return check;
+  // The counter the trigger keeps and the rows read here must name the same length. A difference means rows went
+  // missing or arrived behind the trigger (a bulk load with the check switched off): the chain is not complete.
+  const counted = Number((await query<{ count: string }>(db, 'SELECT row_count AS count FROM public.ledger_counter WHERE id = 1')).rows[0].count);
+  if (counted !== rows.length) {
+    // The first row on which the two readings part: the end of the shorter one plus one.
+    return { ok: false, checked: rows.length, brokenSeq: BigInt(Math.min(counted, rows.length) + 1), reason: 'GAP' };
+  }
+  return check;
 }
 
 // With gapless numbering from 1 the number of rows equals the number of the last entry. Anything
@@ -149,7 +162,14 @@ export async function createAnchor(db: Queryable, anchors: AnchorSource): Promis
 export async function checkAnchor(db: Queryable, anchor: Anchor): Promise<AnchorComparison> {
   // Before anything is compared: an anchor read from a corrupt file must not pass silently.
   if (!isAnchor(anchor)) throw new TypeError('invalid anchor');
-  const head = await readHead(db);
+  return compareAgainstHead(db, anchor, await readHead(db));
+}
+
+// The comparison, once the caller has the head: an append reads it under the lock anyway, and a second reading
+// per append bought nothing. An anchor on the empty chain is valid whatever the head says (compareAnchor).
+async function compareAgainstHead(db: Queryable, anchor: Anchor, head: LedgerHead): Promise<AnchorComparison> {
+  if (!isAnchor(anchor)) throw new TypeError('invalid anchor');
+  if (anchor.seq === 0n) return 'ok';
   const { rows } = await query<EntryRow>(db, `SELECT ${ENTRY_COLUMNS} FROM public.ledger_entry WHERE seq = $1`, [anchor.seq.toString()]);
   return compareAnchor(anchor, head, rows.length === 0 ? null : toEntry(rows[0]));
 }
@@ -168,7 +188,7 @@ export async function appendLedger(pool: Pool, entry: NewLedgerEntry, anchors: A
     const newestAnchor = await newestWithin(anchors);
     const head = await readHead(client);
     if (newestAnchor) {
-      const comparison = await checkAnchor(client, newestAnchor);
+      const comparison = await compareAgainstHead(client, newestAnchor, head);
       if (comparison !== 'ok') throw new AnchorViolationError(comparison, newestAnchor.seq, head.seq);
     } else if (head.count > 0) {
       // A source without anchors is allowed on the empty chain only: an anchor made there stays valid.

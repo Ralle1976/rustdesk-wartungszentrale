@@ -18,8 +18,9 @@ import type { SignedIn } from '../auth/sessions';
 
 // The measurement of stage 7 (AT-W6-22 at 100 000 entries, AT-W6-34 again at 1 000 000): a chain is seeded
 // with real hashes, the batch of BATCH_MAX devices runs on the real path, a second connection writes during
-// it, and every bound is timed with a warm-up and five runs where the slowest counts. No migration, no
-// index: the chain is the one the gates must hold on.
+// it, and every bound is timed with a warm-up and five runs where the slowest counts. Since E1 (option 1) the
+// length of the chain stands in public.ledger_counter, which the trigger keeps: the chain is the one the gates
+// must hold on, with its own migration and its own index.
 let db!: TestDb;
 let owner!: Client;
 let pool!: Pool;
@@ -108,9 +109,10 @@ const entryAt = (index: number, tenantId: string): { kind: LedgerKind; canonical
 };
 
 // The chain is seeded with real hashes (entryHash over the canonical payload), in one transaction with the
-// per-row check trigger switched off: the trigger counts the chain for every row and would make the bulk
-// insert quadratic. The finished chain is genuine — verifyLedger passes it and every append after it goes
-// through the re-enabled trigger.
+// per-row check trigger switched off: the trigger keeps the counter for every row and would make the bulk
+// insert quadratic. The finished chain is genuine — the seed hands the counter and the action types to the
+// trigger's own tables, every append after it goes through the re-enabled trigger, and verifyLedger checks
+// the counter against the rows it reads.
 const seedChain = async (total: number, tenantId: string): Promise<void> => {
   await owner.query('BEGIN');
   await owner.query('ALTER TABLE public.ledger_entry DISABLE TRIGGER ledger_entry_check');
@@ -134,6 +136,13 @@ const seedChain = async (total: number, tenantId: string): Promise<void> => {
       params,
     );
   }
+  // What the trigger would have kept row by row: the length and the types of the seeded chain.
+  await owner.query('UPDATE public.ledger_counter SET row_count = $1 WHERE id = 1', [total]);
+  await owner.query(
+    `INSERT INTO public.ledger_action_type (type)
+     SELECT DISTINCT nutzlast->>'type' FROM public.ledger_entry WHERE nutzlast->>'type' IS NOT NULL
+     ON CONFLICT (type) DO NOTHING`,
+  );
   await owner.query('ALTER TABLE public.ledger_entry ENABLE TRIGGER ledger_entry_check');
   await owner.query('COMMIT');
 };
@@ -385,22 +394,28 @@ describe('stage 7 measurement (AT-W6-22/34)', () => {
     await seedChain(100_000, tenantId);
     await owner.query('VACUUM ANALYZE public.ledger_entry');
 
-    const plan = (await pool.query(`EXPLAIN (ANALYZE, BUFFERS) SELECT COUNT(*) FROM public.ledger_entry`)).rows
+    // The plan of the head reading of E1: the counter row and two index lookups, whatever the chain holds.
+    const plan = (await pool.query(`EXPLAIN (ANALYZE, BUFFERS)
+      SELECT (SELECT row_count FROM public.ledger_counter WHERE id = 1) AS count,
+             (SELECT seq FROM public.ledger_entry ORDER BY seq DESC LIMIT 1) AS seq,
+             (SELECT hash FROM public.ledger_entry ORDER BY seq DESC LIMIT 1) AS hash`)).rows
       .map((r) => Object.values(r)[0]).join('\n');
-    console.info(`[wave6-diag] COUNT(*) Plan:\n${plan}`);
+    console.info(`[wave6-diag] readHead-Plan:\n${plan}`);
 
     for (const name of ['shared_buffers', 'synchronous_commit', 'fsync', 'autovacuum']) {
       const row = (await pool.query(`SELECT setting FROM pg_settings WHERE name = $1`, [name])).rows[0];
       console.info(`[wave6-diag] ${name} = ${row?.setting ?? '?'}`);
     }
 
+    const tHead = performance.now();
+    await pool.query(`SELECT (SELECT row_count FROM public.ledger_counter WHERE id = 1) AS count,
+                             (SELECT seq FROM public.ledger_entry ORDER BY seq DESC LIMIT 1) AS seq`);
+    console.info(`[wave6-diag] readHead: ${(performance.now() - tHead).toFixed(1)} ms`);
+
+    // The complete chain once, for the protocol: what the counter saves per append, the verification pays once.
     const tCount = performance.now();
     await pool.query('SELECT COUNT(*) FROM public.ledger_entry');
-    console.info(`[wave6-diag] COUNT(*) allein: ${(performance.now() - tCount).toFixed(1)} ms`);
-
-    const tHead = performance.now();
-    await pool.query(`SELECT seq, hash, (SELECT COUNT(*) FROM public.ledger_entry) AS count FROM public.ledger_entry ORDER BY seq DESC LIMIT 1`);
-    console.info(`[wave6-diag] readHead: ${(performance.now() - tHead).toFixed(1)} ms`);
+    console.info(`[wave6-diag] COUNT(*) Vergleichswert (nicht mehr im Append-Pfad): ${(performance.now() - tCount).toFixed(1)} ms`);
 
     const tAppend = performance.now();
     await appendLedger(pool, { kind: 'SESSION', payload: { type: 'heartbeat', reported: { id: '1', uuid: 'diagram' }, observed: { zone: 'kunden', address_changed: 'false', received_at: new Date().toISOString() } } }, anchors);

@@ -8,7 +8,7 @@ import { appendLedger, checkAnchor, type AnchorSource, type Queryable } from './
 const noAnchors: AnchorSource = { newest: async () => null };
 
 const LOCK = 'SELECT pg_advisory_xact_lock(20261125, 1)';
-const HEAD = 'SELECT seq, hash, (SELECT COUNT(*) FROM public.ledger_entry) AS count';
+const HEAD = 'SELECT (SELECT row_count FROM public.ledger_counter WHERE id = 1) AS count';
 const ANCHOR_ROW = 'SELECT seq, hash, hash_vorgaenger, art, nutzlast_canonical FROM public.ledger_entry WHERE seq = $1';
 
 // Every statement of an append by the name the tests expect; anything else keeps its text.

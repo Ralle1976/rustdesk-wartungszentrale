@@ -96,6 +96,14 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
               Angemeldeter Benutzer
               <span className="cell-primary">{device.username || '—'}</span>
             </label>
+            <label>
+              CPU
+              <span className="cell-primary">{device.cpu || '—'}</span>
+            </label>
+            <label>
+              Arbeitsspeicher
+              <span className="cell-primary">{device.memory || '—'}</span>
+            </label>
           </div>
         </section>
 
@@ -124,13 +132,17 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                 </span>
               </label>
             ) : null}
+          </div>
+          {/* The two identifiers in a bar of their own: a console id of 36 characters keeps its line there, and on
+              a phone it wraps inside its column (AT-W6-14/19). */}
+          <div className="filter-bar">
             <label>
               Konsole-ID
-              <code className="devices-nowrap">{device.id}</code>
+              <code className="devices-ident">{device.id}</code>
             </label>
             <label>
               Geräte-UUID
-              <code className="devices-nowrap">{device.deviceUuid}</code>
+              <code className="devices-ident">{device.deviceUuid}</code>
             </label>
           </div>
           <div className="inline-actions">

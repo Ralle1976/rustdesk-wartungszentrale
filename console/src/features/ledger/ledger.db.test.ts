@@ -192,11 +192,33 @@ describe('ledger', () => {
     });
   });
 
+  it('appRole_readsTheCounterAndCannotWriteIt', async () => {
+    // The counter and the action list are the trigger's, not the application's (migration 20261210100000_ledger_counter):
+    // the application reads them and cannot raise the count to cover a gap.
+    const privileges = await app.query<{ table_name: string; privilege: string; granted: boolean }>(`
+      SELECT t AS table_name, p AS privilege, has_table_privilege('wartung_app', 'public.' || t, p) AS granted
+      FROM unnest($1::text[]) AS t, unnest($2::text[]) AS p`,
+      [['ledger_counter', 'ledger_action_type'], ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']]);
+    expect(privileges.rows).toHaveLength(10);
+    for (const row of privileges.rows) {
+      expect(row.granted, `${row.table_name} ${row.privilege}`).toBe(row.privilege === 'SELECT');
+    }
+  });
+
   it('ownerChange_isDetected', async () => {
     await appendThree();
     await owner.query('ALTER TABLE public.ledger_entry DISABLE TRIGGER ledger_entry_immutable');
     await owner.query(`UPDATE public.ledger_entry SET nutzlast_canonical = '{"device":"niemals gesucht"}' WHERE seq = 2`);
     expect(await verifyLedger(pool)).toEqual({ ok: false, checked: 2, brokenSeq: 2n, reason: 'HASH' });
+  });
+
+  it('counterDrift_isDetected', async () => {
+    await appendThree();
+    // The two readings, the counter and the rows, must name the same length; the first row where they part is named.
+    await owner.query('UPDATE public.ledger_counter SET row_count = 2 WHERE id = 1');
+    expect(await verifyLedger(pool)).toMatchObject({ ok: false, checked: 3, brokenSeq: 3n, reason: 'GAP' });
+    await owner.query('UPDATE public.ledger_counter SET row_count = 4 WHERE id = 1');
+    expect(await verifyLedger(pool)).toMatchObject({ ok: false, checked: 3, brokenSeq: 4n, reason: 'GAP' });
   });
 
   it('ownerDeletion_isDetected', async () => {

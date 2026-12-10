@@ -50,8 +50,12 @@ it('database_starts_migratesAndGrants', async () => {
   const triggers = await owner.query<{ name: string }>(`
     SELECT tgname AS name FROM pg_trigger
     WHERE tgrelid = 'public.ledger_entry'::regclass AND NOT tgisinternal ORDER BY tgname`);
+  // The two counter triggers belong to the length in public.ledger_counter (migration 20261210100000_ledger_counter):
+  // a deletion or a truncate lowers it, so the next append still sees the gap the COUNT(*) saw before.
   expect(triggers.rows.map((row) => row.name)).toEqual([
     'ledger_entry_check',
+    'ledger_entry_counter_delete',
+    'ledger_entry_counter_truncate',
     'ledger_entry_immutable',
     'ledger_entry_immutable_truncate',
   ]);

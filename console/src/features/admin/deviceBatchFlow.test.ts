@@ -24,7 +24,7 @@ function standIns(timeline: string[]) {
             ? 'LOCK TIMEOUT'
             : trimmed.startsWith('SELECT pg_advisory_xact_lock')
               ? 'LOCK'
-              : trimmed.includes('COUNT(*)')
+              : trimmed.includes('ledger_counter')
                 ? 'HEAD'
                 : trimmed.startsWith('INSERT')
                   ? 'INSERT'

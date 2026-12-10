@@ -210,13 +210,14 @@ export async function queryAuditLedger(
        LIMIT ${limitParam} OFFSET ${offsetParam}`,
       [...values, limit, offset],
     ),
-    pool.query<{ count: string }>(`SELECT COUNT(*) AS count FROM public.ledger_entry ${whereSql}`, values),
-    pool.query<{ action_type: string }>(
-      `SELECT DISTINCT nutzlast->>'type' AS action_type
-       FROM public.ledger_entry
-       WHERE nutzlast->>'type' IS NOT NULL
-       ORDER BY action_type ASC`,
-    ),
+    // Without a filter the counter the trigger keeps is the total (E1, option 1): no COUNT(*) over the whole chain
+    // for the standard page. A filtered page still counts its matches — that number nobody can keep ready.
+    whereSql === ''
+      ? null
+      : pool.query<{ count: string }>(`SELECT COUNT(*) AS count FROM public.ledger_entry ${whereSql}`, values),
+    // The action types stand in their own table, which the trigger keeps (migration 20261210100000_ledger_counter):
+    // a list of a handful of words no longer costs a DISTINCT over every entry of the chain.
+    pool.query<{ action_type: string }>(`SELECT type AS action_type FROM public.ledger_action_type ORDER BY type ASC`),
   ]);
 
   const entries = rowsResult.rows.map(summarizeRow);
@@ -224,7 +225,7 @@ export async function queryAuditLedger(
 
   return {
     entries,
-    totalMatched: Number(countResult.rows[0]?.count ?? 0),
+    totalMatched: countResult ? Number(countResult.rows[0]?.count ?? 0) : head.count,
     headSeq: head.seq.toString(),
     headHash: head.hash,
     totalEntries: head.count,
@@ -302,11 +303,11 @@ export async function attachAssignEffects(pool: Context['pool'], entries: AuditE
       SELECT (nutzlast->'device'->>'id') AS device_id,
              (nutzlast->'tenant'->>'id') AS tenant_id,
              count(*)::text AS attempts
-      FROM public.ledger_entry, unnest($1::text[], $2::text[]) AS wanted(device_id, tenant_id)
+      FROM public.ledger_entry
       WHERE art = 'ADMIN'
         AND nutzlast->>'type' = 'device_assign'
-        AND nutzlast->'device'->>'id' = wanted.device_id
-        AND nutzlast->'tenant'->>'id' = wanted.tenant_id
+        AND nutzlast->'device'->>'id' = ANY($1::text[])
+        AND nutzlast->'tenant'->>'id' = ANY($2::text[])
       GROUP BY 1, 2`, [deviceIds, tenantIds]),
   ]);
 

@@ -2,9 +2,13 @@
 import Link from 'next/link';
 import type { AdminTenantRow } from '../../features/admin/devices';
 import { RowConfirm } from '../../components/row-confirm';
-import { messageLine, type Message } from '../../components/message-line';
+import { useFocusWhenReady } from '../../components/focus-when-ready';
+import { messageLine } from '../../components/message-line';
 import { tenantLabel } from './devices-labels';
 import type { BatchMessage } from './devices-labels';
+
+// The button that opens the question; the focus finds it again after the cancel (AT-W6-12).
+export const BATCH_RELEASE_ID = 'sammel-freigabe-ausloeser';
 
 type Props = {
   // How many devices of the current filter are chosen (§3.1.6).
@@ -44,6 +48,12 @@ export function DevicesBatchBar({
 }: Props) {
   const tenant = tenants.find((t) => t.id === tenantId) ?? null;
   const tenantName = tenant ? tenantLabel(tenants, tenant.id) : '';
+  const focusRelease = useFocusWhenReady();
+  // The cancel keeps the selection and hands the focus back to the button that asked.
+  const cancel = (): void => {
+    onCancelAsk();
+    focusRelease(BATCH_RELEASE_ID);
+  };
 
   return (
     <section className="panel" aria-label="Sammel-Freigabe">
@@ -78,7 +88,13 @@ export function DevicesBatchBar({
             ))}
           </select>
         </label>
-        <button type="button" className="btn-primary" disabled={busy || zoneState !== 'single' || !tenantId} onClick={onAsk}>
+        <button
+          id={BATCH_RELEASE_ID}
+          type="button"
+          className="btn-primary"
+          disabled={busy || zoneState !== 'single' || !tenantId}
+          onClick={onAsk}
+        >
           Auswahl freigeben
         </button>
         <button type="button" disabled={busy} onClick={onClearSelection}>
@@ -94,7 +110,7 @@ export function DevicesBatchBar({
           question={`${selectedCount} Geräte dem Mandanten „${tenantName}“ zuordnen und freigeben? Eine Zuordnung lässt sich nicht rückgängig machen.`}
           busy={busy}
           onConfirm={onConfirm}
-          onCancel={onCancelAsk}
+          onCancel={cancel}
         />
       ) : null}
       {result ? messageLine(result) : null}

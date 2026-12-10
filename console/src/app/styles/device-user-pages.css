@@ -49,6 +49,13 @@
   white-space: nowrap;
 }
 
+/* The Konsole-ID (36 characters) and the Geräte-UUID of the detail page stand in a column of a filter bar; nowrap
+   grew out of that column and over the next one. They wrap inside the column instead, which keeps every character
+   visible and copyable (AT-W6-14/19). */
+.devices-ident {
+  overflow-wrap: anywhere;
+}
+
 /* The first columns keep their width in every state of a row. A column that is as wide as its content moves as soon
    as a select takes the place of a text, or a row gets a longer line, and the columns of the list have no fixed
    stand; a date with its words never fits in the column that is left over. */
