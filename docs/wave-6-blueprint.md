@@ -2,6 +2,18 @@
 
 Fleet-Job `job-mxgtkeft-a9de55`, Branch `fleet/job-mxgtkeft-a9de55`,
 Basis `main` @ `6bfc3e8`, Stand 2026-12-10.
+**Stage-2-Nachschärfung** (Fleet-Job `job-mxgu0a59-4f34d9`, 2026-12-10): Nach dem
+blinden Gegen-Audit sind §1, §3, §4, §5, §6, §7, §8, §9, §10 und §11 überarbeitet; neu ist §12. Befunde,
+Belege und Urteil stehen in `docs/wave-6-egm-veto.md`; §12 führt jedes Veto auf die
+geänderte Stelle. Ein zweiter blinder Angriff traf die Nachschärfung selbst; seine
+berechtigten Punkte (V-32 bis V-38, V-40 bis V-43) sind hier eingearbeitet, sein
+widerlegter Punkt (V-39) ist belegt. Ein dritter Angriff traf die darauf folgende
+Fassung aus zwei Richtungen (Gegenmodell auf der Abnahmeliste, ein Reviewer ohne
+Vorwissen auf beiden Dokumenten) und verwarf sie: Seine berechtigten Punkte
+(V-47 bis V-67; der Kern von V-47 ist am Code widerlegt, seine Schärfung der
+Tests ist übernommen) sind eingearbeitet. Eigene Funde beim Gegenlesen sind
+V-45, V-46 und V-68 bis V-72. §10.6 nennt die Grenzen dieser Fassung. Dieser
+Text ist allein gültig; der eingereichte Stand ist `main` @ `ab88560`.
 **Stage 1 ist strikt Zero-Code:** Dieses Dokument plant. Es ändert keinen Code,
 keine Migration, kein Schema, kein Deploy, kein Tag. Der einzige zulässige Diff
 dieser Stage liegt unter `docs/` (und optional `ROADMAP.md`).
@@ -41,10 +53,12 @@ Dieser Blueprint trennt sauber:
 | Personensperre | Advisory-Lock je Person (`persons/lock.ts`), den Personen-Änderungen und Anmeldungen nehmen. |
 | Step-Up | WebAuthn-Bestätigung innerhalb von fünf Minuten (`requireFresh`, `guard.ts`). |
 | Batch | Eine Anfrage mit 1..`BATCH_MAX` Geräte-IDs und genau einem Mandanten. |
+| Versuch | Ein `device_assign`-Eintrag, der entsteht, bevor feststeht, ob das Update die Gerätezeile trifft. |
+| Wirksam | Ein Zuordnungseintrag, dessen Mandant an der Gerätezeile steht und der dafür der einzige Kandidat ist (Regel in §3.1.4). |
 
 ---
 
-## 1. Ist-Check (main @ 6bfc3e8)
+## 1. Ist-Check (`main` @ `ab88560`; Code gegenüber `6bfc3e8` unverändert)
 
 ### 1.1 Was die bestehende Architektur heute trägt
 
@@ -53,19 +67,24 @@ Der Ist-Check ist bewusst gegen den Code geführt, nicht gegen ältere Berichte.
 | Baustein | Ist-Stand | Trägt für Wave 6? |
 | --- | --- | --- |
 | Geräteliste | `console/src/app/geraete/devices-panel.tsx` (443 Zeilen): Filter, KPI, Einzelzuordnung, Sperren/Freigeben, Exportknöpfe. | Ja, aber über der 300er-Marke; Zeilenblock muss ausziehen. |
-| Einzelzuordnung | `assignDeviceTenant` in `console/src/features/admin/devices.ts:119`: UUID-Prüfung, Gerät/Mandant laden, `pending`-Regel, Zonen-Regel, `appendLedger` **vor** dem bedingten Update. | Ja, unverändert weiterverwenden. |
+| Einzelzuordnung | `assignDeviceTenant` in `console/src/features/admin/devices.ts:119`: UUID-Prüfung, Gerät/Mandant laden, `pending`-Regel, Zonen-Regel, `appendLedger` (Zeilen 150–164) und danach ein **unbedingtes** `update` (Zeilen 166–169). Bedingt ist nur der CLI-Weg (`devices/admin.ts:112`). | **Nein, nicht unverändert.** Zwei Bediener am selben wartenden Gerät schreiben beide einen Eintrag; wer zuletzt aktualisiert, überschreibt den anderen still. Das Update wird bedingt (§3.1.3). |
+| Sperren/Freigeben | `updateDeviceState` (`admin/devices.ts:174`): Eintrag, danach unbedingtes `update` (Zeilen 210–213); der CLI-Weg ist bedingt (`devices/admin.ts:163`). | Wird aus demselben Grund bedingt (§3.1.3). |
 | API-Route | `console/src/app/api/admin/devices/route.ts`: `GET` lesend, `POST` mit `requireFresh` (Rolle + frische WebAuthn-Bestätigung), Aktionen `assign`, `set_state`, `create_tenant`. | Ja; neue Aktion `assign_batch` fügt sich ein. |
 | CLI-Zuordnung | `console/src/features/devices/admin.ts:78` `assignDevice` mit denselben Regeln (Zustand, Zonen, Eindeutigkeit über UUID-Anfang). | Ja, bleibt Einzelweg; kein Batch in der CLI. |
-| Ledger-Append | `console/src/features/ledger/ledger.ts`: je Eintrag **eine** Transaktion mit globalem Advisory-Lock, Ankerprüfung, Kettenintegrität; `LedgerKind` ist `SESSION` oder `ADMIN`. | Ja; Batch schreibt je Gerät einen eigenen `ADMIN`-Eintrag. |
-| Ledger-Payloads | `device_assign` trägt `device {id, rustdesk_id, device_uuid, zone}`, `tenant {id, name, kind}`, `previous_state`, `previous_tenant_id`, `by`, `by_role`, `os_user`. | Ja; Batch-Metadaten sind zusätzliche Felder, kein Schema. |
-| Audit-Lesen | `queryAuditLedger` in `console/src/features/audit/service.ts:163`; Gerätefilter (Zeilen 138–141) ist eine **Teilstring-Suche** über `device.rustdesk_id`, `device.id`, `rustdesk_id`, `reported.id`. | Ja, aber für die Detailseite braucht es eine **exakte** Identitätsprüfung. |
+| Ledger-Append | `console/src/features/ledger/ledger.ts`: je Eintrag **eine** Transaktion mit globalem Advisory-Lock, Ankervergleich und Lückenprüfung (Zeilenzahl gegen Nummer des letzten Eintrags, `refuseDamagedChain`, Zeilen 110–112). Die Hashes aller Einträge prüft nur `verifyLedger` (Zeilen 61–66). `readHead` zählt die ganze Kette (Zeile 54) und läuft **zweimal** je Eintrag (Zeilen 169 und 152). `LedgerKind` ist `SESSION` oder `ADMIN`. | Ja; Batch schreibt je Gerät einen eigenen `ADMIN`-Eintrag. Der Aufwand je Eintrag wächst mit der Kettenlänge; deshalb binden AT-W6-22/34 die Kettenlänge. |
+| Ledger-Payloads | `device_assign` trägt `device {id, rustdesk_id, device_uuid, zone}`, `tenant {id, name, kind}`, `previous_state`, `previous_tenant_id` und fünf Akteursfelder `by`, `by_id`, `by_role`, `os_user`, `verified_at` (`persons/entry.ts:28–34`). | Ja; Batch-Metadaten sind zusätzliche Felder, kein Schema. |
+| Audit-Lesen | `queryAuditLedger` in `console/src/features/audit/service.ts:163`; Gerätefilter (Zeilen 138–141) ist eine **Teilstring-Suche** über `device.rustdesk_id`, `device.id`, `rustdesk_id`, `reported.id`. Die Abfrage begrenzt in SQL (höchstens 500, Zeile 181) und liest und zählt über die ganze Kette (Zeilen 175–186). | Für die Audit-Seite ja. Für die Detailseite **nein**: Sie braucht einen eigenen exakten Leser (§3.2.2). |
 | Sitzungssicht | `listSessions` in `console/src/features/devices/sessions.ts:148`; Filter heute nur `rustdeskId`, `zone`, Zeitraum. Quelle ist die View `verbindung`. | Ja; exakter Gerätefilter (UUID) fehlt. |
-| Sitzungsberichte | `endpoints.ts` schreibt `SESSION`-Einträge nur für **aktive** Geräte; Payload `reported {id, uuid, conn_id, …}`, `observed {zone, device_state, received_at, address_tag, address_changed}`. | Ja; Detailseite kann Adresswechsel und Sitzungen zeigen. |
+| Sitzungsberichte | `endpoints.ts` schreibt `SESSION`-Einträge nur für **aktive** Geräte (Zeile 108); Payload `type`, `event`, `reported {id, uuid, conn_id, …}`, `observed {zone, device_state, received_at, address_tag, address_changed}` (Zeilen 112–114). Einen Schlüssel `device` tragen diese Einträge nicht. Heartbeats hängen nichts an, auch nicht bei einem Adresswechsel. | Ja, mit der engen Bedeutung des Adresswechsels (§3.2.5). Ob ein Heartbeat einen Wechsel selbst in die Kette schreibt, entscheidet E6; der Vertrag dafür steht in §3.2.6. |
+| Adresswechsel-Kennzahl | `listAdminDevices` (`admin/devices.ts:68–72`) liest bei `art = 'SESSION'` das Feld `nutzlast->'device'->>'id'`. Das ist dort immer leer: Die Kennzahl „Adresse geändert“, das Listenzeichen und die CSV-Spalte (`deviceExport.ts:23`) bleiben ohne Befund. Der einzige Test legt eine Payload an, die der Meldebau nie erzeugt (`deviceExport.db.test.ts:170–174`). | **Nein.** In Wave 6 beheben und über den echten Meldebau belegen (§9 Stufe 0, AT-W6-30; Heartbeat je nach E6: AT-W6-35). |
+| Mandantennamen | `tenant.name` ist nicht eindeutig (`prisma/schema.prisma:20`); `createCustomerTenant` (`admin/devices.ts:218`) prüft die Eindeutigkeit nicht; der CLI-Weg weist mehrdeutige Namen ab (`devices/admin.ts:20`). | Ja; Auswahl und Rückfrage benennen den Mandanten eindeutig (§3.1.6). |
+| Rücknahme einer Zuordnung | Es gibt keinen Weg zurück nach `pending` (einzige Quelle `devices/store.ts:75`) und keinen Mandantenwechsel aktiver Geräte. | Nein. Eine Fehlzuordnung ist nicht zurücknehmbar; ein Batch vergrößert ihren Wirkungskreis (§3.1.5). |
+| Selbstbedienung | `requireFresh` verlangt `owner`/`admin` (`auth/guard.ts:28`); `endEverySession` beendet auch die aktuelle Sitzung (`auth/sessions.ts:107`); `endSession` kennt keinen Eigentümer (`:102`); `registerKey` braucht eine Einladung (`persons/register.ts:48–52`). | Haken B2 braucht dafür eigene Wege (§4.2). |
 | Personen-/Rollenmodell | `keyrule.ts`: `mayChange` = owner/admin; `isReadOnlyRole` = observer/auditor; `mayExportAudit` = owner/admin/auditor. `signedIn` liest Person und Zustand bei **jeder** Anfrage (`sessions.ts:71`). | Ja; Batch erbt `requireFresh`, Detailseite bleibt Leseansicht. |
 | Geräte-/Mandantenschema | `prisma/schema.prisma`: `device` und `tenant`; keine Detailtabelle, keine Benachrichtigungstabelle. | Ja; keine neue Tabelle nötig. |
 | Status-/Zonenlogik | `status.ts`: online ≤ 2 Min., offline ≤ 24 Std., silent > 24 Std.; `zones.ts`: `kunden`/`intern`. | Ja; Kennzahlen und Detailseite lesen dieselbe Regel. |
-| Audit-Beschriftung | `console/src/app/audit/auditLabels.ts`: `device_assign` = „Gerät zugeordnet“, `device_enable`, `device_disable`, `device_export`. | Ja; Batch nutzt weiter `device_assign`; optionale Zusatzzeile „Sammelzuordnung“. |
-| Step-Up im Client | `console/src/features/admin/clientAction.ts`: erkennt `confirmation_required`, startet den Passkey-Flow, wiederholt **einmal**. | Ja; Batch-Knopf nutzt denselben Weg. |
+| Audit-Beschriftung | `console/src/app/audit/auditLabels.ts:19`: `device_assign` = „Gerät zugeordnet“; dazu `device_enable`, `device_disable`, `device_export`. Die Zeile kennt heute nur den Eintrag, nicht seine Wirkung. | Ja; der Aktionsname bleibt. Dazu kommen die Zusatzzeilen „Sammelzuordnung“ und „Wirksamkeit“ (§3.1.4). |
+| Step-Up im Client | `console/src/features/admin/clientAction.ts`: erkennt `confirmation_required`, startet den Passkey-Flow und wiederholt **einmal, aber nur nach einem gelungenen Flow**; ein abgebrochener oder misslungener Flow wirft, bevor die zweite Anfrage entsteht (Zeilen 20–28). | Ja; Batch-Knopf nutzt denselben Weg (§3.1.6). |
 | E2E-/Proof-Gerüst | `console/e2e/proof.ts`: Viewports 1440×900, 1280×800, 390×844; Layout-Assertions; Proof-Ordner unter `docs/qa_visual_proof/`. | Ja; zwei neue Proof-Ordner für Wave 6. |
 
 ### 1.2 Was die Architektur **nicht** trägt (ehrliche Korrekturen)
@@ -77,16 +96,22 @@ Der Ist-Check ist bewusst gegen den Code geführt, nicht gegen ältere Berichte.
    `ensureDevice`/`touch` auf und aktualisieren `last_seen_at`/`client_version`;
    sie appendieren **nichts**. Die Detailseite darf deshalb keinen
    „Heartbeat-Verlauf“ versprechen. Sie zeigt: Erstkontakt, letzten Heartbeat,
-   Sitzungsberichte, Adresswechsel-Flags und Verwaltungs-Einträge.
+   Sitzungsliste, den Zeitpunkt des letzten Adresswechsels und
+   Verwaltungs-Einträge. Den Wortlaut von Sitzungsmeldungen zeigt sie nicht
+   (§3.2.5).
 3. **Kein Batch:** Es gibt weder Auswahl-UI noch eine Aktion mit mehreren
    Geräten. Jede Zuordnung ist ein eigener POST.
 4. **Keine Geräte-Detailroute:** `/geraete` ist eine Liste; ein dynamisches
    Segment `[id]` existiert nicht. Die RustDesk-ID verlinkt heute auf
-   `/sitzungen?device=…`.
-5. **Der Audit-Gerätefilter ist Teilstring, nicht Identität.** Zwei Geräte mit
-   derselben RustDesk-ID, aber unterschiedlicher UUID (der Store lässt das zu)
-   würden beide treffen. Die Detailseite muss nach dem Lesen **exakt** auf
-   `device.id`/`device.device_uuid` bzw. `reported.id`/`reported.uuid` filtern.
+   `/sitzungen?device=…`; von der Liste führt kein Weg auf eine Detailseite.
+   Wave 6 macht den Hostnamen jeder Zeile zum Einstieg (§3.2.1).
+5. **Der Audit-Gerätefilter ist Teilstring, nicht Identität, und er begrenzt vor
+   dem Filtern.** Zwei Geräte mit derselben RustDesk-ID, aber unterschiedlicher
+   UUID (der Store lässt das zu) träfen beide. Außerdem begrenzt die Abfrage in
+   SQL auf höchstens 500 Einträge: Bei einem vielgenutzten Gerät bestünde das
+   Fenster aus nichts als Sitzungsmeldungen, und der Verwaltungsverlauf wäre
+   leer. Die Detailseite braucht deshalb einen eigenen Leser mit exakten
+   Bedingungen in SQL (§3.2.2).
 6. **Die Sitzungssicht filtert nicht nach UUID.** `listSessions` kennt nur
    `rustdeskId` und `zone`. Für die Detailseite wird der Filter um `deviceUuid`
    erweitert (Code in Wave 6, keine Migration).
@@ -96,10 +121,25 @@ Der Ist-Check ist bewusst gegen den Code geführt, nicht gegen ältere Berichte.
    heute nur über Admin-/Reset-Wege.
 9. **Kein Monatslauf:** Beide Exporte existieren, werden aber nur auf Klick
    erzeugt; ein geplanter Lauf je Mandant fehlt.
+10. **Mandantennamen sind nicht eindeutig.** Zwei Mandanten dürfen gleich heißen;
+    eine Rückfrage, die nur den Namen nennt, benennt niemanden.
+11. **Eine Zuordnung lässt sich nicht zurücknehmen.** Weder Oberfläche noch CLI
+    führen ein Gerät zurück nach `pending` oder in einen anderen Mandanten.
+12. **Die Adresswechsel-Kennzahl ist leer, und der Test sagt es nicht.** Die
+    Abfrage liest ein Feld, das Sitzungsmeldungen nicht tragen (§1.1). Der
+    einzige Test legt von Hand eine Payload an, die das Produkt nie schreibt,
+    und ist grün; kein Abnahmetest deckt die Spalte über den echten Meldebau.
+13. **Ein Heartbeat meldet einen Adresswechsel nur an die Gerätezeile.** `touch`
+    (`devices/store.ts:97–113`) speichert das neue Tag und gibt es zurück;
+    anhängen tut das nur eine Sitzungsmeldung (`endpoints.ts:135`). Sieht ein
+    Heartbeat den Wechsel zuerst, bleibt er ohne Eintrag.
+14. **Kein Budget und keine Ratenbegrenzung** auf den Admin-Routen. Innerhalb des
+    fünfminütigen Step-Up-Fensters sind beliebig viele Anfragen möglich.
 
 ### 1.3 Kernfrage: Trägt die Ledger-/Device-Architektur Wave 6 ohne Schema-Bruch?
 
-**Ja.** Die Begründung ist an konkrete Mechanismen gebunden:
+**Ja — ohne Schema-Bruch, mit einer Bedingung und mit drei Haken, die eigenen
+Code brauchen.** Die Begründung ist an konkrete Mechanismen gebunden:
 
 - **Sammel-Freigabe:** nutzt den vorhandenen `ADMIN`-Eintrag `device_assign`,
   ergänzt nur Payload-Felder (`batch {id, index, size}`). Kein neuer
@@ -108,16 +148,29 @@ Der Ist-Check ist bewusst gegen den Code geführt, nicht gegen ältere Berichte.
   (vorhanden) und die View `verbindung` (vorhanden). Keine neue Tabelle.
 - **Benachrichtigung (Haken):** kann den vorhandenen generierten
   `ereignis`-Wert (`nutzlast->>'event'`, Migration `20261125135000_audit_once`)
-  und den eindeutigen Index `ledger_entry_ereignis_once` als Idempotenzsperre
-  nutzen. Keine neue Tabelle, keine Migration.
-- **Selbstbedienung (Haken):** nutzt `passkey` und `console_session`
-  (vorhanden) sowie die Personensperre (vorhanden). Keine neue Tabelle.
-- **Monatsnachweis (Haken):** nutzt die vorhandenen Export-Bausteine und die
-  CLI; Dateien liegen außerhalb der Datenbank. Keine neue Tabelle.
+  und den eindeutigen Index `ledger_entry_ereignis_once` als Sperre nutzen. Der
+  Index gilt für jede Zeile mit `event`, also auch für `ADMIN`-Einträge; heute
+  trägt kein `ADMIN`-Eintrag ein `event`. Keine neue Tabelle, keine Migration.
+- **Selbstbedienung (Haken):** Tabellen `passkey`, `console_session` und die
+  Personensperre sind vorhanden. **Neu bauen** muss Wave 7 einen eigenen Guard
+  (Sitzung und frische Bestätigung, ohne Rollenregel), ein Beenden der *anderen*
+  Sitzungen und einen Passkey-Weg ohne Einladung (§4.2).
+- **Monatsnachweis (Haken):** Tabellen und CLI sind vorhanden. **Neu bauen** muss
+  Wave 7 einen exakten Mandantenfilter für beide Exporte; Sitzungen haben heute
+  keinen Mandantenbezug (§4.3).
 
-**Grenze der Aussage:** Wave 6 ist ohne Schema-Bruch machbar; Wave 7 kann für
-eine echte Outbox (Zustellversuche, Wiederholungen) freiwillig eine Tabelle
-ergänzen, muss es aber nicht — der Ledger kann als Nachweis und Sperre dienen.
+**Grenzen der Aussage:**
+
+- „Keine Migration“ gilt, solange die Messung AT-W6-34 die Zeitgrenzen hält.
+  Die Lesewege der Detailseite und der Batch-Filter werten Payload-Felder aus,
+  für die kein Index besteht. Hält die Detailseite die Grenze nicht, endet der
+  Plan mit einer **Entscheidung des Eigentümers** (Index-Migration oder
+  langsamere Seite), nicht mit einem stillen Durchrutschen (E1 im Veto-Dokument).
+- Die Behebung des Adresswechsel-Fehlers (§1.1) braucht kein Schema.
+- Die drei Haken brauchen keinen Schema-Bruch, aber eigenen Code: „vorhanden“
+  gilt für ihre Tabellen, nicht für ihre Wege.
+- Wave 7 kann für eine echte Outbox (Zustellversuche, Wiederholungen)
+  freiwillig eine Tabelle ergänzen, muss es aber nicht.
 
 ---
 
@@ -179,19 +232,34 @@ Regeln:
 | --- | --- |
 | Rolle | `owner` oder `admin`; sonst `403` ohne Eintrag. |
 | Step-Up | `requireFresh`: frische WebAuthn-Bestätigung ≤ 5 Min.; sonst `403` mit `code = "confirmation_required"` und `CONFIRMATION_REQUIRED`-Header. Der Client wiederholt nach dem Passkey-Flow **einmal**. |
-| Körper | `deviceIds` nicht leer, höchstens `BATCH_MAX = 100`, jede ID eine UUID nach der bestehenden `UUID_RE`; `tenantId` eine UUID. Verstoß → `400` ohne Eintrag. |
+| Körper → `400` | Der Körper ist kein Objekt; `deviceIds` fehlt, ist leer oder keine Liste; das Feld hat **vor** der Entdopplung mehr als `BATCH_MAX = 100` Einträge; oder `tenantId` hat nicht die UUID-Form. Alles ohne Eintrag. |
+| Eintrag → `invalid` | Ein Eintrag von `deviceIds`, der kein Text in UUID-Form ist, bekommt das Ergebnis `invalid`; die übrigen Einträge laufen weiter. Für dieses Gerät entsteht kein Eintrag. |
 | Mandant | Muss existieren; unbekannt → `404` ohne Eintrag. |
-| Entdopplung | Wiederholte IDs werden vor der Verarbeitung entfernt; die erste Position bleibt. |
-| Reihenfolge | Verarbeitung in der Reihenfolge der Anfrage; die Antwort führt die Ergebnisse in derselben Reihenfolge (entdoppelt). |
-| Antwort | `200` auch bei Teilfehlern; `summary {requested, unique, assigned, refused, failed, notAttempted}` und `results[]`. |
-| Ergebnis je Gerät | `status`: `assigned`, `refused`, `conflict`, `not_found`, `invalid`, `ledger_failed`, `update_failed`, `not_attempted`; dazu `deviceId`, optional `rustdeskId`, `reason` (Code + deutscher Satz), `ledgerSeq`. |
-| Fehler vor dem ersten Gerät | `400`/`403`/`404`; es entsteht **kein** Eintrag. |
+| Entdopplung | Zuerst wird **jeder** Eintrag von `deviceIds` auf UUID-Form geprüft (`UUID_RE` in `admin/devices.ts:10` gilt für jede Schreibweise). Ein Eintrag ohne diese Form — auch einer, der keine Zeichenkette ist — wird an seiner Position das Ergebnis `invalid` und nimmt an der Entdopplung nicht teil. Die übrigen Einträge werden in Kleinbuchstaben gesetzt, dann werden Wiederholungen entfernt; die erste Position bleibt. Die Datenbank erhält die klein geschriebene ID. |
+| Reihenfolge | Verarbeitung in der Reihenfolge der Anfrage; die Antwort führt die Ergebnisse in derselben Reihenfolge — je Nennung ohne UUID-Form und je eindeutiger ID ein Ergebnis, Wiederholungen entfallen. |
+| Antwort | `200` auch bei Teilfehlern; `batchId`, `summary {requested, unique, assigned, refused, conflict, ledgerFailed, updateFailed, notAttempted}` und `results[]`. |
+| Ergebnis je Gerät | `status`: `assigned`, `refused`, `conflict`, `not_found`, `invalid`, `ledger_failed`, `update_failed`, `not_attempted`; dazu `deviceId`, optional `rustdeskId`, `reason` (Code + deutscher Satz), `ledgerSeq` bei jedem Gerät mit Eintrag. |
+| Fehler vor dem ersten Gerät | `400`/`401`/`403`/`404`; es entsteht **kein** Eintrag. |
+| Fehler **nach** Beginn der Verarbeitung | Die Route antwortet **immer** `200` und vergibt für jedes Gerät ein Ergebnis; kein `500`, kein Abreißen. Scheitert das Lesen eines Geräts an der Datenbank, enden dieses und die übrigen Geräte als `not_attempted` mit Grund `database` (Abbruch, fail-closed). |
 
-**Zählung der Zusammenfassung:** `requested` ist die Länge der Anfrage, `unique`
-die Zahl nach Entdopplung. `assigned` zählt `assigned`; `refused` zählt
-`refused`, `not_found`, `invalid` und `conflict`; `failed` zählt
-`ledger_failed` und `update_failed`; `notAttempted` zählt `not_attempted`.
-Damit gilt `assigned + refused + failed + notAttempted = unique`.
+**Zählung der Zusammenfassung:** `requested` ist die Länge des Anfragefeldes,
+`unique` die Zahl der Ergebnisse — die Nennungen ohne UUID-Form plus die IDs
+nach der Entdopplung. `assigned` zählt `assigned`; `refused` zählt `refused`,
+`not_found` und `invalid` (kein Eintrag entstanden); `conflict` zählt
+`conflict` (Eintrag als Versuch entstanden, Update ohne Wirkung);
+`ledgerFailed` zählt `ledger_failed` (**kein** Eintrag entstanden);
+`updateFailed` zählt `update_failed` (Eintrag als Versuch entstanden);
+`notAttempted` zählt `not_attempted`. Damit gilt
+
+- `assigned + refused + conflict + ledgerFailed + updateFailed + notAttempted = unique`
+- `assigned + conflict + updateFailed` = Zahl der Einträge dieses Batches in der Kette.
+
+Warum drei Zähler getrennt stehen: Ein Eintrag in der Kette entsteht für
+`assigned`, `conflict` und `updateFailed` — für `ledgerFailed` nicht, obwohl
+auch er „gescheitert“ heißt. Wer nur `failed` ausweist, kann den Batch nicht mit
+dem Audit-Log abgleichen: Der Batch-Filter (AT-W6-24) muss genau
+`assigned + conflict + updateFailed` Einträge zeigen. Auch `conflict` gehört
+nicht zu den „abgewiesenen“ Geräten, die keinen Eintrag haben.
 
 `BATCH_MAX = 100` deckt den Wave-5-Fall (50 Geräte) mit Reserve. Die Grenze ist
 bewusst eine Konstante im Code und keine Env-Variable: sie ist Teil des
@@ -199,7 +267,10 @@ Vertrags und der Abnahme.
 
 #### 3.1.3 Serveralgorithmus je Gerät
 
-1. **UUID-Form** prüfen (ohne Datenbank). Ungültig → `invalid`, kein Eintrag.
+1. **Vorbereitung** (einmal, vor der Schleife, ohne Datenbank): jeden Eintrag
+   auf UUID-Form prüfen — ungültig → `invalid` an seiner Position, kein
+   Eintrag —, die gültigen klein schreiben und entdoppeln (§3.1.2). Die
+   folgenden Schritte laufen je verbleibender ID.
 2. **Gerät laden** (`prisma.device.findUnique`). Unbekannt → `not_found`, kein
    Eintrag.
 3. **Zustand** prüfen: nur `pending`. Sonst `refused` mit Grund `state` und dem
@@ -210,17 +281,48 @@ Vertrags und der Abnahme.
    gemeinsam genutzt — keine zweite Kopie.
 5. **Ledger-Eintrag** `ADMIN` / `device_assign` mit den bestehenden Feldern plus
    `batch {id, index, size}`; `id` ist eine zufällige UUID je Anfrage, `index`
-   1-basiert in Verarbeitungsreihenfolge, `size` die Zahl der eindeutigen IDs.
+   die 1-basierte Position des Ergebnisses in `results[]`, `size` die Zahl der
+   Ergebnisse (`unique`).
    Der Eintrag läuft in **eigener Transaktion** (`appendLedger`), wie jeder
    andere Eintrag. Schlägt er fehl, ist das ein Kettenfehler → `ledger_failed`
    für dieses Gerät, **Abbruch** der restlichen Geräte als `not_attempted`
    (fail-closed; die Kette ist die Quelle der Wahrheit, ein unklarer
-   Kettenzustand darf nicht weiter beschrieben werden).
+   Kettenzustand darf nicht weiter beschrieben werden). Die Grundcodes stehen
+   unter der Liste.
 6. **Bedingtes Update** `updateMany({ where: { id, state: 'pending' }, data: { tenant_id, state: 'active' } })`.
    - `count = 1` → `assigned` mit `ledgerSeq`.
    - `count = 0` → `conflict`: ein zweiter Bediener war schneller. Der Eintrag
      bleibt als **Versuch** in der Kette; das Gerät bleibt, wie es ist.
-7. **Weiter** mit dem nächsten Gerät.
+7. **Weiter** mit dem nächsten Gerät. Nach Beginn der Verarbeitung verlässt
+   keine Ausnahme die Schleife mehr: Jeder Fehler wird Ergebnis eines Geräts
+   (§3.1.2). Eine unerwartete Ausnahme wird nach dem Stand des Geräts
+   eingeordnet — ohne eigenen Eintrag `not_attempted`, mit schon geschriebenem
+   Eintrag `update_failed`, beides mit Grund `internal`; die restlichen Geräte
+   enden als `not_attempted`. So bleibt die Zählformel der Zusammenfassung
+   auch im Fehlerfall richtig (§3.1.2).
+
+**Grundcodes eines Kettenfehlers:** `ledger_failed` trägt einen Grundcode. Vier
+der sechs Codes sind die Alarme, die `alarmOf`
+(`console/src/features/ledger/alarms.ts:33`) aus den Fehlern der Kette gewinnt;
+`LEDGER_BUSY` und `LEDGER_UNAVAILABLE` sind neu und kein Alarm.
+
+| Ursache | Grundcode | Satz für den Bediener | Alarm der Kette |
+| --- | --- | --- | --- |
+| Das Zeitlimit für den Schreib-Lock läuft ab (Postgres `55P03`) | `LEDGER_BUSY` | Die Kette ist kurz belegt. Bitte wiederholen. | nein |
+| Datenbank nicht erreichbar, sonstiger Datenbankfehler | `LEDGER_UNAVAILABLE` | Die Kette ist derzeit nicht erreichbar. Bitte wiederholen. | nein |
+| `LedgerDamagedError` | `LEDGER_DAMAGED` | Die Nachweiskette ist nicht lückenlos. Bitte prüfen Sie das Audit-Log. | ja |
+| `AnchorMissingError` | `LEDGER_ANCHOR_MISSING` | Es gibt keinen Anker für die Kette. Bitte prüfen. | ja |
+| `AnchorSourceTimeoutError` | `LEDGER_ANCHOR_TIMEOUT` | Die Ankerquelle antwortet nicht. Bitte wiederholen. | ja |
+| `AnchorViolationError` | `LEDGER_ANCHOR_VIOLATION` | Die Kette passt nicht zum Anker. Bitte prüfen. | ja |
+
+Alle sechs brechen den Batch ab. Drei laden zur Wiederholung ein
+(`LEDGER_BUSY`, `LEDGER_UNAVAILABLE`, `LEDGER_ANCHOR_TIMEOUT`); vier tragen
+einen Alarm, der wie jeder Alarm der Kette im Log der Anwendung steht. Ein
+anderer `LedgerAlarm` trägt den Code seines Alarms. **Die Kette trägt keinen
+Grundcode:** Das Anketten des betroffenen Geräts scheitert, also entsteht kein
+Eintrag, und der Eintrag des vorherigen Geräts gehört einem anderen Versuch.
+Die Grundcodes stehen nur in der Antwort (`results[].reason`) und im Log der
+Anwendung (mit `batchId`, ohne Gerätedaten, §7).
 
 **Transaktions-Semantik (ehrlich):** Je Gerät gibt es eine eigene
 Ledger-Transaktion und danach ein bedingtes Update. Eintrag und Gerätezeile
@@ -228,6 +330,25 @@ sind **nicht** atomar; das ist die bestehende Regel „Eintrag vor Änderung“ 
 gilt schon für die Einzelzuordnung. Die Kette ist damit das Protokoll der
 Versuche, die Gerätezeile der aktuelle Zustand. Ein Absturz zwischen Eintrag und
 Update hinterlässt einen Versuch ohne Wirkung — sichtbar, nicht still.
+
+**Sichtbar wird er erst durch die Wirksamkeitsregel in §3.1.4.** Der Eintrag
+selbst sagt „Zuordnung versucht“; ob sie gewirkt hat, steht nur an der
+Gerätezeile. Die Alternative — Eintrag und Gerätezeile in einer Transaktion —
+ist bewusst verworfen: Sie hielte den Schreib-Lock der Kette über die Dauer
+des Geräte-Updates und änderte die Regel für alle Schreiber (E2 in
+`docs/wave-6-egm-veto.md`).
+
+**Bedingtes Update auch im Einzelweg und bei Sperren/Freigeben.** Der
+Webweg schreibt heute ein unbedingtes `update`
+(`console/src/features/admin/devices.ts:166–169`), Sperren und Freigeben
+ebenfalls (`:210–213`). Beide werden auf dasselbe bedingte `updateMany` mit
+dem Zustand, den der Bediener gesehen hat, umgestellt — das ist keine neue
+Regel: Der Kommandozeilenweg tut es schon
+(`console/src/features/devices/admin.ts:112–116` und `:163–167`, gleiche
+Bedingung, gleicher Satz mit Eintragsnummer). `count = 0` → `409`
+mit dem Satz „Das Gerät wurde inzwischen verändert. Ihr Versuch steht als
+Eintrag #n.“ Außerhalb des Wettlaufs ändert sich nichts: Der Eintrag kommt
+weiter zuerst, die Antwort bei Erfolg bleibt dieselbe.
 
 **Warum kein einziger Batch-Transaction-Block:** `appendLedger` nimmt je Eintrag
 den globalen Advisory-Lock der Kette. Ein Block über 100 Einträge würde den
@@ -251,14 +372,39 @@ Teilfehler verhindert nicht die übrigen Geräte.
 ```
 
 - **Keine** IP, kein Peer-Name, kein Dateiname, kein Token, keine E-Mail.
-- `batch.id` gruppiert die Einträge einer Anfrage; die Audit-Seite kann danach
-  filtern (Filter auf `nutzlast->'batch'->>'id'` ist eine Wave-6-Ergänzung,
-  keine Migration).
+- `batch.id` gruppiert die Einträge einer Anfrage. Die Audit-Seite bekommt in
+  Wave 6 den exakten Filter „Sammelzuordnung“ (`nutzlast->'batch'->>'id' = <id>`);
+  die Antwort der Route nennt `batchId`, die Oberfläche verlinkt darauf. Keine Migration.
 - Alte Einträge ohne `batch` bleiben gültig; die Detailseite und die
   Audit-Beschriftung behandeln das Feld als optional.
-- Ein Eintrag je Gerät — auch bei Teilfehlern. Abgewiesene Geräte (Zustand,
-  Zone, unbekannt, ungültig) erhalten **keinen** Eintrag, weil keine Änderung
-  versucht wurde.
+- Ein Eintrag je **begonnenem** Versuch. `assigned`, `conflict` und
+  `update_failed` hinterlassen einen Eintrag; abgewiesene Geräte (Zustand,
+  Zone, unbekannt, ungültig) und `ledger_failed` hinterlassen **keinen**, weil
+  nichts geschrieben wurde. Ein Batch mit `m` Ergebnissen (`unique = m`)
+  hinterlässt deshalb `assigned + conflict + updateFailed` Einträge — nicht
+  `m`. Der Batch-Filter der Audit-Seite (AT-W6-24) zeigt genau diese Zahl.
+- `batch.index` und `batch.size` zählen **Positionen**, keine Erfolge. Die
+  Zusatzzeile lautet deshalb „Teil einer Sammelzuordnung (Position i von m)“,
+  nicht „n von m zugeordnet“.
+
+**Wirksamkeitsregel (verbindlich; ein Leseweg für alle Leser).** Jeder
+`device_assign`-Eintrag wird an der **Gerätezeile zum Lesezeitpunkt** aufgelöst.
+Das ist eindeutig, weil ein Gerät genau einmal aus `pending` herausführt und
+nicht zurückkehren kann (§1.1). Die Auflösung ist eine reine Funktion
+(`features/devices/assignEffect.ts`); Audit-Liste, Audit-Export und Detailseite
+nutzen nur sie:
+
+| Befund an der Gerätezeile | Ergebnis | Zusatzzeile |
+| --- | --- | --- |
+| Gerät wartet noch (`state = 'pending'`) | Versuch ohne Wirkung | „nicht wirksam – Gerät wartet noch“ |
+| Gerät gehört einem anderen Mandanten | Versuch ohne Wirkung | „nicht wirksam – Gerät gehört inzwischen einem anderen Mandanten“ |
+| Gerät gehört diesem Mandanten, und es ist der einzige solche Eintrag | wirksam | „wirksam“ |
+| Gerät gehört diesem Mandanten, mehrere Einträge nennen ihn | nicht belegbar | „einer von n Versuchen mit demselben Mandanten; welcher gewirkt hat, ist nicht belegbar“ |
+
+Die Regel gilt auch für Einträge vor Wave 6. Sie gilt **nicht** für Sperren und
+Freigeben: Dort sind die Zustände zyklisch, ein verlorener Versuch bleibt ohne
+Zusatzzeile (§3.2.5). Die Leser laden die Gerätezeilen der betroffenen Einträge
+mit (eine Abfrage für alle); die Kette wird dafür nicht verändert.
 
 #### 3.1.5 Grenzen, Teilfehler und Fail-Closed-Regeln
 
@@ -266,50 +412,96 @@ Teilfehler verhindert nicht die übrigen Geräte.
 | --- | --- | --- |
 | Rolle ohne Schreibrecht | `403`, ganze Anfrage abgewiesen | nein |
 | Keine frische Bestätigung | `403 confirmation_required`, Client-Passkey-Flow | nein |
-| Körper leer / > 100 / keine UUID | `400` | nein |
+| Körper kein Objekt, `deviceIds` fehlt/leer/keine Liste, mehr als 100 Einträge vor der Entdopplung, `tenantId` ohne UUID-Form | `400` | nein |
+| Ein Eintrag von `deviceIds` ohne UUID-Form | Ergebnis `invalid`, die übrigen laufen weiter | nein |
 | Mandant unbekannt | `404` | nein |
 | Gerät unbekannt | Ergebnis `not_found`, andere laufen weiter | nein |
 | Gerät nicht `pending` | Ergebnis `refused(state)` | nein |
 | Fremde Zone | Ergebnis `refused(zone)` | nein |
 | Zwei Bediener, gleiches Gerät | einer `assigned`; der andere `conflict` (Append vor dem Update) oder `refused(state)` (Append nach dem Update) | ja, je Versuch |
-| Ledger-Append scheitert | `ledger_failed`, Rest `not_attempted`, Abbruch | nein für die restlichen |
+| Ledger-Append scheitert | `ledger_failed` mit Grundcode (§3.1.3), Rest `not_attempted`, Abbruch | nein |
 | Geräte-Update wirft DB-Fehler nach Eintrag | `update_failed`; Eintrag bleibt als Versuch, Gerät unverändert, die übrigen Geräte laufen weiter | ja |
+| Datenbank beim Lesen eines Geräts nicht erreichbar | dieses und die übrigen Geräte `not_attempted` mit Grund `database`; Antwort `200` | nein |
+| Unerwartete Ausnahme nach Beginn der Verarbeitung | nach dem Stand des betroffenen Geräts: Ist sein Eintrag **noch nicht** geschrieben → `not_attempted` mit Grund `internal`; ist er **schon** geschrieben → `update_failed` mit Grund `internal` (Eintrag als Versuch, Gerät unverändert). Der Rest in beiden Fällen `not_attempted` mit Grund `internal`; Antwort `200` mit vollständiger `results[]` | ja, für die bereits geschriebenen Einträge |
 | Person des Akteurs wird während des Laufs gesperrt | bereits geschriebene Einträge bleiben; die nächste Anfrage wird abgewiesen | ja, für den Teil vor der Sperre |
 
 **Personensperre:** Die Sammel-Aktion nimmt **nicht** die Personensperre. Sie
 ist keine Personen-Änderung; die Autorisierung prüft `signedIn` bei jeder
 Anfrage (Personenzustand `active`) und `requireFresh` die Rolle. Eine Sperre,
 die **während** des Laufs abschließt, macht bereits geschriebene Einträge nicht
-rückgängig; sie nennt den Akteur, und die nächste Anfrage scheitert. Diese
+rückgängig; sie nennt den Akteur, und die nächste Anfrage scheitert. Dieses
 Restfenster ist dasselbe wie bei der Einzelzuordnung und wird hier bewusst
 akzeptiert (eine Sperre über 100 Geräte zu halten wäre teurer als der Gewinn).
 Wave 7 kann das Fenster schließen, wenn die Geräteänderung die Personensperre
 mitnehmen soll.
 
-**Kettenfehler:** Jeder Fehler von `appendLedger` (Kettenintegrität, Anker,
-Timeout, Datenbank) bricht den Rest ab. Das ist strenger als „weiterprobieren“
+**Kettenfehler:** Jeder Fehler von `appendLedger` (Lücke, Anker, Timeout,
+Datenbank) bricht den Rest ab. Das ist strenger als „weiterprobieren“
 und verhindert, dass eine beschädigte Kette mit weiteren Einträgen beschrieben
-wird.
+wird. Der Grundcode trennt vorübergehende von bleibenden Ursachen (§3.1.3);
+`LEDGER_BUSY` ist kein Schaden der Kette und darf nicht als solcher dargestellt
+werden.
+
+**Nicht zurücknehmbar:** Es gibt keinen Weg, eine Zuordnung rückgängig zu machen
+(§1.1). Ein Batch ordnet bis zu 100 Geräte **endgültig** zu. Daraus folgen die
+drei Schranken der Oberfläche (§3.1.6): höchstens 100, Rückfrage mit eindeutiger
+Mandantenbezeichnung, Ergebnis je Gerät. Eine Rücknahme mit eigenem Ketteneintrag
+ist Wave-7-Arbeit und dort vor jedem weiteren Ausbau vorzuziehen (E4 im
+Veto-Dokument).
+
+**Kein Budget:** Innerhalb des fünfminütigen Step-Up-Fensters kann eine Sitzung
+beliebig viele Anfragen stellen; die Admin-Routen haben keine Ratenbegrenzung
+(§1.2 Punkt 14). Wave 6 ändert daran nichts — die Einzelzuordnung verhält sich
+heute gleich — und führt zwei billigere Schranken ein: Die Auswahl ist auf 100
+begrenzt, und das Fenster gilt weiter nur für `owner`/`admin`. Die Restlücke
+steht im Bedrohungsmodell (T13) und ist eine offene Entscheidung (E3).
 
 #### 3.1.6 Oberfläche
 
 - **Auswahl:** Eine Spalte mit Kontrollkästchen erscheint nur für `canManage`
   und nur an **wartenden** Zeilen. Kopf-Kästchen wählt alle **sichtbaren**
-  wartenden Geräte des aktuellen Filters (nicht die gesamte Datenbank).
+  wartenden Geräte des aktuellen Filters (nicht die gesamte Datenbank). Das
+  Kopf-Kästchen wählt höchstens die ersten 100 der angezeigten Reihenfolge
+  (`BATCH_MAX`); ist die Auswahl bei 100, lässt sich kein weiteres Kästchen
+  einschalten, und unter der Tabelle steht: „Höchstens 100 Geräte je Anmeldung.
+  Die übrigen bitte in einem zweiten Durchgang wählen.“
 - **Sammelleiste** über der Tabelle: „n ausgewählt“, Mandanten-Auswahl,
   „Auswahl freigeben“, „Auswahl aufheben“.
 - **Zonen-Regel in der UI:** Die Auswahl darf Geräte beider Zonen enthalten;
   dann ist die Mandanten-Auswahl deaktiviert mit dem Hinweis „Ein Mandant
   gehört zu einer Zone. Bitte nur Geräte einer Zone auswählen.“ Bei einer Zone
   werden nur Mandanten mit passendem `kind` angeboten (wie heute je Zeile).
+- **Mandant eindeutig benannt:** Namen sind nicht eindeutig (`tenant.name` ohne
+  Eindeutigkeit, `console/prisma/schema.prisma:20`). Auswahlliste und Rückfrage
+  zeigen deshalb „Name · Kundenzone oder Interne Zone · Zahl der zugeordneten
+  Geräte · Endung …abcd der Mandanten-UUID“; die Route erhält die UUID.
 - **Rückfrage:** `RowConfirm`-Muster mit `aria-label="Bestätigung erforderlich"`;
-  der Text nennt Zahl und Mandantenname, z. B. „3 Geräte dem Mandanten
-  ‚Musterbau GmbH‘ zuordnen und freigeben?“.
-- **Ergebnis:** Nach `200` wird die Liste neu geladen. Erfolgreiche Geräte
-  verlassen die Auswahl; abgewiesene bleiben ausgewählt, damit ein zweiter
-  Versuch möglich ist. Die Meldung nennt Zähler und die Eintragsnummern
-  („3 von 5 zugeordnet, Einträge #12–#14; 2 abgewiesen: …“) und je abgewiesenem
-  Gerät den Grund.
+  der Text nennt Zahl und die eindeutige Bezeichnung, z. B. „3 Geräte dem
+  Mandanten ‚Musterbau GmbH · Kundenzone · 12 Geräte · …4f2a‘ zuordnen und
+  freigeben?“, und einen zweiten Satz: „Eine Zuordnung lässt sich nicht
+  rückgängig machen.“
+- **Ergebnis nach `200`:** Die Liste wird neu geladen. Die Meldung zeigt die
+  sechs Zähler getrennt (zugeordnet, im Konflikt, Nachweis nicht geschrieben,
+  Gerät nicht aktualisiert, abgewiesen, nicht versucht — die Felder der
+  `summary` aus §3.1.2) und **je Gerät eine Zeile** mit RustDesk-ID, Ergebnis,
+  deutschem Satz und Eintragsnummer oder „kein Eintrag“. Den Link
+  `/audit?batch=<batchId>` gibt es nur, wenn der Batch mindestens einen Eintrag
+  hat (`assigned + conflict + updateFailed > 0`). Es gibt keine Nummernbereiche
+  wie „#12–#14“: Zwischen zwei Einträgen eines Batches schreiben andere
+  Schreiber, die Nummern haben Lücken.
+- **Nicht grün bei Verlust:** Die Meldung ist nur dann eine Erfolgsmeldung,
+  wenn `assigned = unique` gilt. Sonst steht der Satz mit Zählern und Gründen,
+  auch wenn nur ein Gerät im Konflikt war.
+- **Auswahl danach:** genau die zuvor gewählten Geräte, die nach dem Neuladen
+  noch wartend sind — das sind die mit Grund `zone` abgewiesenen, die an der
+  Kette oder am Gerät gescheiterten und die nicht versuchten. Zugeordnete, im
+  Konflikt gebrachte, unbekannte und ungültige Geräte fallen heraus, und mit
+  ihnen die mit Grund `state` abgewiesenen: Sie waren schon vor dem Batch nicht
+  mehr wartend.
+- **Ergebnis unbekannt:** Kommt keine Antwort (Verbindung abgerissen, `5xx`,
+  Abbruch), lädt die Oberfläche die Liste neu und sagt: „Das Ergebnis ist
+  unbekannt. Die Liste wurde neu geladen; bitte prüfen Sie den Zustand der
+  Geräte.“ Sie sagt nie „nichts geändert“ und wählt nichts neu aus.
 - **Leerzustände:** keine wartenden Geräte → Sammelleiste ausgeblendet, Hinweis
   im Panel; Auswahl ohne Mandant → Knopf aus, Hinweis „Bitte Mandant wählen“;
   keine passenden Mandanten → Hinweis mit Verweis auf das Mandanten-Formular.
@@ -329,33 +521,37 @@ flowchart TD
   C -- "nein" --> C1["403<br/>kein Eintrag"]
   C -- "ja" --> D{"WebAuthn-Bestätigung<br/>jünger als 5 Minuten?"}
   D -- "nein" --> D1["403 confirmation_required<br/>Client: Passkey-Flow,<br/>dann eine Wiederholung"]
-  D -- "ja" --> E{"Körper gültig?<br/>1..100 UUIDs,<br/>tenantId UUID"}
+  D -- "ja" --> E{"Körper in Form?<br/>Liste mit 1..100 Einträgen,<br/>tenantId in UUID-Form"}
   E -- "nein" --> E1["400<br/>kein Eintrag"]
   E -- "ja" --> F["Mandant laden"]
   F -- "unbekannt" --> F1["404<br/>kein Eintrag"]
-  F -- "bekannt" --> G["IDs entdoppeln,<br/>Reihenfolge halten"]
+  F -- "bekannt" --> G["jeden Eintrag auf UUID-Form prüfen:<br/>ohne Form → invalid, kein Eintrag;<br/>gültige klein schreiben, entdoppeln,<br/>Reihenfolge halten, batchId ziehen"]
   G --> H["nächstes Gerät"]
-  H --> I{"Gerät bekannt?"}
-  I -- "nein" --> I1["not_found<br/>kein Eintrag"]
-  I -- "ja" --> J{"Zustand pending?"}
-  J -- "nein" --> J1["refused: state<br/>kein Eintrag"]
-  J -- "ja" --> K{"Zone passt zu<br/>Mandant.art?"}
-  K -- "nein" --> K1["refused: zone<br/>kein Eintrag"]
-  K -- "ja" --> L["appendLedger device_assign<br/>eigene Transaktion,<br/>batch {id,index,size}"]
-  L -- "Kettenfehler" --> L1["ledger_failed<br/>Rest not_attempted<br/>Abbruch, fail-closed"]
-  L -- "ok" --> M{"updateMany<br/>id + state=pending"}
-  M -- "0 Zeilen" --> M1["conflict<br/>Eintrag bleibt als Versuch"]
-  M -- "1 Zeile" --> M2["assigned<br/>ledgerSeq"]
-  M -- "DB-Fehler" --> M3["update_failed<br/>Eintrag bleibt als Versuch"]
-  I1 --> N{"weitere Geräte?"}
-  J1 --> N
-  K1 --> N
-  M1 --> N
-  M2 --> N
-  M3 --> N
-  N -- "ja" --> H
-  N -- "nein" --> P["200:<br/>summary + results"]
-  L1 --> P
+  H --> J{"Gerät geladen?<br/>findUnique"}
+  J -- "DB-Fehler" --> Q["Abbruch:<br/>dieses und die übrigen Geräte<br/>not_attempted, Grund database"]
+  J -- "unbekannt" --> J1["not_found<br/>kein Eintrag"]
+  J -- "bekannt" --> K{"Zustand pending?"}
+  K -- "nein" --> K1["refused: state<br/>kein Eintrag"]
+  K -- "ja" --> L{"Zone passt zu<br/>Mandant.art?"}
+  L -- "nein" --> L1["refused: zone<br/>kein Eintrag"]
+  L -- "ja" --> M["appendLedger device_assign<br/>eigene Transaktion,<br/>batch {id,index,size}"]
+  M -- "Fehler" --> M1["ledger_failed mit Grundcode<br/>Rest not_attempted,<br/>Abbruch, fail-closed"]
+  M -- "ok" --> N{"updateMany<br/>id + state=pending"}
+  N -- "0 Zeilen" --> N1["conflict<br/>Eintrag bleibt als Versuch"]
+  N -- "1 Zeile" --> N2["assigned<br/>ledgerSeq"]
+  N -- "DB-Fehler" --> N3["update_failed<br/>Eintrag bleibt als Versuch"]
+  H -. "unerwartete Ausnahme" .-> Q2["Abbruch:<br/>betroffenes Gerät ohne Eintrag not_attempted,<br/>mit Eintrag update_failed, Grund internal;<br/>Rest not_attempted, Grund internal"]
+  J1 --> O{"weitere Geräte?"}
+  K1 --> O
+  L1 --> O
+  N1 --> O
+  N2 --> O
+  N3 --> O
+  O -- "ja" --> H
+  O -- "nein" --> P["200:<br/>batchId, summary, results"]
+  M1 --> P
+  Q --> P
+  Q2 --> P
 ```
 
 **Bedienpfad (inkl. Leerzuständen und gemischter Zonen):**
@@ -366,7 +562,7 @@ flowchart TD
   B -- "nein" --> B1["keine Auswahlspalte<br/>Liste bleibt lesbar"]
   B -- "ja" --> C{"wartende Geräte<br/>im aktuellen Filter?"}
   C -- "nein" --> C1["Leerzustand:<br/>keine Auswahl möglich"]
-  C -- "ja" --> D["Kästchen nur an wartenden Zeilen<br/>Kopf: alle sichtbaren wartenden"]
+  C -- "ja" --> D["Kästchen nur an wartenden Zeilen<br/>Kopf: höchstens die ersten 100<br/>der angezeigten Reihenfolge"]
   D --> E{"Auswahl größer 0?"}
   E -- "nein" --> E1["Sammelleiste: 0 ausgewählt<br/>Knopf aus"]
   E -- "ja" --> F{"Zonen gemischt?"}
@@ -374,25 +570,44 @@ flowchart TD
   F -- "nein" --> G["Mandanten der Zone anbieten"]
   G --> H{"Mandant gewählt?"}
   H -- "nein" --> H1["Knopf aus<br/>Hinweis: Mandant wählen"]
-  H -- "ja" --> I["Rückfrage:<br/>n Geräte, Mandant X"]
+  H -- "ja" --> I["Rückfrage:<br/>n Geräte, Mandant eindeutig benannt,<br/>nicht rückgängig zu machen"]
   I -- "abbrechen" --> I1["Auswahl bleibt<br/>Fokus zurück"]
   I -- "bestätigen" --> J["POST assign_batch"]
   J -- "403 confirmation_required" --> J1["Passkey-Flow<br/>dann Wiederholung"]
   J1 --> J
-  J -- "400/403/404" --> J2["Fehlermeldung<br/>keine Änderung"]
-  J -- "200 teilweise" --> K["Liste neu laden<br/>Erfolgreiche aus Auswahl<br/>Abgewiesene bleiben"]
-  K --> L["Meldung: Zähler,<br/>Eintragsnummern,<br/>Gründe je Gerät"]
+  J -- "400/401/403/404<br/>(vor dem ersten Gerät)" --> J2["Fehlermeldung<br/>kein Eintrag, keine Änderung"]
+  J -- "keine Antwort oder 5xx" --> J3["Liste neu laden<br/>Hinweis: Ergebnis unbekannt"]
+  J -- "200" --> K["Liste neu laden<br/>Auswahl: zuvor Gewählte,<br/>die noch wartend sind"]
+  K --> L["Meldung: sechs Zähler,<br/>eine Zeile je Gerät mit Eintragsnummer,<br/>Link /audit?batch= nur bei mindestens einem Eintrag"]
+  J3 --> M["keine Erfolgsmeldung,<br/>keine Meldung: nichts geändert"]
 ```
 
 #### 3.1.8 Tests (Plan, Ausführung in Wave 6)
 
 - **Unit:** reine `assignRule`-Funktion (Zone, Zustand, Gründe), Körper-Validierung
-  (leer, > 100, keine UUID, Entdopplung), Ergebnistexte.
-- **DB:** Happy Path 3 Geräte; Fremdzone; nicht wartend; unbekannt; Entdopplung;
-  Wettlauf zweier Batches; Kettenfehler-Abbruch; Payload-Vertrag; Kette
-  verifiziert.
-- **E2E:** Auswahl, Zonen-Hinweis, Rückfrage, Teilergebnis, Passkey-Step-Up,
-  Leerzustände, Tastatur, drei Viewports.
+  (leer, mehr als 100 Nennungen vor der Entdopplung, Liste ohne UUID-Form) und
+  die Vorbereitung der Liste (prüfen vor dem Entdoppeln, AT-W6-6/7), die
+  Zählung der Zusammenfassung (sechs Zähler, Summe und Zahl der Einträge je
+  Batch, AT-W6-8/24), Grundcode je Kettenfehler und deutscher Satz,
+  Ergebnistexte.
+- **DB:** Happy Path 3 Geräte; Fremdzone; nicht wartend; unbekannt; Eintrag ohne
+  UUID-Form; Entdopplung; Wettlauf zweier Batches; Wettlauf im Einzelweg und
+  zwischen Sperren und Zuordnen (AT-W6-25); Kettenfehler-Abbruch mit Grundcode
+  (AT-W6-28); Ausnahme und Datenbankfehler nach Beginn der Verarbeitung
+  (AT-W6-27); Payload-Vertrag; Kette verifiziert.
+- **Wirksamkeit:** `assignEffect` als reine Funktion für die vier Zeilen der
+  Tabelle in §3.1.4 und für einen Eintrag vor Wave 6; Audit-Liste,
+  Audit-Export und Detailseite zeigen dieselbe Zusatzzeile (AT-W6-26).
+- **E2E:** Auswahl und Deckel bei mehr als 100 wartenden Geräten (AT-W6-29),
+  zwei gleichnamige Mandanten, Zonen-Hinweis, Rückfrage mit „nicht
+  rückgängig“, Ergebnis mit sechs Zählern und Zeile je Gerät, „Ergebnis
+  unbekannt“ (AT-W6-27 d), Passkey-Step-Up, Leerzustände, Tastatur, drei
+  Viewports.
+- **Meldebau:** Ein Adresswechsel über die echten Handler (Heartbeat und
+  Sitzungsmeldung), nicht über eine gesetzte Fixture. Der bestehende Test
+  `deviceExport_namesTheAddressChangeOfTheList` schreibt eine Payload, die das
+  Produkt nie erzeugt, und wird ersetzt (AT-W6-30). Der Heartbeat-Pfad ist ein
+  eigener Test in genau einer Fassung, je nach Entscheidung E6 (AT-W6-35).
 - **Falsifikation:** Je Test wird in Wave 6 eine Bedingung entfernt und der
   Test muss scheitern (Details in `docs/ACCEPTANCE_TESTS.md`, Teil I).
 
@@ -405,6 +620,12 @@ flowchart TD
   RustDesk-ID. Grund: Die RustDesk-ID ist nicht eindeutig (mehrere UUIDs je ID
   sind möglich); die UUID ist der stabile Schlüssel, den die Liste als
   Zeilenschlüssel und der Export als „Geräte-UUID“ bereits führt.
+- **Vier Kennungen, vier Namen** (AT-W6-15/16/32): `device.id` ist die UUID der
+  Gerätezeile (Primärschlüssel, steht in der URL); `device.device_uuid` die
+  UUID, die der Client meldet; `device.rustdesk_id` die Ziffernfolge des
+  Clients; `device.zone` die Zone der Zeile. Keine vertritt eine andere: Der
+  Verwaltungsverlauf filtert über `device.id`, die Sitzungsberichte und die
+  Sitzungsliste über `rustdesk_id`, `device_uuid` und `zone`.
 - Ungültige Form (keine UUID) oder unbekanntes Gerät → `notFound()` (404),
   keine Datenbankabfrage für ungültige Formen.
 - Alle angemeldeten Rollen dürfen lesen (`owner`, `admin`, `technician`,
@@ -412,6 +633,24 @@ flowchart TD
   sind für dieselben Rollen lesbar. Es gibt **keine** Schreibknöpfe auf der
   Seite; Zuordnen/Sperren bleiben auf `/geraete`.
 - Navigation bleibt `active="geraete"`; ein Rückweg führt auf `/geraete`.
+- Reihenfolge der Prüfungen: Sitzung, dann Form, dann Gerät. Die Seite ruft
+  zuerst `requireSession` (`console/src/features/auth/guard.ts:14`) — wie
+  `console/src/app/geraete/page.tsx` — und rechnet erst danach. Ein 404 ist
+  damit keine Auskunft an Unangemeldete: Nicht-UUID und unbekannte UUID führen
+  unangemeldet zur selben Antwort (AT-W6-31).
+- Die Kennung in der URL ist die Datenbank-UUID der Gerätezeile: kein Geheimnis
+  und keine Adresse. `Referrer-Policy: no-referrer` steht bereits auf jeder
+  Antwort (`console/src/lib/headers.ts:37`, gesetzt in `proxy.ts:44`). Im Code
+  setzen nur API-Routen `cache-control` (z. B.
+  `console/src/app/api/admin/devices/route.ts:16`), keine Seite. Was der
+  Server für eine dynamisch gerenderte Seite zur Laufzeit sendet, ist hier
+  **nicht gemessen** (kein Installationsstand in dieser Stage). AT-W6-31 misst
+  deshalb zuerst die Antwort-Header: Trägt die Seite schon `no-store`, ist
+  nichts zu ändern. Trägt sie es nicht, setzt der Proxy `cache-control:
+  no-store` für Pfade, die mit `/geraete/` beginnen (mit zweitem Pfadsegment,
+  also die Detailseite); die Liste `/geraete` bleibt unverändert.
+- Die Seite importiert keine Schreibfunktion aus `features/admin`; das ist
+  statisch nachgewiesen (AT-W6-13).
 
 #### 3.2.2 Datenquellen (keine neue Tabelle)
 
@@ -421,65 +660,123 @@ flowchart TD
 | Zustand/Zone/Mandant | dieselbe Zeile | — |
 | Inventar | `hostname`, `os`, `cpu`, `memory`, `username`, `client_version` | — |
 | Zeiten | `first_seen_at`, `last_seen_at` | — |
-| Adresswechsel | jüngster exakter `SESSION`-Eintrag mit `observed.address_changed = true` (Flag; kein IP-Wert) | exakte Geräteidentität |
-| Verwaltungsverlauf | `queryAuditLedger` mit `device = rustdesk_id`, danach **exakt** filtern | `payload.device.id === device.id` **oder** `payload.device.device_uuid === device.device_uuid` |
-| Sitzungsberichte | dieselbe Audit-Abfrage | `payload.reported.id === rustdesk_id` **und** `payload.reported.uuid === device.device_uuid` |
+| Adresswechsel | jüngster exakter `SESSION`-Eintrag mit `observed.address_changed = 'true'` (Flag und `received_at`; kein IP-Wert) | `art = 'SESSION'`, `nutzlast->'observed'->>'address_changed' = 'true'` und das Tripel `reported.id`, `reported.uuid`, `observed.zone` |
+| Verwaltungsverlauf | eigener Leser `readDeviceHistory` statt `queryAuditLedger` | `art = 'ADMIN' AND nutzlast->'device'->>'id' = <device.id>` |
+| Sitzungsberichte | derselbe Leser | `art = 'SESSION' AND nutzlast->'reported'->>'id' = <rustdesk_id> AND nutzlast->'reported'->>'uuid' = <device_uuid> AND nutzlast->'observed'->>'zone' = <zone>` |
 | Sitzungsliste | View `verbindung` über `listSessions` | `rustdeskId` **und** `zone` **und** `deviceUuid` (Filter in Wave 6 ergänzt) |
 
-**Warum die exakte Nachfilterung Pflicht ist:** Der Audit-Gerätefilter ist eine
-Teilstring-Suche. Ohne die Nachfilterung würde die Detailseite Einträge eines
-zweiten Geräts mit derselben RustDesk-ID zeigen. Der DB-Test legt genau diesen
-Fall an (zwei UUIDs, eine ID) und verlangt die Trennung.
+**Die Sicht bleibt unverändert.** Sie führt `device_uuid` bereits
+(`nutzlast->'reported'->>'uuid' AS device_uuid`,
+`console/prisma/migrations/20261125140000_verbindung/migration.sql:42`), und
+`SessionRow` trägt das Feld (`console/src/features/devices/sessions.ts:12`). Wave
+6 ergänzt nur die `WHERE`-Bedingung in `listSessions` (`sessions.ts:158–159`)
+und den Parameter der Seite — keine Migration (AT-W6-16/21/32).
 
-**Lesefehler:** Schlägt die Audit-Abfrage fehl, zeigt der Abschnitt eine
-Warnung (`role="alert"`, „Der Nachweis ist derzeit nicht lesbar.“) und **keine**
-leere Liste. Eine leere Liste bedeutet „keine Einträge“, nicht „Lesefehler“.
-Schlägt die Geräteabfrage fehl, gilt die übliche Fehlerseite.
+**Eigener Leser statt Nachfiltern.** `queryAuditLedger` taugt nicht als Quelle
+der Detailseite; die drei Gründe stehen am Code:
+
+1. Der Gerätefilter ist eine Teilstring-Suche über vier Pfade
+   (`console/src/features/audit/service.ts:140`, `ILIKE '%…%'`). `234567`
+   trifft auch `1234567`, und `5123456` trifft `1234567`.
+2. Er begrenzt, bevor er genau wäre: `LIMIT`/`OFFSET` stehen in der Abfrage
+   (Zeile 181, höchstens 500 — Zeile 167). Ein Nachfiltern käme erst danach;
+   stehen vor den eigenen Einträgen genügend fremde, fehlen eigene.
+3. Er macht für jeden Aufruf Abfragen mehr, als die Seite braucht: `COUNT(*)`
+   der Treffer (Zeile 184), Kopf der Kette (Zeile 175) und die Aktionen der
+   ganzen Kette (Zeile 186).
+
+Die Detailseite liest deshalb über `readDeviceHistory(pool, device, n)` in
+`console/src/features/devices/detail.ts`: eine Abfrage je Abschnitt mit den
+exakten Prädikaten der Tabelle und `ORDER BY seq DESC LIMIT n` in SQL — ohne
+`COUNT`, ohne `DISTINCT`, ohne Offset. Die Identität ist das Tripel aus
+RustDesk-ID, Geräte-UUID und Zone, dasselbe, über das die Gerätezeile eindeutig
+ist (`console/prisma/schema.prisma:49`); die drei Werte kommen aus der
+Gerätezeile, nicht aus der URL. Ein Vergleich über die Geräte-UUID allein oder
+als **oder** wäre zu schwach: Das Datenmodell lässt dieselbe Kombination aus ID
+und UUID in beiden Zonen zu.
+
+**Ein Leser für Liste, Detailseite und Export.** Die Pille der Detailseite
+teilt sich den Leser mit der Liste und dem CSV; §1.1 zeigt, dass die Liste
+heute `nutzlast->'device'->>'id'` liest, ein Feld, das Sitzungsmeldungen nicht
+tragen. Stufe 0 (§9) stellt alle drei auf dasselbe Tripel um. Die Zuordnung
+zur Gerätezeile läuft über RustDesk-ID, Geräte-UUID und Zone — nicht über
+`device.id`, denn eine Sitzungsmeldung nennt die RustDesk-ID, nicht die UUID
+der Zeile.
+
+**Lesefehler:** Schlägt einer der Leser fehl, zeigt der Abschnitt eine Warnung
+(`role="alert"`, „Der Nachweis ist derzeit nicht lesbar.“) und **keine** leere
+Liste. Eine leere Liste bedeutet „keine Einträge“, nicht „Lesefehler“. Schlägt
+die Geräteabfrage fehl, gilt die übliche Fehlerseite.
 
 #### 3.2.3 Seitenaufbau
 
 1. **Kopf:** Hostname (oder „Unbenanntes System“), RustDesk-ID, Zone, Zustands-
    Pille, Mandant, Betriebssystem, RustDesk-Version, angemeldeter Benutzer.
 2. **Faktenzeile:** Erstkontakt, letzter Heartbeat, „Adresse geändert“ (Pille
-   mit Text, nicht nur Farbe), Geräte-UUID (kopierbar), Link „Sitzungen“ und
-   „Audit-Log“.
+   mit Text, nicht nur Farbe, mit dem Zeitpunkt aus `observed.received_at`),
+   Geräte-UUID (kopierbar), Link „Sitzungen“ und „Audit-Log“. Die Pille teilt
+   den Leser der Liste (§9 Stufe 0): Liest er das falsche Feld, ist sie auf
+   beiden Seiten leer — AT-W6-30 vergleicht deshalb Liste, Detailseite und
+   Export derselben Daten.
 3. **Verwaltungsverlauf:** die letzten 25 exakten Einträge, mit den bestehenden
    Audit-Beschriftungen (`AuditEntryList` wiederverwenden), je Eintrag Nummer,
-   Zeit, Aktion, Akteur, Hash-Kurzform; Batch-Einträge zeigen „Sammelzuordnung
-   (n von m)“.
+   Zeit, Aktion, Akteur, Hash-Kurzform. Batch-Einträge zeigen die Zusatzzeile
+   „Teil einer Sammelzuordnung (Position i von m)“; jeder `device_assign`-Eintrag
+   die Zusatzzeile der Wirksamkeitsregel (§3.1.4) — dieselben Zeilen wie im
+   Audit-Log und im Audit-Export. `AuditEntryList` zeigt je Eintrag außerdem das
+   gespeicherte Payload-JSON zum Aufklappen in `<pre>`
+   (`console/src/app/audit/audit-entry-list.tsx:123`). Das gilt für die
+   Detailseite genauso: Das JSON ist React-escapt und führt nur die Felder des
+   Payload-Vertrags (§3.1.4, §7). Sitzungsberichte werden **nicht** als JSON
+   eingeblendet, nur in der Tabelle (Punkt 4). Die Leser liefern `AuditEntryView`;
+   die Seite bildet die Zeilen von `readDeviceHistory` darauf ab, ohne eine
+   zweite Beschriftung.
 4. **Sitzungen:** die letzten 10 exakten Sitzungen mit Beginn, Ende, Dauer,
    Zustandswort (`sessionStateWord`), Link zur Sitzungsliste.
 5. **Leerzustände:** „Noch keine Protokolleinträge für dieses Gerät.“ und
    „Noch keine Sitzungen für dieses Gerät.“ (ein wartendes Gerät hat beides
-   nicht; das ist korrekt und wird erklärt).
+   nicht; das ist korrekt und wird erklärt). Ist das Gerät nicht aktiv, nennt
+   der Sitzungsabschnitt den Grund: „Nur freigegebene Geräte melden Sitzungen;
+   dieses Gerät ist wartend“ oder „… ist gesperrt“ — statt der allgemeinen
+   Leermeldung, die wie ein Fehler aussieht.
 6. **Kein Heartbeat-Verlauf:** Es gibt keinen; die Seite sagt „Letzter
    Heartbeat“, nicht „Heartbeat-Verlauf“.
+
+**Exakte Links:** Die Links „Sitzungen“ und „Audit-Log“ setzen alle drei
+Parameter: `/audit?device=<RustDesk-ID>&uuid=<Geräte-UUID>&zone=<Zone>` und
+`/sitzungen?device=…&zone=…&uuid=…`. Beide Seiten werten `uuid` und `zone` als
+exakte Filter (in Wave 6 ergänzt). Fehlen die Parameter, gilt das bisherige
+Verhalten. Bisher sucht das Audit-Log mit Teilstring (§3.2.2), und die
+Sitzungsliste filtert RustDesk-ID und Zone exakt, aber ohne die UUID
+(`console/src/features/devices/sessions.ts:158–159`) — zwei Geräte mit derselben
+ID in einer Zone werden dort gemischt (AT-W6-32).
 
 #### 3.2.4 Flowchart
 
 ```mermaid
 flowchart TD
-  A["GET /geraete/<id>"] --> B{"id hat UUID-Form?"}
-  B -- "nein" --> B1["notFound 404<br/>keine DB-Abfrage"]
-  B -- "ja" --> C{"Sitzung gültig und<br/>Person aktiv?"}
-  C -- "nein" --> C1["Weiterleitung /anmeldung"]
+  A["GET /geraete/<uuid>"] --> B{"Sitzung gültig und<br/>Person aktiv?<br/>(requireSession)"}
+  B -- "nein" --> B1["Weiterleitung /anmeldung<br/>auch bei Nicht-UUID"]
+  B -- "ja" --> C{"id hat UUID-Form?"}
+  C -- "nein" --> C1["notFound 404<br/>keine DB-Abfrage"]
   C -- "ja" --> D["Gerät per id laden"]
   D -- "unbekannt" --> D1["notFound 404"]
-  D -- "bekannt" --> E["parallel lesen:<br/>Audit (Filter rustdesk_id)<br/>und Sitzungen (ID + Zone)"]
-  E --> F["Audit exakt filtern:<br/>device.id / device_uuid<br/>reported.id / reported.uuid"]
-  E --> G["Sitzungen exakt lesen<br/>(rustdesk_id + zone + device_uuid)"]
-  F --> H{"Audit-Lesefehler?"}
-  H -- "ja" --> H1["Warnung im Abschnitt<br/>keine leere Liste"]
-  H -- "nein" --> I{"Einträge vorhanden?"}
-  I -- "nein" --> I1["Leerzustand<br/>noch keine Einträge"]
-  I -- "ja" --> I2["Liste der letzten 25"]
-  G --> J{"Sitzungen vorhanden?"}
-  J -- "nein" --> J1["Leerzustand<br/>noch keine Sitzungen"]
+  D -- "DB-Fehler" --> D2["übliche Fehlerseite"]
+  D -- "bekannt" --> E["parallel lesen mit readDeviceHistory:<br/>ADMIN (device.id), SESSION (ID, UUID, Zone)<br/>und listSessions (ID + Zone + UUID)"]
+  E -- "DB-Fehler" --> F1["Warnung im Abschnitt<br/>keine leere Liste"]
+  E -- "ok" --> F{"Einträge vorhanden?"}
+  F -- "nein" --> I1["Leerzustand<br/>noch keine Einträge"]
+  F -- "ja" --> I2["letzte 25 mit Zusatzzeilen:<br/>Wirksamkeit, Sammelzuordnung"]
+  E -- "ok" --> J{"Sitzungen vorhanden?"}
+  J -- "nein" --> J0{"Gerät aktiv?"}
+  J0 -- "nein" --> J1["Leerzustand mit Grund:<br/>wartend oder gesperrt meldet nicht"]
+  J0 -- "ja" --> J3["Leerzustand:<br/>noch keine Sitzungen"]
   J -- "ja" --> J2["Sitzungstabelle, letzte 10"]
-  H1 --> Z["Seite mit Gerätedaten"]
+  F1 --> Z["Seite mit Gerätedaten<br/>cache-control: no-store"]
   I1 --> Z
   I2 --> Z
   J1 --> Z
+  J3 --> Z
   J2 --> Z
 ```
 
@@ -492,6 +789,36 @@ flowchart TD
   Meldungen nicht aktiver Geräte; ein wartendes Gerät hat keine Sitzungen.
 - **Export-Einträge erscheinen nicht:** `device_export` trägt keinen
   Gerätebezug, sondern den Filter; die Detailseite zeigt ihn nicht.
+- **„Adresse geändert“ ist heute überall leer.** Die Liste liest bei
+  `art = 'SESSION'` das Feld `nutzlast->'device'->>'id'`
+  (`console/src/features/admin/devices.ts:68–72`); Sitzungsmeldungen tragen
+  aber `reported` und kein `device` (`console/src/features/devices/endpoints.ts:112–114`).
+  Pille, Listenzeichen und CSV-Spalte zeigen deshalb nie etwas. Wave 6
+  repariert den Leser (§9 Stufe 0); die Seite zeigt die Pille erst, nachdem
+  AT-W6-30 über den echten Meldebau besteht.
+- **„Adresse geändert“ bedeutet auch danach weniger als der Name sagt.** Die
+  Pille zeigt, dass eine Meldung den Wechsel gesehen und die Kette ihn
+  aufgenommen hat — nicht, dass der letzte Heartbeat von einer anderen
+  Adresse kam. Sieht ein Heartbeat den Wechsel zuerst, schreibt `touch` nur
+  die Gerätezeile und keinen Eintrag (`console/src/features/devices/store.ts:97–113`,
+  `console/src/features/devices/endpoints.ts:135`). Empfehlung: Der Heartbeat
+  meldet den Wechsel in die Kette (Stufe 0, zweiter Teil). Das ist E6 im
+  Veto-Dokument, weil es einen `SESSION`-Eintrag einführt, den keine
+  Sitzungsmeldung erzeugt; die Sicht `verbindung` liest nur
+  `type = 'connection'` und bleibt unberührt. Lehnt der Eigentümer ab, liest
+  die Seite „bei einer Sitzung gemeldet“; AT-W6-35 gilt dann in seiner Fassung
+  „E6 nein“ (kein Eintrag, keine Kennzahl über den Heartbeat).
+- **Die Pille bleibt stehen:** Ein Wechsel wird nicht quittiert; die Flagge gilt,
+  solange der Eintrag existiert, und nennt den Zeitpunkt. Das ist das
+  bestehende Verhalten, kein neues Feld; eine Frist gehört zu E6.
+- **Kein Mandantenbezug im Rollenmodell:** Jede angemeldete Person liest jede
+  Seite und sieht Geräte aller Mandanten — heute schon in `/geraete` und
+  `/audit`. `mayChange` nennt es selbst: Die Begrenzung eines Technikers auf
+  seine Kunden steht seit Stage 2C aus (`console/src/features/auth/keyrule.ts:61–62`).
+  Wave 6 baut keine Mandantentrennung; ob eine gebraucht wird, ist offen (E5).
+- **Sperren und Freigeben ohne Wirksamkeitskennzeichen:** Die Regel aus §3.1.4
+  gilt nur für Zuordnungen. Bei Zustandswechseln sind die Zustände zyklisch;
+  ein verlorener Versuch ist an der Gerätezeile nicht zu erkennen.
 - **Keine Schreibaktion:** Die Seite ist bewusst read-only; der Bedienweg für
   Änderungen bleibt die Liste. Das verhindert eine zweite, abweichende
   Berechtigungsfläche.
@@ -510,7 +837,7 @@ Panel-Komponente.
 | `console/src/app/geraete/devices-batch-bar.tsx` | Sammelleiste: Zähler, Mandanten-Auswahl, Zonen-Hinweis, Freigeben-Knopf, Rückfrage, Ergebnisliste. | ≤ 160 Zeilen |
 | `console/src/app/geraete/devices-panel.tsx` | Orchestrierung: Daten, Filter, Auswahlzustand, Meldungen, Export; rendert `DevicesRow` und `DevicesBatchBar`. | ≤ 290 Zeilen |
 
-**Regeln:** keine Verhaltensänderung der Einzelwege; dieselben CSS-Klassen und
+**Regeln:** keine Verhaltensänderung der Einzelwege außer im Wettlauf (§3.1.3); dieselben CSS-Klassen und
 dieselben deutschen Wörter; die Zonen-/Zustandsregel bleibt in einer reinen
 Funktion (`assignRule.ts`), nicht in der Zeile. Tests: bestehende E2E-Specs
 (`07`, `08`, `13`) bleiben grün; neue Specs `14`/`15` decken Batch und Detail.
@@ -547,6 +874,21 @@ Schwellen: `offline` nach > 2 Min. ohne Heartbeat, `silent` nach > 24 Std.
 `observed.address_changed`-Flag. Die Schwellen sind Einstellungen des Laufs,
 keine neue Spalte.
 
+**Das Fenster ist teilbar.** Zwei Lufe, die im selben Fenster laufen, müssen
+denselben Schlüssel bilden; deshalb wird aus der letzten Meldung gerechnet und
+auf die Minute gerundet:
+
+| Art | Fensterbeginn | Schlüssel des Fensters |
+| --- | --- | --- |
+| `offline` | `last_seen_at + 2 Min.`, auf die Minute gerundet | `notice:offline:<Gerät-UUID>:<Minute>` |
+| `silent` | `last_seen_at + 24 Std.`, auf die Minute gerundet | `notice:silent:<Gerät-UUID>:<Minute>` |
+| `address_changed` | Nummer des Eintrags, der den Wechsel gemeldet hat | `notice:address_changed:<Gerät-UUID>:<seq>` |
+
+Der Haken findet nur Wechsel, die in der Kette stehen (§3.2.5): Er liest
+`SESSION`-Einträge mit `observed.address_changed = 'true'` über das Tripel aus
+RustDesk-ID, Geräte-UUID und Zone. Ohne die Reparatur aus Stufe 0 meldet er
+deshalb nichts.
+
 **Zustellweg (Port):**
 
 ```text
@@ -557,27 +899,60 @@ type NoticeSink = {
 
 Adapter: `smtp` und `webhook`, ausgewählt über `NOTICE_SINK=none|smtp|webhook`
 (Standard `none`, Zero-Breakage). Zugangsdaten und Webhook-URL ausschließlich
-aus Env/Secret-Store, **nie** in Ledger, UI oder Log.
+aus Env/Secret-Store, **nie** in Ledger, UI oder Log. Der Webhook-Adapter nimmt
+nur `https://`-Ziele und lehnt ein anderes beim Start ab, nicht beim ersten
+Versand.
 
 **Idempotenz ohne neue Tabelle:** Der Ledger-Eintrag `ADMIN` / `device_notice`
 trägt ein deterministisches `event`-Feld. Der vorhandene generierte
-`ereignis`-Wert und der eindeutige Index `ledger_entry_ereignis_once` machen
-den Eintrag zur Sperre. Ein Zustellversuch schreibt zuerst den **Anspruch**
-(`stage: 'attempt'`) mit
+`ereignis`-Wert und der eindeutige Index `ledger_entry_ereignis_once`
+(Migration `audit_once`, `WHERE ereignis IS NOT NULL` — ohne Rücksicht auf
+`art`) machen den Eintrag zur Sperre. Ein Zustellversuch schreibt zuerst den
+**Anspruch** (`stage: 'attempt'`) mit
 `event = notice:<kind>:<device>:<window>:attempt:<n>`, dann den Sink; das
 Ergebnis wird als zweiter Eintrag mit
 `event = notice:<kind>:<device>:<window>:attempt:<n>:result` und
 `stage: 'delivered' | 'failed'` festgehalten. Der Sink erhält über alle
 Versuche hinweg **denselben** Idempotenzschlüssel
 `notice:<kind>:<device>:<window>` und muss ihn deduplizieren (SMTP
-`Message-ID`, Webhook-Header). Ein Lauf ohne Ergebnis oder mit `failed` startet
-`n+1` (höchstens drei Versuche je Fenster). Damit gilt: **eine erfolgreiche
-Meldung je Gerät und Fenster**, Versuche und Ergebnis stehen in der Kette,
-und ein Absturz zwischen Anspruch und Ergebnis ist als Lücke sichtbar.
+`Message-ID`, Webhook-Header). Ein Lauf mit `failed` startet `n+1` (höchstens
+drei Versuche je Fenster). Versuche und Ergebnis stehen in der Kette, und ein
+Absturz zwischen Anspruch und Ergebnis ist als Lücke sichtbar.
+
+**Ein doppelter Anspruch ist keine beschädigte Kette.** Schreiben zwei Lufe
+zugleich denselben Anspruch, verletzt der zweite den eindeutigen Index. Der
+Fehler kommt mit dem Namen des Index
+(`constraint === 'ledger_entry_ereignis_once'`; so liest ihn `isRepeat` in
+`console/src/features/devices/endpoints.ts:67`, und `appendLedger` gibt ihn
+unverändert weiter, `ledger.ts:195`). Der zweite Lauf behandelt das als
+„bereits beansprucht“ und liefert nicht — er darf es nicht als Kettenfehler
+melden und keinen Alarm auslösen.
+
+**Zustellung ist „mindestens einmal“, nicht „genau einmal“.** Die Kette zählt
+Versuche; sie kann nicht zurücknehmen, was ein Sink schon weggeschickt hat.
+Stürzt der Lauf zwischen `Sink.send` und dem Ergebnis-Eintrag ab, bleibt der
+Versuch „ohne Ergebnis“; ist er älter als 15 Minuten, liefert der nächste
+Lauf denselben Schlüssel erneut. Ohne Deduplizierung am Sink kommt die
+Meldung dann zweimal. Die Abnahme verlangt die Deduplizierung deshalb
+ausdrücklich.
+
+**Flut begrenzt:** Ein Lauf liefert höchstens 50 Einzelmeldungen. Kommen mehr
+hinzu, wird eine Sammelmeldung mit der Zahl je Art ausgeliefert — ein Ausfall
+des Gateways trifft sonst jedes Gerät als eigene Mail.
+
+**Felder einer Meldung (Allowlist):** RustDesk-ID, Geräte-UUID, Zone,
+Mandantenname, Art der Meldung, Fensterbeginn. Nicht enthalten: Adresse,
+Adress-Tag, Peer-Name, Benutzername, Hostname. Die Logzeile des Laufs folgt
+der bestehenden Regel und nennt kein Feld eines Geräts
+(`console/src/features/devices/endpoints.ts:50`).
 
 **Was Wave 6 vorbereitet:** Die Batch-Einträge nutzen bereits optionale
-Payload-Felder; die Detailseite kann `device_notice` als eigenen Eintrag
-anzeigen (Beschriftung in Wave 7). Keine Schemaänderung, keine Migration.
+Payload-Felder; die Detailseite liest jeden `ADMIN`-Eintrag mit derselben
+Geräte-UUID (`readDeviceHistory`, §3.2.2) und kann `device_notice` anzeigen
+(Beschriftung in Wave 7). Voraussetzung: Der Haken schreibt `device.id` in
+seinen Payload. Mit Stufe 0 steht außerdem der Adresswechsel in der Kette,
+den der Haken liest. Keine Schemaänderung, keine Migration: Der eindeutige
+Index und die generierte Spalte `ereignis` sind vorhanden.
 
 ```mermaid
 flowchart TD
@@ -586,9 +961,9 @@ flowchart TD
   C -- "delivered" --> C1["überspringen"]
   C -- "kein Versuch" --> D["Anspruch: ADMIN device_notice<br/>event=notice:art:gerät:fenster:attempt:n<br/>stage=attempt"]
   C -- "failed und n < 3" --> C2["n+1"]
-  C -- "ohne Ergebnis und älter als X" --> C2
+  C -- "ohne Ergebnis und älter als 15 Min." --> C2
   C2 --> D
-  D -- "event schon vorhanden" --> D1["als bereits gemeldet behandeln"]
+  D -- "Index-Verstoß 23505" --> D1["als bereits beansprucht behandeln:<br/>nicht liefern, kein Kettenfehler"]
   D -- "ok" --> E["Sink.send(nachricht,<br/>idempotencyKey=notice:art:gerät:fenster)"]
   E -- "ok" --> F["Ergebnis: ADMIN device_notice<br/>event=...:attempt:n:result<br/>stage=delivered"]
   E -- "Fehler" --> G["Ergebnis: ADMIN device_notice<br/>event=...:attempt:n:result<br/>stage=failed"]
@@ -598,11 +973,15 @@ flowchart TD
   C1 --> H
 ```
 
-**Geplante Abnahme (Wave 7):** Ein Adresswechsel erzeugt genau eine Meldung je
-Gerät und Fenster, mit Ketteneintrag; ein zweiter Lauf im selben Fenster
-erzeugt keine zweite Zustellung; ein Zustellfehler hinterlässt einen
-`failed`-Eintrag und keine stille Erfolgsmeldung; die Meldung enthält keine
-IP-Adresse und keinen Peer-Namen.
+**Geplante Abnahme (Wave 7):** Ein Offline-Fall erzeugt genau eine Meldung je
+Gerät und Fenster **am deduplizierenden Sink**, mit Ketteneintrag; ein zweiter
+Lauf im selben Fenster liefert nicht; ein Sink ohne Deduplizierung bekommt
+nach einem Absturz zwischen Senden und Ergebnis-Eintrag die Meldung zweimal
+(Nachweis für „mindestens einmal“); ein Zustellfehler hinterlässt einen
+`failed`-Eintrag und keine stille Erfolgsmeldung; zwei gleichzeitige Lufe
+erzeugen genau einen Anspruch und keinen Alarm; ein Webhook-Ziel ohne `https`
+wird abgelehnt; mehr als 50 Fälle ergeben eine Sammelmeldung; die Meldung
+enthält nur Felder der Allowlist, keine Adresse und keinen Peer-Namen.
 
 ### 4.2 Selbstbedienung für die eigene Person (Passkeys/Sitzungen)
 
@@ -613,25 +992,44 @@ Sicherheits-UX.
 **Route:** `/konto` (eigene Person), alle angemeldeten Rollen. Keine
 Fremdperson, keine Rollenänderung, keine Passkey-Löschung in v1.
 
+**Drei Bausteine, die es heute nicht gibt:**
+
+- **Eigener Guard.** `requireFresh` verlangt `owner` oder `admin`
+  (`console/src/features/auth/guard.ts:28–32`); auf `/konto` sperrte er
+  Techniker, Beobachter und Auditor aus. Nötig ist ein Guard „Sitzung und
+  frische Bestätigung, keine Rollenregel“.
+- **Passkey ohne Einladung.** `registerKey` braucht eine Einladung und
+  verbraucht sie (`console/src/features/persons/register.ts:49–52`). Einen
+  **zweiten** Schlüssel unter der eigenen, aktiven Person gibt es nicht. Er
+  muss ohne Einladung entstehen und darf keine Schlüsselregel umgehen
+  (`keyVerdict`, `console/src/features/auth/keyrule.ts:56`).
+- **Beenden der anderen Sitzungen.** `endEverySession` beendet auch die
+  aktuelle Sitzung (`console/src/features/auth/sessions.ts:106–108`);
+  `endSession` prüft nicht, wem eine Sitzung gehört (`:102–103`). Nötig sind
+  `endOtherSessions(personId, exceptId)` und eine Prüfung des Eigentümers
+  vor `endSession`.
+
 **Regeln:**
 
 - Liste eigener Passkeys: Anlagezeit, letzte Nutzung, `device_type`,
   `backed_up`, `transports`, gekürzter Fingerabdruck. **Nie** `public_key`,
   **nie** vollständige `credential_id`, **nie** Counter-Details.
-- Zusätzlichen Passkey anlegen: bestehender Registrierungsflow, unter der
-  Personensperre (`lockPerson`), mit frischer WebAuthn-Bestätigung
-  (`requireFresh`); Ledger `passkey_add` (vorhanden).
+- Zusätzlichen Passkey anlegen: unter der Personensperre (`lockPerson`), mit
+  frischer WebAuthn-Bestätigung (`isFresh`, `auth/sessions.ts:79`); Ledger
+  `passkey_add` (vorhanden). Der bestehende Registrierungsflow taugt dafür
+  nicht unverändert (Einladung, oben).
 - Eigene Sitzungen: Liste mit Anlage, letzter Aktivität, User-Agent,
   „diese Sitzung“; Beenden einer eigenen Sitzung über `endSession`, Beenden
-  aller anderen über `endEverySession` (die aktuelle bleibt). Ledger:
+  aller anderen über `endOtherSessions(personId, exceptId)`. Ledger:
   `session_end` / `session_end_all` (neue Aktionsnamen, keine Migration).
 - **Kein** Beenden fremder Sitzungen, **kein** Entziehen fremder Schlüssel.
 - **Keine** Sackgasse: Die letzte Anmeldemöglichkeit wird nicht entzogen; da
   v1 keine Passkeys löscht, ist das strukturell ausgeschlossen.
 
 **Was Wave 6 vorbereitet:** Die Detailseite und die Batch-Aktion ändern das
-Rollenmodell nicht; die Personensperre bleibt der gemeinsame Punkt. Wave 7
-ergänzt nur die Route und die Ledger-Beschriftungen.
+Rollenmodell nicht; die Personensperre bleibt der gemeinsame Punkt. Mehr ist
+es nicht: Guard, Weg ohne Einladung und `endOtherSessions` sind eigener Code
+von Wave 7, nicht „nur eine Route“.
 
 ```mermaid
 flowchart TD
@@ -639,23 +1037,26 @@ flowchart TD
   B -- "nein" --> B1["Weiterleitung /anmeldung"]
   B -- "ja" --> C["eigene Person, Passkeys,<br/>eigene Sitzungen lesen"]
   C --> D{"Aktion?"}
-  D -- "Passkey anlegen" --> E{"WebAuthn-Bestätigung<br/>jünger als 5 Minuten?"}
+  D -- "Passkey anlegen" --> E{"frische WebAuthn-Bestätigung?<br/>(isFresh, ohne Rollenregel)"}
   E -- "nein" --> E1["Passkey-Flow"]
   E1 --> E
   E -- "ja" --> F["Personensperre lockPerson,<br/>Schlüssel speichern,<br/>Ledger passkey_add"]
   D -- "eigene Sitzung beenden" --> G{"Sitzung gehört<br/>der eigenen Person?"}
   G -- "nein" --> G1["403/404<br/>kein Eintrag"]
   G -- "ja" --> H["endSession,<br/>Ledger session_end"]
-  D -- "alle anderen beenden" --> I["endEverySession außer current,<br/>Ledger session_end_all"]
+  D -- "alle anderen beenden" --> I["endOtherSessions(personId, außer dieser Sitzung),<br/>Ledger session_end_all"]
   F --> Z["Liste neu laden"]
   H --> Z
   I --> Z
 ```
 
-**Geplante Abnahme (Wave 7):** Eine angemeldete Person sieht ihre Schlüssel
-ohne Geheimnisse und beendet eine eigene Sitzung; ein Fremdzugriff auf eine
-fremde Sitzung wird abgewiesen; die Rollenregeln der Admin-Wege bleiben
-unberührt; kein Geheimnis verlässt den Server.
+**Geplante Abnahme (Wave 7):** Eine angemeldete Person **jeder** Rolle — auch
+Techniker, Beobachter und Auditor — sieht ihre Schlüssel ohne Geheimnisse und
+beendet eine eigene Sitzung; „alle anderen beenden“ lässt die aktuelle
+Sitzung gültig; ein fremder Sitzungsbezeichner wird abgewiesen, ohne dass die
+Antwort verrät, wem er gehört; ein zweiter Schlüssel entsteht ohne Einladung
+und steht als `passkey_add` in der Kette; die Rollenregeln der Admin-Wege
+bleiben unberührt; kein Geheimnis verlässt den Server.
 
 ### 4.3 Geplanter Monatsnachweis je Mandant
 
@@ -665,15 +1066,37 @@ Ein monatlicher Lauf je Mandant macht die Wartung abrechenbar.
 **Auslöser:** CLI `report monthly --tenant <id> [--month YYYY-MM]`, per
 systemd-Timer/Cron. Kein In-Process-Job.
 
-**Ablauf:** Dieselben reinen Export-Bausteine wie `/api/admin/devices/export`
-und `/api/admin/sessions/export` wiederverwenden (CSV/JSON, BOM, Formel-
-Entschärfung). Dateien atomar schreiben (temporäre Datei + `rename`) in
-`REPORT_DIR`; bei Schreibfehler keine Datei und kein Eintrag. Danach ein
-`ADMIN`-Eintrag `tenant_report` mit Mandant, Zeitraum, Zählern, Dateinamen und
-SHA-256 der Dateien — **keine** Inhalte, keine Adressen.
+**Ablauf:** Die reinen Export-Bausteine aus `/api/admin/devices/export` und
+`/api/admin/sessions/export` wiederverwenden, soweit sie passen (CSV/JSON,
+BOM, Formel-Entschärfung). Dateien atomar schreiben (temporäre Datei +
+`rename`) in `REPORT_DIR`; bei Schreibfehler keine Datei und kein Eintrag.
+Danach ein `ADMIN`-Eintrag `tenant_report` mit Mandant, Zeitraum, Zählern und
+SHA-256 der Dateien — **keine** Inhalte, keine Adressen und **keinen
+Dateinamen** (§7 verbietet Dateinamen in der Kette; er ergibt sich aus
+Mandant, Zeitraum und Art).
 
-**Zustellung:** optional über den Sink aus 4.1, mit dem Datei-Hash als
-Idempotenzschlüssel. Ohne Sink bleibt die Datei im Verzeichnis liegen.
+**Was sich nicht wiederverwenden lässt:**
+
+- **Der Mandantenfilter.** Der Geräte-Export filtert nach Suchbegriff, Zone
+  und Zustand, nicht nach Mandanten
+  (`console/src/features/devices/deviceExport.ts:107`); der Sitzungs-Export
+  liest über `listSessions`, das keinen Mandanten kennt. „Sitzungen eines
+  Mandanten“ heißt: Sitzungen der Geräte, die **heute** zu diesem Mandanten
+  gehören. Der Eintrag muss das dazuschreiben; ein Gerät könnte später den
+  Mandanten wechseln.
+- **Die Grenze.** Der Sitzungs-Export liest höchstens `SESSIONS_EXPORT_LIMIT`
+  = 500 Sitzungen und bricht an der Grenze ab, ohne es zu markieren
+  (`console/src/features/devices/sessionExport.ts:23`, `:76–78`). Ein
+  Monatsbericht eines großen Mandanten liegt darüber. Der Lauf muss die Grenze
+  in Eintrag und Datei schreiben und nicht still abschneiden.
+- **Der Schutz vor Wiederholung.** Die Dateien tragen den Zeitpunkt des
+  Exports (`exportedAt`, `deviceExport.ts:103`; `sessionExport.ts:118`); ihr
+  Hash ändert sich mit jedem Rendern und sperrt als Idempotenzschlüssel
+  nichts.
+
+**Zustellung:** optional über den Sink aus 4.1. Der Idempotenzschlüssel ist
+`report:<Mandant-UUID>:<Monat>` im `event`-Feld — dieselbe Sperre wie in 4.1.
+Ohne Sink bleibt die Datei im Verzeichnis liegen.
 
 ```mermaid
 flowchart TD
@@ -683,27 +1106,40 @@ flowchart TD
   C --> D["CSV/JSON rendern<br/>(BOM, Formel-Entschärfung)"]
   D --> E["atomar schreiben:<br/>tmp + rename in REPORT_DIR"]
   E -- "Schreibfehler" --> E1["Absage, tmp entfernen<br/>kein Eintrag"]
-  E -- "ok" --> F["ADMIN tenant_report:<br/>Mandant, Zeitraum, Zähler,<br/>Dateiname, SHA-256"]
+  E -- "ok" --> F["ADMIN tenant_report:<br/>Mandant, Zeitraum, Zähler,<br/>Grenze erreicht?, SHA-256"]
   F --> G{"Sink aktiv?"}
   G -- "nein" --> G1["fertig<br/>Datei liegt bereit"]
-  G -- "ja" --> H["Sink.send mit Datei-Hash<br/>als Idempotenzschlüssel"]
+  G -- "ja" --> H["Sink.send mit Schlüssel<br/>report:Mandant:Monat"]
 ```
 
 **Was Wave 6 vorbereitet:** Die Export-Bausteine bleiben rein und
-session-unabhängig; die Batch-/Detail-Arbeit ändert sie nicht. Wave 7 trennt
-die Routen von den Renderern und ergänzt den CLI-Befehl.
+session-unabhängig. Wave 6 ändert sie an zwei benannten Stellen: Der
+Geräte-Export schreibt „Adresse geändert“ künftig nach dem reparierten Leser
+(Stufe 0), der Audit-Export erhält die Zusatzspalte „Wirksamkeit“ (§3.1.8).
+Wave 7 ergänzt Mandantenfilter, Grenzkennzeichnung und den CLI-Befehl.
 
-**Geplante Abnahme (Wave 7):** Ein Lauf erzeugt beide Dateien je Mandant, der
-Eintrag nennt Zeitraum, Zähler und Hash; ein zweiter Lauf im selben Monat
-erzeugt keine zweite Zustellung; ein Schreibfehler hinterlässt keinen Eintrag.
+**Noch offen (Wave 7, vor dem Bau zu entscheiden):** Was geschieht mit einem
+Mandanten, der mehr Sitzungen hat, als die Grenze hergibt — mehrere Dateien,
+eine Sammelzahl oder ein Abbruch mit Eintrag? Still abschneiden ist keine
+Option.
+
+**Geplante Abnahme (Wave 7):** Ein Lauf erzeugt beide Dateien je Mandant; der
+Eintrag nennt Zeitraum, Zähler und Hash, aber keinen Dateinamen; ein zweiter
+Lauf im selben Monat erzeugt keine zweite Zustellung; ein Schreibfehler
+hinterlässt keinen Eintrag; ein Mandant über der Grenze wird in Eintrag und
+Datei als begrenzt ausgewiesen.
 
 ### 4.4 Was Wave 6 für die Haken bewusst **nicht** tut
 
 - keine Env-Variablen, keine SMTP-/Webhook-Konfiguration,
-- keine neue Tabelle, keine Migration,
+- keine neue Tabelle — und keine Migration, solange die Messung AT-W6-34
+  besteht; scheitert sie, entscheidet der Eigentümer über einen Index (E1),
 - keine Timer, keine Hintergrundjobs,
 - keine neue Route `/konto`, kein neuer CLI-Befehl,
-- keine Änderung an Rollen, Exportrechten oder Ketten-Semantik.
+- keine Änderung an Rollen oder Exportrechten,
+- an der Ketten-Semantik nur eines: Der Heartbeat meldet einen beobachteten
+  Adresswechsel als `SESSION`-Eintrag (Stufe 0, E6). Hash-Regel, Anker, Lock
+  und die zwei Arten `SESSION`/`ADMIN` bleiben, wie sie sind.
 
 ---
 
@@ -718,11 +1154,14 @@ erzeugt keine zweite Zustellung; ein Schreibfehler hinterlässt keinen Eintrag.
 | Audit-Export | ✅ | ✅ | ❌ | ❌ | ✅ | unverändert (`mayExportAudit`) |
 | Geräte-Export | ✅ | ✅ | ❌ | ❌ | ✅ | unverändert |
 | Benachrichtigung konfigurieren (Wave 7) | ✅ | ✅ | ❌ | ❌ | ❌ | Env/Secret-Store, nicht UI |
-| Selbstbedienung `/konto` (Wave 7) | eigene Person | eigene Person | eigene Person | eigene Person | eigene Person | Personensperre; keine Fremdperson |
+| Selbstbedienung `/konto` (Wave 7) | eigene Person | eigene Person | eigene Person | eigene Person | eigene Person | eigener Guard: Sitzung und frische Bestätigung, **keine** Rollenregel (§4.2); Personensperre; keine Fremdperson |
 | Monatsnachweis-CLI (Wave 7) | OS-Akteur | OS-Akteur | ❌ | ❌ | ❌ | CLI-Zugang, `--by` im Eintrag |
 
 **Keine Ausweitung:** Wave 6 fügt keine Rolle hinzu und ändert keine
-`keyrule`-Funktion. Die Detailseite ist für alle Rollen lesbar, weil die
+`keyrule`-Funktion. Die Tabelle beschreibt Rollen, nicht Mandanten: Das
+Rollenmodell hat keinen Mandantenbezug, jede angemeldete Person liest Geräte
+aller Mandanten — bestehend, und offen, ob eine Trennung gebraucht wird
+(E5 im Veto-Dokument). Die Detailseite ist für alle Rollen lesbar, weil die
 zugrunde liegenden Daten (`/geraete`, `/audit`, `/sitzungen`) für dieselben
 Rollen bereits lesbar sind. Die Sammel-Aktion ist strenger als die Einzel-
 zuordnung nur in der Menge, nicht in der Rolle.
@@ -736,33 +1175,52 @@ zuordnung nur in der Menge, nicht in der Rolle.
 | T1 | Fremdzone im Batch (Kunde → intern oder umgekehrt) | Gerät eines Kunden landet beim internen Mandanten und wird später falsch angezeigt | Server prüft je Gerät `(tenant.kind === 'internal') === (zone === 'intern')`; abgewiesen ohne Eintrag; DB-Test AT-W6-4. |
 | T2 | Doppelte Zustellung / doppeltes Freigeben durch Wiederholung | zwei Einträge, ein Gerät zweimal „freigegeben“ | Entdopplung der IDs; `updateMany` bedingt auf `state='pending'`; zweiter Versuch wird `conflict`; AT-W6-7/8. |
 | T3 | Rollen- oder Step-Up-Umgehung | Techniker/geknackte Sitzung schreibt Geräte | `requireFresh` auf der Route; `signedIn` liest Personenzustand; 403 ohne Eintrag; AT-W6-1/2. |
-| T4 | IDOR über `/geraete/<id>` | fremde Geräte lesen | Alle angemeldeten Rollen lesen ohnehin alle Geräte (bestehendes Modell); die Seite fügt **keine** Schreibfläche hinzu; unbekannte/ungültige IDs 404; AT-W6-13. |
-| T5 | Verwechslung zweier Geräte mit gleicher RustDesk-ID | Detailseite zeigt fremde Sitzungen/Einträge | Exakte Nachfilterung auf `device.id`/`device_uuid` bzw. `reported.id`/`reported.uuid`; DB-Test AT-W6-15/16. |
-| T6 | Ledger-Flut / Lock-Blockade durch großen Batch | Kette für andere Schreiber blockiert | `BATCH_MAX = 100`; je Eintrag eigene kurze Transaktion; Abbruch bei Kettenfehler; Mess-AT-W6-22. |
-| T7 | Teilfehler wird als Erfolg gemeldet | Bediener glaubt, alle Geräte seien frei | Antwort führt `results[]` mit Status je Gerät; UI nennt Zähler und Gründe; abgewiesene bleiben ausgewählt; AT-W6-11. |
+| T4 | Auskunft über `/geraete/<id>` | Unangemeldete erfahren, ob eine Kennung ein Gerät ist | Kein klassisches IDOR: Alle angemeldeten Rollen lesen ohnehin alle Geräte (bestehendes Modell, E5). Die Seite fügt **keine** Schreibfläche hinzu. Sitzungsprüfung vor Formprüfung: Unangemeldet ist die Antwort für Nicht-UUID und unbekannte UUID dieselbe; `cache-control: no-store`; AT-W6-13/31. |
+| T5 | Verwechslung zweier Geräte mit gleicher RustDesk-ID oder gleicher ID und UUID | Detailseite, Links und Exporte zeigen fremde Einträge und Sitzungen | Exakte SQL-Prädikate über das Tripel RustDesk-ID, Geräte-UUID, Zone (`schema.prisma:49`); kein „oder“ und kein Vergleich über die UUID allein; Limit erst nach dem exakten Filter; exakte Links; AT-W6-15/16/32/33. |
+| T6 | Ledger-Flut / Lock-Blockade durch großen Batch | Kette für andere Schreiber blockiert; Lesezeiten steigen | `BATCH_MAX = 100`; je Eintrag eigene kurze Transaktion; Abbruch bei Kettenfehler mit Grundcode `LEDGER_BUSY` statt Schadensmeldung; Messung an die Länge der Kette gebunden (AT-W6-22/34); scheitert sie, entscheidet der Eigentümer über einen Index (E1). |
+| T7 | Teilfehler wird als Erfolg gemeldet | Bediener glaubt, alle Geräte seien frei | Antwort führt `results[]` mit Status je Gerät; UI nennt sechs Zähler und Gründe; mit Grund `zone` Abgewiesene und Gescheiterte bleiben ausgewählt; AT-W6-11. |
 | T8 | Personensperre während des Laufs | gesperrter Akteur schreibt weiter | `signedIn` prüft bei jeder Anfrage; bereits geschriebene Einträge bleiben und nennen den Akteur; Restfenster dokumentiert (§3.1.5); AT-W6-2/8. |
 | T9 | Klartext-IP/Token/Peer-Name im Ledger oder auf der Seite | Zero-Leak-Verstoß, DSGVO-Risiko | Payload-Vertrag §3.1.4; Detailseite rendert nur erlaubte Felder; DOM-Scan AT-W6-17. |
-| T10 | Beschädigte Kette wird weiter beschrieben | Beweiskraft der Kette leidet | `appendLedger` prüft Integrität/Anker; Batch bricht bei Kettenfehler ab; Detailseite zeigt Warnung statt leerer Liste; AT-W6-9/18. |
-| T11 | XSS über Geräte-/Mandantennamen | Skript im Browser eines Admins | React escapt Texte; Payload-JSON in `<pre>`; kein `dangerouslySetInnerHTML`; bestehende CSP; AT-W6-17. |
-| T12 | CSV-Formelinjektion im Monatsnachweis (Wave 7) | Excel führt Formeln aus | vorhandene `lib/csv.ts`-Entschärfung wiederverwenden; Haken-Abnahme Wave 7. |
+| T10 | Beschädigte Kette wird weiter beschrieben | Beweiskraft der Kette leidet | `appendLedger` prüft bei jedem Eintrag den Kopf gegen den Anker und die Zeilenzahl gegen die Nummer des letzten Eintrags (`ledger.ts:169–177`); die Hashes **aller** Einträge prüft nur `verifyLedger` (`ledger.ts:61–66`). Die Detailseite verifiziert nicht, sie liest: Ihre Warnung bedeutet Lesefehler. Batch bricht bei Kettenfehler mit Grundcode ab; AT-W6-9/28. |
+| T11 | XSS über Geräte-/Mandantennamen | Skript im Browser eines Admins | React escapt Texte; Payload-JSON der Verwaltungseinträge in `<pre>` (wie im Audit-Log); kein `dangerouslySetInnerHTML` (heute nirgends im Code, statisch geprüft); bestehende CSP; Abnahmereihe mit einem Namen aus Markup: Detailseite AT-W6-17, Auswahlliste und Rückfrage AT-W6-29. |
+| T12 | CSV-Formelinjektion im Audit-Export (Zusatzspalte) und im Monatsnachweis (Wave 7) | Excel führt Formeln aus | Jede Zelle des Audit-Exports läuft durch `escapeCsvCell` (`console/src/lib/csv.ts:3`), auch die Zusatzspalte „Wirksamkeit“ und der Mandantenname (AT-W6-26); der Monatsnachweis nutzt dieselbe Funktion; Haken-Abnahme Wave 7. |
+| T13 | Kein Budget je Akteur | Eine gekaperte Admin-Sitzung ordnet innerhalb des Step-Up-Fensters beliebig viele Geräte zu, 100 je Anfrage | Keine Ratenbegrenzung vorhanden — bestehend, der Einzelweg ist gleich. Der Deckel hält eine Anmeldung klein; die Schrittprüfung hält das Fenster auf fünf Minuten. Die Restlücke bleibt bewusst offen (E3). |
+| T14 | Fehlzuordnung per Batch | 100 Geräte landen beim falschen Mandanten, ohne Weg zurück | Rückfrage benennt den Mandanten eindeutig und sagt „nicht rückgängig“; Zonen-Schranke je Gerät; keine Rücknahme (E4); AT-W6-29. |
+| T15 | Kosten je Eintrag wachsen mit der Kettenlänge | Anhängen und Lesen werden mit der Zeit langsam, bis zum Lock-Timeout | Jeder Eintrag zählt die Kette zweimal (`readHead`, `ledger.ts:54`, `:169`, `:152`); die Adresswechsel-Abfrage liest die ganze Kette je Listenaufruf. Messung AT-W6-22/34, Index nur nach ihr (E1). |
+| T16 | Fehler mitten im Batch | Der Rest bleibt ohne Ergebnis, die Oberfläche meldet „nichts geändert“ | Nach Beginn der Verarbeitung immer `200` mit Ergebnis je Gerät; Rest `not_attempted` mit Grund; Oberfläche sagt „Ergebnis unbekannt“; AT-W6-27. |
+| T17 | Ein Versuch liest sich als Erfolg | Audit sagt „zugeordnet“, das Gerät gehört niemandem oder einem anderen | Bedingtes Update auf allen Wegen; Wirksamkeitsregel in Audit-Liste, Audit-Export und Detailseite; AT-W6-25/26. |
+| T18 | Falsche oder gar keine Adresswechsel-Meldung | Kennzahl und Pille sind leer, der Haken B1 meldet nichts | Leser auf das Tripel umstellen; Heartbeat meldet den Wechsel in die Kette (E6); Pille mit Zeitpunkt; AT-W6-30. |
 
 ---
 
 ## 7. Zero-Leak-Vertrag
 
-**Erlaubte Felder im Ledger-Payload (Wave 6):** Geräte-UUID, RustDesk-ID
-(Ziffern), Geräte-UUID des Clients (Base64-Alphabet), Zone, Zustand,
-Mandanten-UUID/Name/Art, vorheriger Zustand/Mandant, Akteursname/-rolle,
-Batch-UUID, Index/Größe, Zeitstempel, Adress-Tag (16 Zeichen, nicht
-umkehrbar), `address_changed` (bool), Grundcodes.
+**Erlaubte Felder im Ledger-Payload (Wave 6):** Ereignisname (`type`),
+Geräte-UUID, RustDesk-ID (Ziffern), Geräte-UUID des Clients (Base64-Alphabet),
+Zone, Zustand, Mandanten-UUID/Name/Art, vorheriger Zustand/Mandant, die fünf
+Akteursfelder, die jeder Eintrag heute schon trägt (`actorOf`,
+`console/src/features/persons/entry.ts:28–34`: `by`, `by_id`, `by_role`,
+`os_user`, `verified_at`), Batch-UUID, Index/Größe, Zeitstempel, Adress-Tag
+(16 Zeichen, nicht umkehrbar), `address_changed` (bool). `os_user` ist das
+Konto des Aufrufers; es steht nur in Einträgen des Kommandozeilenwegs (im
+Webweg ist es `null`). Das Audit-Log zeigt es heute schon als „CLI:<Konto>“
+(`console/src/features/audit/service.ts:88`); die Detailseite zeigt
+dasselbe und erweitert den Kreis der Leser nicht. Die Grundcodes eines Kettenfehlers sind
+**kein** Payload-Feld: Sie stehen nur in der Antwort und im Log (§3.1.3).
 
 **Verboten:** Klartext-IP, Peer-Name, Dateiname, Dateipfad, Token, Cookie,
 E-Mail-Adresse, öffentlicher Schlüssel, vollständige Credential-ID,
-Webhook-URL, SMTP-Zugang.
+Webhook-URL, SMTP-Zugang. Das gilt auch für die Haken in §4: `device_notice`
+und `tenant_report` tragen keinen Dateinamen und keine Webhook-Adresse, und
+ein Webhook-Ziel wird nur über `https` angesprochen.
 
-**Seite:** Die Detailseite rendert nur die erlaubten Felder. Das
-Payload-JSON in `<pre>` ist React-escapt. Es gibt kein `dangerouslySetInnerHTML`.
-Adresswechsel wird als Flag/Pille gezeigt, nie als Adresse.
+**Seite:** Die Detailseite zeigt die Gerätezeile, die Sitzungstabelle und den
+Verwaltungsverlauf. Dessen Payload-JSON steht — wie im Audit-Log — in `<pre>`
+und ist React-escapt; die Kette trägt dort nur die erlaubten Felder. Die Seite
+rendert Sitzungsberichte nur als Tabellenzeile, nicht als JSON. Es gibt kein
+`dangerouslySetInnerHTML`. Adresswechsel wird als Flag/Pille gezeigt, nie als
+Adresse. Die Namen in Auswahlliste und Rückfrage der Sammel-Freigabe sind
+React-Text, kein Markup (AT-W6-17/29).
 
 **Logs:** Batch-Läufe loggen Batch-ID, Zähler und Grundcodes, keine Geräte-
 oder Personendaten. Fehlertexte nennen den Grundcode, nicht den Payload.
@@ -777,6 +1235,9 @@ oder Personendaten. Fehlertexte nennen den Grundcode, nicht den Payload.
    (und optional `ROADMAP.md`).
 3. Kein `prisma/migrations/`-Eintrag, keine `package.json`-Änderung, kein
    `console/src/`-Eintrag in dieser Stage.
+4. Die Gegenprüfung der nachgeschärften Fassung durch ein zweites Modell ist
+   in `docs/wave-6-egm-veto.md` festgehalten; der Autor der Nachschärfung
+   vergibt kein Urteil über die eigene Arbeit.
 
 ---
 
@@ -789,7 +1250,8 @@ Die vollständige, falsifizierbare Liste steht in `docs/ACCEPTANCE_TESTS.md`,
 | --- | --- | --- |
 | Sammel-Freigabe | AT-W6-1 .. AT-W6-12 | Rollen, Step-Up, Happy Path, Fremdzone, Zustand, unbekannt/ungültig, Entdopplung, Wettlauf, Kettenabbruch, Payload, UI/Teilergebnis, Leerzustände/Tastatur/Viewports |
 | Detailseite | AT-W6-13 .. AT-W6-19 | Route/404/Rollen, Fakten, exakte Ledger-Einträge, exakte Sitzungen, Zero-Leak-DOM, Links/Lesefehler, Visual/A11y |
-| Hygiene/Regression | AT-W6-20 .. AT-W6-24 | Dateigrößen, Suiten, Zero-Leak/Diff, Performance, Einzelwege/Export unverändert |
+| Hygiene/Regression | AT-W6-20 .. AT-W6-24 | Dateigrößen, Suiten, Zero-Leak/Diff, Performance, Einzelwege/Export bis auf die benannten Stellen unverändert |
+| Nachschärfung aus dem Veto | AT-W6-25 .. AT-W6-35 | Bedingtes Update auf allen Wegen, Wirksamkeit in allen Lesern, Fehler nach Beginn, Grundcodes, Deckel und gleichnamige Mandanten, Adresswechsel über den echten Meldebau (Sitzung; Heartbeat je nach E6), Reihenfolge der Prüfungen, exakte Links, voller Verwaltungsverlauf, Wachstum mit der Kettenlänge |
 
 **Falsifikations-Pflicht:** Jeder AT nennt in Teil I die Bedingung, die man
 entfernen muss, damit der Test scheitert (z. B. „ohne Zonen-Prüfung scheitert
@@ -810,18 +1272,43 @@ bestehenden Layout-Assertions (`assertCleanLayout`) geprüft: kein horizontaler
 Die Reihenfolge ist so gewählt, dass jede Stufe einzeln grün und falsifizierbar
 ist.
 
+**Stufe 0 kommt vor allem anderen: Die Adresswechsel-Kennzahl liest, was die
+Kette schreibt.**
+(a) Der Leser der Liste liest `reported.id`, `reported.uuid` und `observed.zone`
+und ordnet über das Tripel zur Gerätezeile zu — statt des Feldes `device.id`,
+das keine Sitzungsmeldung trägt.
+(b) Der Heartbeat meldet einen beobachteten Wechsel als eigenen `SESSION`-Eintrag:
+Eintrag zuerst, danach der Tag in der Zeile. Schlägt der Eintrag fehl, bleibt auch
+der Tag der Zeile unverändert, der Heartbeat antwortet weiter mit 200, und der
+nächste Heartbeat meldet den Wechsel erneut — die Kette entscheidet nicht darüber,
+ob ein Heartbeat gilt.
+(b) ist E6: Lehnt der Eigentümer ab, entfällt (b); AT-W6-35 gilt dann in seiner
+Fassung „E6 nein“ (kein Eintrag, keine Kennzahl über den Heartbeat).
+Dateien: `src/features/admin/devices.ts`, `src/features/devices/endpoints.ts`,
+`src/features/devices/store.ts`. Der bestehende Test mit der erfundenen Payload
+entfällt. Nachweis der Stufe: AT-W6-30 (Sitzungsmeldung) und AT-W6-35
+(Heartbeat, DB-Teil).
+
 | Stufe | Dateien (relativ zu `console/`) | Inhalt | Nachweis |
 | --- | --- | --- | --- |
-| 1 | `src/features/devices/assignRule.ts` (neu), `src/features/admin/devices.ts` | reine Regel `assignVerdict(device, tenant)`; Einzelweg darauf umstellen | Unit + bestehende DB-Tests grün |
-| 2 | `src/features/admin/devices.ts`, `src/app/api/admin/devices/route.ts` | `assignDeviceBatch`, Aktion `assign_batch`, Antwortvertrag | neue DB-Tests AT-W6-1..10 |
-| 3 | `src/app/geraete/devices-row.tsx` (neu), `src/app/geraete/devices-batch-bar.tsx` (neu), `src/app/geraete/devices-panel.tsx` | Zeilen-Split, Auswahl, Sammelleiste, Rückfrage, Ergebnis | E2E AT-W6-11/12, Zeilen ≤ 290 |
-| 4 | `src/features/devices/sessions.ts` | Filter `deviceUuid` (exakte SQL-Bedingung) | DB-Test AT-W6-16 |
-| 5 | `src/features/devices/detail.ts` (neu), `src/app/geraete/[id]/page.tsx` (neu) | Lesefunktion, exakte Nachfilterung, Seite | DB/Unit AT-W6-13..18 |
-| 6 | `e2e/14-geraete-sammel.spec.ts`, `e2e/15-geraete-detail.spec.ts`, `e2e/proof.ts` | E2E, Proof-Ordner, Viewports | E2E + visuelle Abnahme |
-| 7 | Gates | `tsc`, `eslint`, Unit, DB, E2E, Build, Zero-Leak, Diff-Scope | Protokoll |
+| 1 | `src/features/devices/assignRule.ts` (neu), `src/features/devices/assignEffect.ts` (neu), `src/features/admin/devices.ts` | reine Regel `assignVerdict(device, tenant)`; reine Wirksamkeitsregel; bedingtes Update im Einzelweg und bei Sperren/Freigeben | AT-W6-25/26, bestehende DB-Tests grün |
+| 2 | `src/features/admin/devices.ts`, `src/app/api/admin/devices/route.ts` | `assignDeviceBatch`, Aktion `assign_batch`, Antwortvertrag, Grundcodes | AT-W6-1..10, AT-W6-27/28 |
+| 3 | `src/features/audit/service.ts`, `src/app/audit/*`, Audit-Export | Zusatzzeilen Wirksamkeit und Sammelzuordnung; Batch-Filter Pflicht; exakter Gerätefilter (`uuid`, `zone`); Export-Spalte „Wirksamkeit“ | AT-W6-24/26/32/33 |
+| 4 | `src/app/geraete/devices-row.tsx` (neu), `src/app/geraete/devices-batch-bar.tsx` (neu), `src/app/geraete/devices-panel.tsx` | Zeilen-Split, Auswahl mit Deckel, eindeutig benannter Mandant, Rückfrage, Ergebnis, „Ergebnis unbekannt“ | E2E AT-W6-11/12/29, Zeilen ≤ 290 |
+| 5 | `src/features/devices/sessions.ts`, `src/app/sitzungen/*` | Filter `deviceUuid` (exakte SQL-Bedingung), Link-Parameter | AT-W6-16/32 |
+| 6 | `src/features/devices/detail.ts` (neu), `src/app/geraete/[id]/page.tsx` (neu), `src/proxy.ts` (nur, falls AT-W6-31 den Kopf nicht an der Seite findet) | eigener Leser, exakte Prädikate, Seite, `cache-control: no-store` (Kopf der Antwort; der Proxy setzt ihn nur, falls die Messung ihn verlangt) | AT-W6-13..19, AT-W6-31/33 |
+| 7 | Messprotokoll; Messroutine in `e2e/proof.ts` | **Messung an der langen Kette:** Kosten je Eintrag, Batch-Laufzeit, Liste `/geraete`, Detailseite, nebenläufiger Append | AT-W6-22/34; scheitert sie, Stopp und Entscheidung E1 |
+| 8 | `e2e/14-geraete-sammel.spec.ts`, `e2e/15-geraete-detail.spec.ts`, `e2e/proof.ts` | E2E, Proof-Ordner, Viewports | E2E + visuelle Abnahme |
+| 9 | Gates | `tsc --noEmit`, `eslint`, Unit, DB, E2E, Build, Zero-Leak, Diff-Scope | Protokoll |
 
-**Nicht angefasst:** `prisma/`, `package.json`, `scripts/`, die Ketten-
-Semantik, die Sicht `verbindung`, die Export-Routen und die Rollenregeln.
+Stufe 7 steht **vor** den E2E-Tests und vor den Gates. Scheitert die Messung,
+ist der Umfang zu verhandeln (E1) — nicht mit grünen Tests zu überdecken.
+
+**Nicht angefasst:** `package.json`, `scripts/`, die Sicht `verbindung`, die
+Export-Routen und die Rollenregeln. Wohl angefasst werden die Audit-Routen und
+der Audit-Export (Stufe 3) und `proxy.ts` (Stufe 6, eine Kopfzeile — nur, falls
+AT-W6-31 den Kopf nicht schon an der Seite findet). `prisma/`
+bleibt unberührt, solange Stufe 7 besteht.
 
 ---
 
@@ -855,8 +1342,8 @@ für Einzel- und Sammelweg).
 | Error paths | ✅ | Kettenfehler bricht ab; Teilfehler je Gerät; Lesefehler zeigt Warnung; 404 für unbekannt/ungültig. |
 | Testing | ✅ | Unit/DB/E2E getrennt; Wettlauf mit zwei Verbindungen; exakte-ID-Test; Falsifikation je AT. |
 | Security | ✅ | `requireFresh`, Zonen-Regel je Gerät, keine neue Schreibfläche, keine IPs/Token. |
-| Performance | ⚠️ | 100 Appends je Batch, je mit globalem Lock und Ankerprüfung; Mess-AT-W6-22; bei > 2 s auf 50 senken oder Batch-Append planen. |
-| Dependencies | ✅ | Keine neue Abhängigkeit; keine Migration. |
+| Performance | ❌ | Jeder Eintrag zählt die Kette zweimal; die Adresswechsel-Abfrage liest die ganze Kette je Listenaufruf; kein Index auf Payload-Feldern. Messung AT-W6-22/34; scheitert sie, Stopp und Entscheidung E1 (10.6). |
+| Dependencies | ✅ | Keine neue Abhängigkeit; keine Migration, solange AT-W6-34 besteht (E1). |
 | State | ✅ | Nur Payload-Felder; alte Einträge bleiben gültig; keine Datenlöschung. |
 | Concurrency | ⚠️ | Bedingtes Update schließt Doppel-Freigabe; Personensperre bleibt Restfenster (bewusst). |
 | Operational | ✅ | Kein Deploy in dieser Stage; Batch-ID in Logs; kein Timer. |
@@ -883,16 +1370,22 @@ explizit dokumentiert.
 ### 10.4 Advocatus Diaboli
 
 1. **„100 Appends sind zu langsam und blockieren die Kette.“**
-   *Gegenmittel:* Cap 100, Mess-AT, per-Gerät-Transaktion; bei Bedarf Cap 50
-   oder ein eigener Batch-Append in Wave 7. Kein stilles Timeout: die Antwort
-   nennt je Gerät ein Ergebnis.
+   *Gegenmittel:* Deckel 100, je Gerät eine eigene Transaktion, Messung an
+   die Länge der Kette gebunden (AT-W6-22/34). Die Grenze gehört zum Batch
+   über 100 Geräte (`BATCH_MAX`): ≤ 2 s bei 100 000 und bei 1 000 000
+   Einträgen. Hält er sie nicht, senkt die Umsetzung den Deckel nicht still —
+   er ist Teil des Vertrags —, sondern stoppt mit Entscheidung E1. Kein
+   stilles Timeout: Die Antwort nennt je Gerät ein Ergebnis.
 2. **„Die Detailseite zeigt Einträge eines anderen Geräts mit gleicher
    RustDesk-ID.“**
    *Gegenmittel:* exakte Nachfilterung und ein DB-Test mit zwei UUIDs an einer
    ID. Ohne diesen Test gilt die Seite als nicht abgenommen.
 3. **„Teilerfolg verwirrt: der Bediener hält 3 von 5 für ‚alle‘.“**
-   *Gegenmittel:* Zähler, Eintragsnummern und Gründe je Gerät; abgewiesene
-   bleiben ausgewählt; die Meldung ist nicht grün, wenn `refused > 0`.
+   *Gegenmittel:* sechs Zähler und je Gerät eine Zeile mit Grund und
+   Eintragsnummer; `ledgerFailed` und `updateFailed` getrennt, weil nur eines
+   von beiden einen Eintrag hinterlässt; mit Grund `zone` Abgewiesene und
+   Gescheiterte bleiben ausgewählt; die Meldung ist nur grün,
+   wenn `assigned = unique`; ohne Antwort heißt es „Ergebnis unbekannt“.
 4. **„Die Haken werden später überbaut, weil die Grenzen nicht dokumentiert
    sind.“**
    *Gegenmittel:* Ports/Verträge und Abnahmekriterien stehen hier; Wave 6 baut
@@ -904,29 +1397,169 @@ explizit dokumentiert.
   Cap + Mess-AT, gemeinsame `assignRule`, Split in Zeile + Sammelleiste,
   Performance- und DOM-Zero-Leak-Tests.
 - **Bewusst akzeptiert:** Eintrag-vor-Update ist nicht atomar (bestehende
-  Regel); Personensperren-Restfenster; Teilstring-Auditfilter bleibt, bis eine
+  Regel); seit dem Veto zeigt die Wirksamkeitsregel den Rest an (§3.1.4, E2);
+  Personensperren-Restfenster; Teilstring-Auditfilter bleibt, bis eine
   Messung eine Änderung rechtfertigt.
 - **Geändert gegenüber der Wave-5-Discovery:** „Heartbeat-Verlauf“ entfällt aus
   dem Detailumfang (die Kette trägt ihn nicht); `devices-row.tsx` ist eine neue
   Datei, kein Bestand; `ROADMAP.md` bleibt unverändert (kein Mehrwert für die
   hohen Phasen).
 
+### 10.6 Zweite Reflexion nach dem Gegen-Audit (Stage 2)
+
+**Plan-Zusammenfassung:** Nach dem Angriff aus `docs/wave-6-egm-veto.md`
+trägt der Blueprint vier Änderungen am Umfang — bedingte Updates auf allen
+Wegen, eine Wirksamkeitsregel statt eines Ergebnis-Eintrags, ein eigener
+Leser mit exakten Prädikaten und eine an die Kettenlänge gebundene Messung —
+und die Reparatur der Adresswechsel-Kennzahl als Stufe 0.
+
+**🔍 Experten-Linse**
+
+- Die Wirksamkeitsregel ist die kleinste aller Alternativen: kein zweiter
+  Eintrag je Gerät, keine Transaktion über Anker-Prüfung und Update.
+- Stufe 0 (a) ist ein Lesefehler mit grünem Test. Kein Feld, keine Migration.
+- Keine Vereinfachung gefunden für den Rest der Wirksamkeitsregel: Eine
+  Transaktion um Eintrag und Update hieße, die Anker-Prüfung unter der
+  Transaktion zu halten (E2).
+
+**🕳️ Blind-Spot-Scan**
+
+| Kategorie | Status | Hinweis |
+| --- | --- | --- |
+| Error paths | ⚠️ | Nach Beginn immer `200` mit Ergebnis je Gerät; `ledgerFailed` (kein Eintrag) und `updateFailed` (Eintrag als Versuch) getrennt. „Eintrag ja, Update nein, Prozess stirbt“ bleibt sichtbar, nicht heilbar (E2). |
+| Testing | ⚠️ | 35 Abnahmetests geplant, 0 ausgeführt (Zero-Code). Ein bestehender Test war untreu und wird ersetzt. E2E läuft nicht im CI, nur lokal. |
+| Security | ✅ | Sitzung vor Formprüfung, exakte Prädikate, Grundcodes. Das fehlende Budget bleibt bewusst offen (E3). |
+| Performance | ❌ | Jeder Eintrag zählt die Kette zweimal; kein Index auf Payload-Feldern. Messung AT-W6-22/34, Stopp vor Stufe 8. |
+| Dependencies | ✅ | Keine neue Abhängigkeit. |
+| State | ✅ | Nur Payload-Felder; alte Einträge bleiben lesbar. |
+| Concurrency | ✅ | Bedingte Updates auf allen Wegen; doppelter Anspruch im Haken ist kein Schaden. |
+| Operational | ⚠️ | `tsc --noEmit` steht in keinem Skript und in keinem CI-Schritt (V-26); Stufe 9 verlangt es im Protokoll. |
+
+**🌐 3D-Blick**
+
+- **[near]** `assignEffect` ist eine reine Funktion mit vier Zeilen; der Test
+  kommt vor dem Code.
+- **[middle]** Der Detail-Leser liegt in `features/devices`; die Seite
+  importiert nichts Schreibendes aus `features/admin`.
+- **[far]** Ohne Mandanten-Scoping (E5) und ohne Rücknahme (E4) vergrößert ein
+  Batch die Wirkungsräume. Beides sind Entscheidungen des Eigentümers, keine
+  Aufgaben von Wave 6 — aber der Batch macht sie dringlicher.
+
+**😈 Advocatus Diaboli**
+
+1. **„Die Messung scheitert an der langen Kette, und Wave 6 baut trotzdem
+   weiter.“** → Stufe 7 ist ein Stopp: E1 vor Stufe 8.
+2. **„Die Adresswechsel-Reparatur wird als Nebenbefund mitgenommen und nie
+   belegt.“** → eigener Abnahmetest über den echten Meldebau; der untreue
+   Test entfällt.
+3. **„Das Urteil über die nachgeschärfte Fassung ist ein Selbstfreispruch.“**
+   → Das Urteil fällt die Gegenprüfung durch das zweite Modell (Veto-Dokument,
+   §11), nicht der Autor der Nachschärfung.
+
+**📋 Ergebnis der Reflexion**
+
+- **Übernommen:** Stufe 0, Stopp bei Stufe 7, Grundcodes, Deckel, eindeutig
+  benannter Mandant, exakte Links, Sitzung vor Formprüfung.
+- **Bewusst akzeptiert:** Rest der Wirksamkeitsregel (E2), kein Budget (E3),
+  kein Mandanten-Scoping (E5), Pille ohne Frist.
+- **Plan-Status:** überarbeitet.
+
+**Dritte Runde — Gegenprüfung der Nachschärfung durch das zweite Modell.** Der
+Angriff auf die Nachschärfung ergab 13 Punkte (V-32 bis V-44 im Veto-Dokument,
+§11). Übernommen und geändert: prüfen vor dem Entdoppeln (§3.1.2, §3.1.3,
+§3.1.7), sechs Zähler statt einem `failed` (§3.1.2, §3.1.4, §3.1.6), Grundcodes
+nicht in der Kette (§3.1.3, §7), Grenze des Batches am Deckel festgemacht
+(§10.4, AT-W6-22/34), vier Kennungen benannt (§3.2.1), Payload-JSON der
+Detailseite ausdrücklich (§3.2.3, §7), Heartbeat-Pfad als eigener Test je
+E6-Fassung (§9 Stufe 0, AT-W6-35), `no-store`-Pfad und die ungeprüfte
+Laufzeitbehauptung korrigiert (§3.2.1), Auswahl nach Grund (§3.1.6),
+Zellen-Entschärfung des Exports (§6 T12), XSS-Abnahmereihe (§6 T11). Widerlegt
+mit Beleg: der Vorwurf, der UUID-Filter der Sitzungsliste brauche eine Änderung
+der Sicht (§3.2.2). Bewusst akzeptiert: der Protokoll-Umfang der Haken in §4 ist
+Planungsauftrag, kein Code.
+
+**Nachtrag beim Gegenlesen der Endfassung.** Zwei eigene Fehler der Nachschärfung
+sind behoben: (1) Die Regel für eine unerwartete Ausnahme legte immer
+`not_attempted` fest. Fällt sie nach dem schon geschriebenen Eintrag eines Geräts,
+trug dieses Gerät einen Eintrag und wurde trotzdem als „nicht versucht“ gezählt —
+die Zählformel und der Batch-Filter wichen ab. Die Regel richtet sich jetzt nach
+dem Stand des Eintrags (§3.1.1, §3.1.3 Schritt 7, §3.1.7, AT-W6-27 b2, V-45).
+(2) AT-W6-9 behauptete, ein Batch mit Kettenfehler habe keinen Eintrag; das gilt
+nur, wenn schon der erste Eintrag scheitert. Die Zeile unterscheidet jetzt die
+beiden Fälle. (3) Die Felderliste in §7 nannte vom Akteur nur Name und Rolle;
+`actorOf` schreibt fünf Felder, darunter `os_user`. Die Liste ist vollständig,
+und AT-W6-17 prüft gegen sie.
+
 ---
 
 ## 11. Nicht-Ziele und Handover
 
 **Wave 6 ist nicht:** ein Deploy, ein Tag, ein Merge nach `main`, eine
-Migration, eine neue Tabelle, ein neues Feld, eine Änderung an der
-Ketten-Semantik, eine Aufweichung der Personensperre, ein Remote-Kommando,
-eine Patch-/Softwareverteilung, eine Benachrichtigungszustellung, eine
-Selbstbedienungsroute oder ein Monatslauf.
+Migration, eine neue Tabelle, ein neues Feld, eine Aufweichung der
+Personensperre, ein Remote-Kommando, eine Patch-/Softwareverteilung, eine
+Benachrichtigungszustellung, eine Selbstbedienungsroute oder ein Monatslauf.
+An der Kette ändert sich nur der Heartbeat-Eintrag aus Stufe 0, und nur wenn
+der Eigentümer ihm zustimmt (E6).
 
-**Handover an die Wave-6-Umsetzung:** Dieser Blueprint ist die Vorgabe. Die
-Umsetzung beginnt mit Stufe 1 (`assignRule.ts`) und endet mit den Gates aus §9.
-Die Abnahmeliste steht in `docs/ACCEPTANCE_TESTS.md`, Teil I; jede Zeile nennt
+**Handover an die Wave-6-Umsetzung:** Dieser Blueprint ist die Vorgabe; das
+Veto-Urteil aus `docs/wave-6-egm-veto.md` gehört dazu. Die Umsetzung beginnt
+mit Stufe 0 (Adresswechsel-Kennzahl) und Stufe 1 (`assignRule.ts`), stoppt nach
+Stufe 7, wenn die Messung scheitert, und endet mit den Gates aus §9. Die
+Abnahmeliste steht in `docs/ACCEPTANCE_TESTS.md`, Teil I; jede Zeile nennt
 Nachweis und Falsifikation. Die Haken aus §4 sind ausdrücklich Wave 7+ und
 nicht Teil der Wave-6-Abnahme.
+
+**Entscheidungen des Eigentümers** (Text im Veto-Dokument, §14): **E6** vor
+Stufe 0 — meldet der Heartbeat einen Adresswechsel in die Kette? **E1**
+spätestens nach Stufe 7 — ein Index, wenn die Messung die Zeitgrenzen nicht
+hält? **E2** bis **E5** dürfen offen bleiben und sind keine Voraussetzung der
+Abnahme: Rest der Wirksamkeitsregel (E2), Budget je Akteur (E3), Rücknahme
+einer Zuordnung (E4), Mandanten-Scoping (E5).
 
 **Diese Stage hat:** nur Dokumente geändert, keine Tests ausgeführt, keinen
 Code angefasst, nichts deployed, nichts getaggt. Der Nachweis dieser Stage ist
 der Zero-Leak-Lauf und der Diff-Scope.
+
+---
+
+## 12. Änderungsprotokoll der Nachschärfung (Stage 2)
+
+Die Funde stehen mit Beleg in `docs/wave-6-egm-veto.md`. Hier steht nur, wo
+sich der Blueprint geändert hat.
+
+| Veto-ID | Was sich geändert hat | Abschnitt |
+| --- | --- | --- |
+| V-01 | Einzelweg und Sperren/Freigeben schreiben bedingt; der Verlierer erhält 409 mit Eintragsnummer | §1.1, §3.1.3, §3.3 |
+| V-02 | Wirksamkeitsregel in Audit-Liste, Audit-Export und Detailseite | §3.1.4, §3.1.8, §3.2.3 |
+| V-03 | Eigener Leser mit exakten Prädikaten; kein Limit vor dem Filter | §3.2.2, §3.2.4 |
+| V-04 | Identität als Tripel aus RustDesk-ID, Geräte-UUID und Zone | §3.2.2, §6 T5 |
+| V-05, V-06 | Adresswechsel-Kennzahl immer leer; Stufe 0 repariert Leser und Meldebau | §1.1, §1.2, §3.2.5, §9 |
+| V-07 | Messung an die Länge der Kette gebunden; Stopp vor den E2E-Tests | §1.3, §9 Stufe 7 |
+| V-08 | Validierung in zwei Stufen: `400` nur vor dem ersten Gerät, danach Ergebnis je Gerät | §3.1.2, §3.1.7 |
+| V-09, V-10 | Grundcodes je Kettenfehler; nach Beginn immer `200` | §3.1.3, §3.1.7 |
+| V-11, V-12 | Deckel 100 je Anmeldung; Mandant in der Rückfrage eindeutig benannt | §3.1.6, §3.1.7 |
+| V-13 | Sitzungsprüfung vor der Formprüfung; `cache-control: no-store` | §3.2.1, §3.2.4 |
+| V-14 | Links mit drei Parametern; exakte Filter | §3.2.3 |
+| V-15 | Kein Budget als Restlücke benannt (E3) | §1.2, §6 T13 |
+| V-16 | Batch-Filter Pflicht; Zählregel | §3.1.8 |
+| V-17 | Haken B1: Fenster teilbar, Index-Verstoß ist kein Kettenfehler, „mindestens einmal“, Flutgrenze, Allowlist | §4.1 |
+| V-18 | Haken B2: eigener Guard, Passkey ohne Einladung, `endOtherSessions` | §4.2, §5 |
+| V-19 | Haken B3: Mandantenfilter, Grenze, Idempotenzschlüssel, kein Dateiname | §4.3, §7 |
+| V-20 | Kein Mandantenbezug im Rollenmodell benannt (E5) | §3.2.5, §5 |
+| V-21 bis V-28 | Beschriftung, Zähler, Wortlaut, Tests, Typprüfung, Lock-Fairness | §3.1.6, §3.1.8, §9, §10.6 |
+| V-29 bis V-31 | Leerzustand mit Grund, Frist der Pille, Grenzen des Angriffs | §3.2.3, §3.2.5, Veto-Dokument §1 |
+| V-32 | Erst auf UUID-Form prüfen, dann entdoppeln; `unique` zählt Ergebnisse | §3.1.2, §3.1.3, §3.1.4, §3.1.7 |
+| V-33 | Grenze des Batches gehört zum Batch über 100 Geräte; kein still gesenkter Deckel | §9 Stufe 7, §10.4 |
+| V-34 | Payload-JSON der Detailseite ausdrücklich benannt | §3.2.3, §7 |
+| V-35 | Grundcodes stehen nicht in der Kette und nicht im Payload-Vertrag | §3.1.3, §7 |
+| V-36 | Vier Kennungen der Geräte namentlich getrennt | §3.2.1, §3.2.2 |
+| V-37 | `failed` getrennt in `ledgerFailed` und `updateFailed`; sechs Zähler | §3.1.2, §3.1.4, §3.1.6, §3.1.8 |
+| V-38 | Heartbeat-Pfad als eigener Test in einer Fassung je E6 | §3.1.8, §3.2.5, §9 Stufe 0 |
+| V-39 | *widerlegt:* die Sicht `verbindung` führt `device_uuid` bereits | §3.2.2 |
+| V-40 | Zusatzspalte des Audit-Exports läuft durch die Zellen-Entschärfung | §6 T12 |
+| V-41 | Auswahl danach nennt den Grund `state` | §3.1.6, §6 T7, §10.4 |
+| V-42 | `no-store` für die Detailseite; der Laufzeitkopf wird gemessen, nicht behauptet | §3.2.1 |
+| V-43 | XSS-Abnahmereihe für Detailseite, Auswahlliste und Rückfrage | §6 T11, §7 |
+| V-44 | *bewusst akzeptiert:* Protokoll-Umfang der Haken bleibt Planungsauftrag | §4, §10.6 |
+| V-45 | Unerwartete Ausnahme nach dem Stand des Eintrags eingeordnet (`not_attempted` ohne Eintrag, `update_failed` mit Eintrag) | §3.1.1, §3.1.3, §3.1.7 |
+| V-46 | Felderliste des Payload-Vertrags war unvollständig: fünf Akteursfelder statt Name und Rolle | §7 |
