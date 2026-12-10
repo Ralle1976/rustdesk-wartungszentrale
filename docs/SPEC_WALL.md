@@ -22,7 +22,10 @@ nicht; dieser Teil der Wand bleibt, wie er ist. Dieselbe Grundeigenschaft,
 die dieser Spezifikation ihre Invarianten gibt, wird dort für Geräte
 festgehalten: **Einträge der Protokollkette werden nie nachträglich
 umgeschrieben** — die geplante Rücknahme (§4.2 des Wave-7-Blueprints)
-verweigert sich deshalb jedem Gerät mit Sitzungsnachweisen, dessen
+verweigert sich deshalb jedem Gerät mit **Verbindungsnachweisen, die die
+Sitzungsansicht liest** (das Wächter-Prädikat ist der Ansicht klauselgleich
+gespiegelt — `action IN ('new','close')`, `conn_id IS NOT NULL` —, damit
+kein Eintrag den Wächter trifft, den die Ansicht nie zeigt), dessen
 Mandanten-Angabe sonst zur Lesenzeit leer würde.
 
 ---

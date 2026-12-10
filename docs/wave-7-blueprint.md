@@ -102,6 +102,9 @@ trägt oder nicht trägt.
 | W13 | Proaktiv benachrichtigt werden (offline, Adresswechsel) | fehlt | **Haken B1 (§5.1)** |
 | W14 | Person verwaltet eigene Passkeys/Sitzungen selbst | fehlt (nur Admin-Weg) | **Haken B2 (§5.2)** |
 | W15 | Monatsnachweis je Mandant automatisch erzeugen | fehlt | **Haken B3 (§5.3)** |
+| W16 | Gerät ausscheiden (Decommissioning) | Rücknahme setzt auf wartend zurück; wartende Geräte melden nichts mehr (`endpoints.ts`: nur `active` hängt an) | **durch den Kern abgedeckt**; ein eigener „ausgemustert"-Eintragstyp fehlt bewusst (kein Bedarf belegt, YAGNI) |
+| W17 | Gestohlenes/verlorenes Gerät | heutiger Weg: sperren (`device_disable`) — Mandant bleibt, Kette bleibt; Rücknahme wäre hier Geschichtsumschreibung | **trägt** (Sperrweg); keine Rücknahme für diesen Fall |
+| W18 | Fehlzuordnung erst nach langer Zeit entdeckt | wie LR-1/LR-2: ohne Verbindungs-Nachweise zurücknehmbar, mit Nachweisen verweigert | **durch den Kern geregelt** (Restmenge an Haken B4) |
 
 ### 2.2 Abdeckungsmatrix
 
@@ -109,7 +112,8 @@ trägt oder nicht trägt.
 | --- | --- | --- | --- |
 | W1–W4, W6, W8–W11 | ✔ | ✔ | ✔ |
 | W5 Sammel-Freigabe | — | ✔ | ✔ |
-| W7 Rücknahme | — | — | **✔ (Kern)** |
+| W7 Rücknahme | — | — | **✔ (Kern)** — für Geräte ohne Verbindungs-Nachweise; mit Nachweisen verweigert der Wächter (Rest: B4) |
+| W16–W18 (Ausscheiden / gestohlen / spät entdeckt) | — | — | Kern regelt W16/W18; W17 über den Sperrweg |
 | W12 Mandantenwechsel mit Historie | — | — | Haken B4 |
 | W13 Benachrichtigung | — | — | Haken B1 |
 | W14 Selbstbedienung | — | — | Haken B2 |
@@ -124,10 +128,11 @@ trägt oder nicht trägt.
 | LR-3 | Rücknahme eines **gesperrten** Geräts mit Mandant | Kern erlaubt sie: aus `disabled` wird ebenfalls `pending`. Begründung: ein gesperrtes Gerät **ohne** Mandant wäre eine Sackgasse — die Freigabe verlangt einen Mandanten (`devices.ts:205`). Der Nutzlast-Zweig `previous_state` dokumentiert den Ausgangszustand; Sperre und Rücknahme stehen als getrennte Vorgänge in der Kette. |
 | LR-4 | Wettlauf Rücknahme ↔ gleichzeitige Änderung (Zuordnung, Sperre) | bedingtes Update wie everywhere, 409 mit Eintragsnummer — AT-geprüft |
 | LR-5 | Wettlauf Rücknahme ↔ Sitzungsmeldung in der Luft (§4.9, E7) | akzeptiertes Fenster, Reihenfolge aus der Kette rekonstruierbar |
-| LR-6 | Gleichnamige Mandanten im Rücknahme-Dialog | wie im Batch (Wave 6, AT-W6-29-Gruppe): Zusatz im Namen; Randfall bleibt an der Rückgabe­texte hängen |
+| LR-6 | Gleichnamige Mandanten im Rücknahme-Dialog | wie im Batch (Wave 6, AT-W6-29-Gruppe): der Name trägt den unterscheidenden Zusatz, und Verweigerungs- wie Ergebnis-Text des Rücknahme-Wegs übernehmen denselben Zusatz |
 | LR-7 | Rücknahme im CLI mit UUID-Anfang, der mehrere Geräte trifft | CLI verweigert wie `device lock` bei Mehrdeutigkeit — kein „erster Treffer gewinnt" |
 | LR-8 | Gerät wechselt während der Rücknahme seinen Zustand per Heartbeat | Heartbeat ändert `state` nicht — kein Konfliktkanal |
 | LR-9 | Rücknahme des Geräts, das gerade seine Adresse gewechselt hat | unabhängig: Adresswechsel-Eintrag bleibt in der Kette, Kennzahl bleibt beim Gerät; die Rücknahme löscht nichts |
+| LR-10 | Mandanten-Zeile fehlt zur Rücknahme (das Produkt hat keinen Mandanten-Löschweg; nur ein Hand-Eingriff kann sie entfernen) | Rücknahme verweigert mit 404-artigem Grund (§4.4 Schritt 2a, AT-W7-29) statt Serverfehler — die Nutzlast braucht den entbundenen Mandanten |
 
 ---
 
@@ -140,7 +145,7 @@ trägt oder nicht trägt.
 | **RustDesk Server Pro** | Ja — der Geräte-Besitzer lässt sich direkt in der Geräteliste der Pro-Konsole ändern/entfernen; die Rechte-Dokumentation führt die entsprechenden Konsolen-Befugnisse | rustdesk.com/docs, „RustDesk Server Pro › Console" und „… › Permissions" |
 | **Tactical RMM** | Ja — der Agent wird per „Edit Agent" in eine andere Site (Mandant) umgehängt; Sites sind die Mandantenebene | docs.tacticalrmm.com, FAQ/„Edit Agent" |
 | **Action1 / Atera** | Endpunkt-Umhängen zwischen Sites/Gruppen ist Standard; ihre Stärke gegenüber uns ist zusätzlich **proaktive Alarmierung** (Offline-/Schwellwert-Alarme) — unser Haken B1 | Produkt-Dokumentation beider Anbieter (Alerting) |
-| **Eigene Konsole (`main` @ `7270bb1`)** | **Nein** — Fehlzuordnung endgültig (E4); Ersatz: Gerät sperren (Behält Mandant) | `devices.ts:130–234`, keine Rücknahme-Aktion |
+| **Eigene Konsole (`main` @ `7270bb1`)** | **Nein** — Fehlzuordnung endgültig (E4); Ersatz: Gerät sperren (behält Mandant). **Nach Wave 7: teilweise** — nur Geräte ohne Verbindungsnachweise werden zurücknehmbar; mit Nachweisen verweigert der Wächter (Rest: Haken B4) | `devices.ts:130–234`, keine Rücknahme-Aktion; Plan §4 dieses Dokuments |
 
 ### 3.2 Der 15-Minuten-Substitutionscheck
 
@@ -167,7 +172,11 @@ free/open Angeboten ersetzen?*
 Die Rücknahme (W7) ist die Funktion, die sowohl RustDesk Pro als auch
 Tactical RMM heute haben und wir nicht — und sie ist die kleine, genau
 umschriebene Lücke, deren Schließung **vor** jedem weiteren Ausbau (B1–B4)
-steht. Die Benachrichtigung (B1) ist die nächstgrößte Lücke und folgt danach.
+steht. Sie schließt die Lücke **für Geräte ohne Verbindungsnachweise**; die
+Restmenge (jedes produktiv genutzte Gerät) bleibt an den Haken B4 gebunden,
+was §3.1 ausweist — ehrliche Reifegrade statt marketing-tauglicher
+Halbwahrheit. Die Benachrichtigung (B1) ist die nächstgrößte Lücke und folgt
+danach.
 
 ---
 
@@ -198,30 +207,52 @@ wieder zugeordnet werden — dieselbe Aktion wie bei einem neu gesehenen Gerät.
 zugeordnet.**
 
 Die Rücknahme prüft **vor** ihrem Anhang mit einem `EXISTS` über den
-bestehenden Teilindex, ob für das Identitäts-Tripel **irgendein
-Verbindungs-Eintrag** in der Kette steht — exakt das Prädikat der
-Sitzungsansicht selbst:
+bestehenden Teilindex, ob für das Identitäts-Tripel ein Verbindungs-Eintrag
+steht, den die Sitzungsansicht auch liest. Das Prädikat ist der Ansicht
+**klauselgleich** gespiegelt:
 
 ```sql
 art = 'SESSION' AND nutzlast->>'type' = 'connection'
+   AND nutzlast->'reported'->>'action' IN ('new', 'close')
+   AND nutzlast->'reported'->>'conn_id' IS NOT NULL
    AND nutzlast->'reported'->>'id'   = <rustdesk_id>
    AND nutzlast->'reported'->>'uuid' = <device_uuid>
    AND nutzlast->'observed'->>'zone' = <zone>
 ```
 
 Der Teilindex `ledger_entry_connection` (Migration `20261125140000_verbindung`,
-`WHERE art = 'SESSION' AND nutzlast->>'type' = 'connection'`) macht das einen
-billigen Index-Lookup, keinen Scan — dasselbe „billig vor teuer"-Muster wie
-der Heartbeat. **Die Prädikatmenge ist bewusst eng** und sie ist **genau die
-Menge der Leser, die den Mandanten über die Gerätezeile auflösen**: Die
-Sitzungsansicht liest Verbindungs-Einträge allein (Migration
-`20261125140000_verbindung`: „The view reads connection reports only"); die
-Datei- und Alarm-Meldungen tragen den Mandanten in keinem Leser (ihre
-Nutzlast hat kein Mandanten-Feld, und kein Leser join sie zur Gerätezeile),
-und die Adresswechsel-Einträge (art `SESSION`, Typ `heartbeat`) erscheinen in
-keiner Sitzungsansicht. Ein weiter gezogener Wächter würde jedes Gerät mit
-Adresswechsel-Historie **dauerhaft** von der Rücknahme aussperren — der
-Wächter schützt die Anzeige, er ist kein Verwendungsverbot.
+`WHERE art = 'SESSION' AND nutzlast->>'type' = 'connection'`) hält die Suche
+auf diesen Teil der Kette — kein Vollscan, dasselbe „billig vor
+teuer"-Muster wie der Heartbeat. Er trägt aber **keine Nutzlast-Spalten**:
+Für ein Gerät **ohne** Verbindungs-Eintrag (der Regelfall LR-1) muss
+`EXISTS` die Zeilen des Teilindex gegen die Prädikate prüfen; die Kosten
+wachsen **linear im Verbindungsanteil** der Kette und sind daher nicht
+behauptet, sondern gemessen: Mess-Gate AT-W7-28 (Muster
+`wave6-perf.db.test.ts`, Grenzen wie in Wave 6 je Datenträgerklasse
+ausgewiesen, `docs/proof/wave-6/`). Genügt die gemessene Grenze nicht, ist
+der Ausweg ein Ausdrucks-Teilindex über das Tripel — eine Migration und damit
+Eigentümer-Entscheid, kein stiller Zusatz dieser Welle.
+
+**Die Prädikatmenge ist die der Sitzungsansicht, Klausel für Klausel.** Die
+Sicht `verbindung` baut ihre Zeilen aus derselben Grundmenge
+(`art = 'SESSION' AND nutzlast->>'type' = 'connection'`) und filtert dann
+`action IN ('new','close')` und `conn_id IS NOT NULL`
+(Migration `20261125140000_verbindung`); der Wächter spiegelt beide Klauseln,
+sodass Guard und Sicht **textgleich** begründbar bleiben. Die Spiegelung ist
+Redundanz mit Absicht: das Schema erzwingt `conn_id` zwar ohnehin
+(`messages.ts` — `conn_id` Pflicht), lässt aber `action` **optional**; ohne
+die gespiegelte Klausel würde ein action-loser Verbindungs-Eintrag den
+Wächter treffen, obwohl die Ansicht ihn nie zeigt — die Verweigerung stünde
+gegen eine leere Sitzungsansicht. Die Datei- und Alarm-Meldungen tragen den
+Mandanten in keinem Leser (ihre Nutzlast hat kein Mandanten-Feld, und kein
+Leser join sie zur Gerätezeile), und die Adresswechsel-Einträge (art
+`SESSION`, Typ `heartbeat`) erscheinen in keiner Sitzungsansicht. Ein weiter
+gezogener Wächter würde jedes Gerät mit Adresswechsel-Historie **dauerhaft**
+von der Rücknahme aussperren — der Wächter schützt die Anzeige, er ist kein
+Verwendungsverbot. Der Wächter ist deshalb eine **eigene reine
+Prädikat-Einheit** (eine SQL-Stelle, eine Begründungsstelle, eine Teststelle);
+B4 (§5.4) ersetzt später die Einheit („ist jeder Verbindungs-Eintrag mit
+Snapshot versehen?"), nicht die Begründung.
 
 Steht ein Verbindungs-Eintrag, wird die Rücknahme verweigert:
 
@@ -231,23 +262,46 @@ Steht ein Verbindungs-Eintrag, wird die Rücknahme verweigert:
 > stattdessen sperren, wenn es nicht mehr genutzt werden soll."
 
 Damit bleibt die Mandanten-Auflösung über die Gerätezeile
-(`sessions.ts:189`) **immer korrekt**: ein Gerät, dessen Zeile keinen
-Mandanten trägt, kann per Bau keine Verbindungs-Nachweise haben. Kein Schema-
-Zug, keine Migration, kein Umschreiben von Geschichte — die Invariante
-macht die Lesenzeit-Auflösung zur beweisbaren Eigenschaft statt zur Falle.
+(`sessions.ts:189`) korrekt — außer im benannten E7-Fenster (§4.9). Per Bau
+bekommt ein Gerät, dessen Zeile keinen Mandanten trägt, **keine neuen**
+Verbindungs-Nachweise mehr (wartende Geräte werden an der Meldestelle
+übersprungen, `endpoints.ts`: `state !== 'active'` → übersprungen); die eine
+Ausnahme — eine bereits in der Luft befindliche Meldung landet noch nach der
+Rücknahme — ist in §4.9 vollständig benannt, im Dialog gewarnt und als
+AT-Sequenz geprüft. Kein Schema-Zug, keine Migration, kein Umschreiben von
+Geschichte — die Invariante macht die Lesenzeit-Auflösung zur bewiesenen
+Eigenschaft **mit einer benannten, abgenommenen Ausnahme** statt zur Falle.
 
-**Falsifikation des Wächters (zwei Richtungen):** Entfernt man die Prüfung,
+**Falsifikation des Wächters (drei Richtungen):** Entfernt man die Prüfung,
 scheitert der AT zum Wächter: Rücknahme eines Geräts mit einer gesetzten
 Verbindung gelingt dann, und `/sitzungen` zeigt die alte Sitzung ohne
 Mandanten — genau das verbotene Umschreiben. Zieht man die Prüfung **zu
 weit** (alle `SESSION`-Einträge statt nur Verbindungen), scheitert der
 Gegen-AT: ein Gerät, das nur Adresswechsel-Einträge trägt, müsste ohne Grund
-verweigert werden. Mit dem engen Wächter gilt beides nicht: echte
-Verweigerung nur mit Verbindungs-Nachweisen, und die Kette trägt bei einer
-Verweigerung keinen Rücknahme-Eintrag (der Eintrag kommt erst **nach** dem
-Wächter, im Unterschied zum Zuordnungs-Weg — dort ist der Versuch selbst das
-Protokoll; hier würde der Versuch keinen Sinn erfüllen, weil er niemals
-wirksam werden darf. Begründung §4.4).
+verweigert werden. Zieht man die Prüfung **zu weit innerhalb der
+Verbindungs-Einträge** (ohne die beiden gespiegelten Klauseln), scheitert der
+zweite Gegen-AT: ein Gerät, dessen einzige Verbindungs-Einträge action-los
+sind, würde verweigert, obwohl die Ansicht für es leer bleibt — die
+Verweigerungsmeldung („hat Verbindungsnachweise") stünde gegen eine leere
+Ansicht (AT-W7-11, B7-01 im Veto). Mit dem klauselgleichen Wächter gilt
+beides nicht: echte Verweigerung nur mit Verbindungs-Nachweisen, die die
+Ansicht auch liest, und die Kette trägt bei einer Verweigerung keinen
+Rücknahme-Eintrag (der Eintrag kommt erst **nach** dem Wächter, im
+Unterschied zum Zuordnungs-Weg — Begründung §4.4).
+
+**Die stille Grundlage: das Tripel der Zeile ist unveränderlich.** Wächter
+und Sitzungsansicht matchen beide auf den drei Zeilen-Feldern `rustdesk_id`,
+`device_uuid`, `zone` — der EXISTS oben, der JOIN der Ansicht
+(`sessions.ts:187–188`). Ihre Korrektheit ruht deshalb auf der Invariante,
+dass diese Felder nach der Registrierung nie geschrieben werden — und die
+hält as-built: kein Schreibweg berührt das Tripel (die Meldebearbeitung
+schreibt nur `last_seen_at`, `client_version`, `address_tag_last` und
+Inventar-Felder; die Admin-Schreibwege ändern Zustand und Mandant). Änderte
+sich ein Tripel-Feld doch einmal (nur durch Hand-Eingriff möglich), würden
+Ansicht und Wächter **dieselben** historischen Zeilen gemeinsam verlieren —
+bei der Ansicht sichtbar, beim Wächter still. Diese gemeinsame Abhängigkeit
+wird als benannte Invariante mit Gegenprobe verankert (AT-W7-31), nicht als
+stiller Vertrauensvorschuss.
 
 ### 4.3 API-Vertrag
 
@@ -271,6 +325,11 @@ Fehler: dieselben Formen wie `assign` — 400 (ungültige Kennung), 404
 steht als Eintrag #…"), Verweigerung des Wächters und des Zustands als
 `Refused` mit klarem deutschen Satz.
 
+Namenskonvention des Vertrags (as-built, einmal festgehalten): Antworten in
+camelCase (`ledgerSeq`, `previousTenantId`), Ledger-Nutzlasten als Objekte in
+snake_case (`tenant`, `previous_tenant_id`) — dieselbe Doppelung wie auf dem
+Zuordnungs-Weg, keine neue Form.
+
 ### 4.4 Serveralgorithmus
 
 ```
@@ -278,6 +337,9 @@ unassignDeviceTenant(ctx, me, {deviceId}):
 
   1.  Kennung prüfen (UUID_RE)                    → sonst 400
   2.  Gerät lesen                                 → sonst 404
+  2a. entbundenen Mandanten lesen (Nutzlast §4.5)
+                                                  → Zeile fehlt (nur durch
+        Hand-Eingriff möglich, LR-10): Verweigerung mit 404-artigem Grund
   3.  reine Regel unassignVerdict(device):
         ok  ⇔ device.tenant_id gesetzt
               und device.state ∈ {active, disabled}
@@ -298,11 +360,17 @@ unassignDeviceTenant(ctx, me, {deviceId}):
 Schritt 4 vor Schritt 5: Der Wächter entscheidet, **ob** der Versuch
 überhaupt als Vorgang existieren darf. Das ist die eine Stelle, an der sich
 die Rücknahme bewusst vom Zuordnungs-Weg unterscheidet (dort steht jeder
-Versuch in der Kette, weil er ein Wirksamkeits-Protokoll für den Batch braucht).
-Hier wäre ein stets erfolgloser Eintrag nur Lärm mit einer zweiten
-Bedeutung von „Eintrag ohne Wirkung" — die Kette soll Vorgänge tragen, keine
-verweigerten Anträge (verweigerte Anträge stehen im Audit-Log der Anwendung,
-nicht in der Beweiskette).
+Versuch **nach dem Anhang** in der Kette, weil der Batch ein
+Wirksamkeits-Protokoll braucht). Hier wäre ein stets erfolgloser Eintrag nur
+Lärm mit einer zweiten Bedeutung von „Eintrag ohne Wirkung" — die Kette
+trägt Vorgänge, keine verweigerten Anträge. Die Grenze liegt dabei nicht bei
+der Rücknahme, sondern beim Modell: **jede** Verweigerung **vor** dem Anhang
+hinterlässt auf allen Einzelwegen — auch bei der Zuordnung — keine
+dauerhafte Spur; nur Vorgänge, die den Wächter passiert haben, stehen nach
+dem Anhang als Eintrag (auch der 409-Konflikt, dessen Versuch ja angehängt
+wurde). Wiederholte verweigerte Versuche zu erkennen, ist Arbeit des
+geplanten Rate-Budgets (B5, §5.5), nicht der Kette — im Audit-Zeugnis des
+Blueprints (§7) ist diese Grenze benannt, nicht beschönigt.
 
 Schritt 6 mit `state: device.state` als Bedingung fängt LR-4: jede
 gleichzeitige Zuordnung, Sperre oder Rücknahme hat den Zustand bewegt, das
@@ -324,14 +392,25 @@ Der Nutzlast-Zweig `previous_state` dokumentiert den Ausgangszustand.
     "device": { "id": "…", "rustdesk_id": "…", "device_uuid": "…", "zone": "…" },
     "tenant": { "id": "…", "name": "…", "kind": "customer" },   // der entbundene Mandant
     "previous_state": "active" | "disabled",
-    "actor": { /* wie bei device_assign */ }
+    "actor": { "by", "by_id", "by_role", "os_user?", "verified_at" }
   }
 }
 ```
 
 - **Identität über das Tripel** wie bei allen Admin-Geräte-Einträgen —
   `previous_tenant_id` entfällt bewusst: der entbundene Mandant steht als
-  `tenant` im Eintrag, ein zweites Feld mit derselben Nummer wäre Lärm.
+  `tenant` im Eintrag, ein zweites Feld mit derselben Nummer wäre Lärm. Der
+  Zuordnungs-Eintrag trägt das Feld — dort häufig `null` — weiterhin; diese
+  **Form-Abweichung ist offen dokumentiert**: generische Nutzlast-Leser
+  müssen bei `device_unassign` das Feld als abwesend (nicht `null`)
+  erwarten.
+- **Akteur (Feldliste wie `device_assign`, `actorOf` in
+  `persons/entry.ts`):** `by`, `by_id`, `by_role`, `os_user` (nur für
+  CLI-Akteure), `verified_at` (bei CLI `null`). Person (id, Name, Rolle)
+  gehen in die unveränderliche, extern geankerte Kette; eine Löschung
+  (Art. 17 DSGVO) ist aus geankerten Einträgen per Bau unmöglich — das ist
+  das Integritätsmerkmal der Kette, offen gelegt (Muster SPEC_WALL §4:
+  „offengelegt, nicht versteckt"), keine neue Ausnahme dieser Welle.
 - **Der Typ registriert sich selbst** in `ledger_action_type` (Trigger der
   Migration `20261210100000_ledger_counter`) — kein Migrations-Schritt.
 - **Kein `SESSION`-, kein `heartbeat`-Eintrag wird berührt**; die Rücknahme
@@ -339,14 +418,23 @@ Der Nutzlast-Zweig `previous_state` dokumentiert den Ausgangszustand.
 
 ### 4.6 Wirksamkeit in Audit-Liste und Export
 
-Der Wirksamkeits-Leser (`service.ts:288` Filter und `:308` SQL, jeweils
-`type = 'device_assign'`) wird um `'device_unassign'` **ergänzt** (Liste,
-kein neuer Leser; der Teilindex `ledger_entry_admin_assign` deckt beide, da
-er nur auf `art = 'ADMIN'` filtert). Wirksamkeits-Text je Typ:
+Der Wirksamkeits-Leser (`attachAssignEffects`, `service.ts:281–324`: Filter,
+SQL und der Abgleich gegen die Gerätezeile) erhält einen **typspezifischen
+Zweig** für `device_unassign` — kein bloßer Filter-Zusatz: die heutige
+Erwartung lautet „aktiv mit Mandant"; unter ihr würde jede erfolgreiche
+Rücknahme als „nicht wirksam" erscheinen. Der Zweig prüft das Spiegelbild
+(„wartend ohne Mandant") innerhalb desselben Lesers — die Drift-frei-Zusage
+bleibt bestehen, weil Liste, Export und Detailseite weiterhin dieselben
+Zeilen desselben einen Lesers sehen; ein zweiter, paralleler Leser entsteht
+nicht. Der Index `ledger_entry_admin_assign` (zusammengesetzt: `type`,
+`device.id`, `tenant.id`, Teilmenge `art = 'ADMIN'`, Migration
+`20261210100000_ledger_counter`) trägt beide Typen, weil `type` seine
+führende Spalte ist — die Wirksamkeits-Suche bleibt ein Index-Zugriff, kein
+Scan. Wirksamkeits-Text je Typ:
 
 - `device_assign`: „Der Gerätezeile folgt der Eintrag." (heutiger Text)
-- `device_unassign`: „Die Zeile ist wartend ohne Mandant." — gelesen wie
-  beim Zuordnen: die Zeile nach dem Eintrag gegen die Erwartung prüfen.
+- `device_unassign`: „Die Zeile ist wartend ohne Mandant." — gelesen mit dem
+  neuen Zweig: die Zeile nach dem Eintrag gegen die Rücknahme-Erwartung prüfen.
 
 Bezeichnung der Aktion im Audit (`auditLabels.ts`, Muster `device_assign:
 'Gerät zugeordnet'`): **`device_unassign: 'Zuordnung zurückgenommen'`**;
@@ -361,11 +449,22 @@ der CSV-Export erhält dieselbe deutsche Bezeichnung über dieselbe Tabelle
 (`question={…}`):
 
 > „Zuordnung von Gerät <Name> an <Mandant> zurücknehmen? Das Gerät ist danach
-> wartend und kann neu zugeordnet werden. Hat das Gerät bereits Sitzungen
-> geführt (Verbindungsnachweise in der Kette), verhindert das die Rücknahme."
+> wartend, kann neu zugeordnet werden und meldet keine Sitzungsnachweise
+> mehr. War es gesperrt, wird auch die Sperre aufgehoben. Hat das Gerät
+> bereits Sitzungen geführt (Verbindungsnachweise in der Kette), verhindert
+> das die Rücknahme."
 
 Ergebnis wie beim Zuordnen: Zeile aktualisiert sich (Zustand „wartend",
-Mandant „—"), Fehler (409, Wächter) als klarer Satz. **Dateigrößen-Grenze
+Mandant „—"), Fehler (409, Wächter) als klarer Satz. **Während des Flugs ist
+der Knopf deaktiviert** (kein Doppelabruf); bei Fehler kehrt der Fokus in die
+Zeile zurück (Muster SPEC_WALL §3.1). Eine unterscheidende Antwort
+„bereits zurückgenommen" gibt es bewusst nicht: die reine Regel sieht nur die
+Zeile (ohne Mandant), nicht die Geschichte — die Zeile zeigt dem Akteur den
+vollzogenen Stand, und der Ketteneintrag ist das Zeugnis. Die Rückfrage nennt
+beide stillen Folgen ausdrücklich (Muster des Sperren-Dialogs
+„Meldungen dieses Geräts kommen dann nicht mehr ins Protokoll",
+`devices-row.tsx`): die Überwachungs-Stille für wartende Geräte (T21) und —
+bei einem `disabled`-Gerät — das Aufheben der Sperre (LR-3); AT-W7-27. **Dateigrößen-Grenze
 bleibt verbindlich** (AT-W7-…): überschreitet der Knopf die Grenze der Zeile,
 wandert die Bestätigung in das bestehende Fragen-Modul, nicht in eine neue
 Abstraktion.
@@ -377,7 +476,12 @@ existiert.
 **CLI (`device unassign`)** — gleiche Regeln, gleiche Verweigerungen, wie
 `device lock`/`device unlock`: RustDesk-ID + `--uuid`-Anfang; Mehrdeutigkeit
 (LR-7) verweigert mit der Zahl der Treffer. Rendern wie `device_assign`
-(`main.ts:185` Muster), Bezeichnung „Zuordnung zurückgenommen".
+(`main.ts:185` Muster), Bezeichnung „Zuordnung zurückgenommen". **Die CLI
+kennt keine frische Bestätigung:** `requireFresh` ist ein Weg der Konsole;
+der CLI-Akteur steht wie bei `device lock` als freitextlicher `--by`-Name
+(bzw. Betriebssystem-Kenner des CLI-Laufs) im Eintrag — dieselbe
+as-built-Grenze des Notfallwegs, kein neues Privileg dieser Welle. Die
+AT-Reihe zur Oberfläche nennt diese Grenze (AT-W7-20).
 
 ### 4.8 Ablauf
 
@@ -396,20 +500,31 @@ Akteur          Zeile/Kette                         Antwort
 
 ### 4.9 Grenzen, Teilfehler und die eine offene Entscheidung (E7)
 
-- **E7 (neu, offener Punkt):** Zwischen Wächter (Schritt 4) und Zeilen-Update
-  (Schritt 6) kann eine **bereits laufende** Sitzungsmeldung ihren Anhang
-  vollziehen: ihr Lesen der Gerätezeile lag vor dem Update, ihr Anhang nach
-  dem Rücknahme-Eintrag. Ergebnis: die Verbindungs-Meldung — und, falls in
-  demselben Fenster eine Übertragung läuft, auch ihre Datei-/Alarm-Meldungen
-  — steht eines Geräts, dessen Zeile nun keinen Mandanten trägt; die
-  Ansicht zeigt diese Sitzung ohne Mandanten-Namen. **Bewusst akzeptiert**
-  mit Begründung: Das Fenster umfasst nur die Meldungen, die in diesem
-  Moment in der Luft sind (in der Regel eine Verbindung), beide Einträge
-  stehen mit fortlaufender Nummer in der Kette (Rücknahme und Sitzung sind
-  in ihrer Reihenfolge rekonstruierbar), und die Alternativen (Ledger-Sperre
-  um die Rücknahme oder Sitzungs-Snapshot) sind Haken-ware (B4) bzw. ein
-  Eingriff in den Kern. Der Eigentümer kann E7 später mit B4 zusammen
-  entscheiden.
+- **E7 (offener Punkt, vollständig benannt):** Zwischen Wächter (Schritt 4)
+  und Zeilen-Update (Schritt 6) kann eine **bereits laufende** Sitzungsmeldung
+  ihren Anhang vollziehen: ihr Lesen der Gerätezeile lag vor dem Update, ihr
+  Anhang nach dem Rücknahme-Eintrag. Die Folgenliste ist vollständig:
+  **(1)** die Verbindungs-Meldung — und, falls in demselben Fenster eine
+  Übertragung läuft, auch ihre Datei-/Alarm-Meldungen — steht eines Geräts,
+  dessen Zeile nun keinen Mandanten trägt; die Ansicht zeigt sie ohne
+  Mandanten-Namen. **(2)** Ordnet der Betreiber das Gerät danach einem
+  **neuen** Mandanten zu (der übliche Weg nach einer Fehlzuordnung), löst die
+  Ansicht den Mandanten zur **Lesenzeit** über die Gerätezeile auf
+  (`sessions.ts`-Join): die alte Sitzung erscheint unter dem Namen des
+  **neuen** Mandanten — Fehlzuschreibung in der Ansicht, nicht nur eine
+  fehlende Angabe. **(3)** Der in der Luft gelandete Verbindungs-Eintrag
+  blockiert alle künftigen Rücknahmen (Wächter), obwohl der Betreiber in der
+  Ansicht „keine Sitzung" sieht — gerade der LR-1-Regelfall (zuordnen,
+  ausprobieren, zurücknehmen) öffnet dieses Fenster häufig. **Bewusst
+  akzeptiert** mit Begründung: Das Fenster umfasst nur die Meldungen, die in
+  diesem Moment in der Luft sind (in der Regel eine Verbindung), beide
+  Einträge stehen mit fortlaufender Nummer in der Kette (Rücknahme und
+  Sitzung sind in ihrer Reihenfolge rekonstruierbar), der Dialog warnt vor
+  dem Fenster (§4.7), und die Alternativen (Ledger-Sperre um die Rücknahme
+  oder Sitzungs-Snapshot) sind Haken-ware (B4) bzw. ein Eingriff in den
+  Kern. Der Eigentümer kann E7 später mit B4 zusammen entscheiden; die
+  AT-Sequenz AT-W7-26 (Rücknahme → Wiederzuordnung → Ansicht) hält die drei
+  Folgen sichtbar.
 - **Die Rücknahme ist selbst umkehrbar** (erneut zuordnen), aber **nicht
   „rückgängig" im Sinne eines Widerrufs**: beide Vorgänge stehen als eigene
   Einträge in der Kette; es gibt kein „Löschen" eines Eintrags.
@@ -424,11 +539,17 @@ Vollständige, falsifizierbare Liste in `docs/ACCEPTANCE_TESTS.md`, Teil II
 | Gruppe | Tests | Zweck (Kurzform) |
 | --- | --- | --- |
 | Regel & API | AT-W7-1..8 | Rollen (Observer/Auditor 403, Techniker mit Step-Up), 400/404, Zustands-Verweigerung (`pending`), LR-3 (aus `disabled` → `pending`), Antwortvertrag |
-| Kettenwächter | AT-W7-9..11 | Rücknahme mit Verbindungs-Eintrag verweigert (Falsifikation §4.2), Gerät **ohne** Verbindungs-Eintrag geht durch — auch mit Datei-/Alarm- und Adresswechsel-Einträgen (Gegen-AT gegen den zu weiten Wächter), Verweigerung schreibt **keinen** Eintrag |
+| Kettenwächter | AT-W7-9..11 | Rücknahme mit Verbindungs-Eintrag verweigert (Falsifikation §4.2), Gerät **ohne** Verbindungs-Eintrag geht durch — auch mit Datei-/Alarm- und Adresswechsel-Einträgen (Gegen-AT gegen den zu weiten Wächter) und mit einem **action-losen** Verbindungs-Eintrag (Gegen-AT gegen das zu klauselarme Prädikat: er blockiert nicht, obwohl er in der Kette steht, weil die Ansicht ihn nie liest — B7-01), Verweigerung schreibt **keinen** Eintrag |
 | Kette & Wirksamkeit | AT-W7-12..15 | Nutzlast-Form, Typ-Liste (`ledger_action_type` selbst gepflegt), Wirksamkeitszeile in Audit-Liste **und** Export, Bezeichnung „Zuordnung zurückgenommen" |
 | Wettläufe | AT-W7-16..18 | 409 mit Nummer bei gleichzeitiger Zuordnung, bei Sperre, bei zweiter Rücknahme |
-| Oberfläche | AT-W7-19..22 | Zeilenknopf + Rückfrage + Ergebnis, Detailseite zeigt Eintrag und bleibt lesend, CLI-Parität inkl. LR-7, Viewports 1440/1280/390 mit `assertCleanLayout` |
+| Oberfläche | AT-W7-19..22 | Zeilenknopf + Rückfrage + Ergebnis **mit beiden Offenlegungen** (Sperre bei `disabled`, Überwachungs-Stille, B7-03), Detailseite zeigt Eintrag und bleibt lesend, CLI-Parität inkl. LR-7, Viewports 1440/1280/390 mit `assertCleanLayout` |
 | Gates | AT-W7-23..25 | tsc/eslint/Unit/DB/Build/Zero-Leak, Diff-Scope (nur die benannten Dateien), Dateigrößen (Zeile ≤ 220, Panel ≤ 290 unverändert) |
+| E7-Sequenz | AT-W7-26 | Rücknahme mit in-flight Verbindungs-Meldung → Wiederzuordnung an einen neuen Mandanten → `/sitzungen` zeigt die verwaiste Sitzung unter dem neuen Mandanten (Fehlzuschreibung), erneute Rücknahme vom Wächter verweigert — die drei Folgen aus §4.9 als belegte Sequenz; Falsifikation: eine der Folgen tritt unerwartet nicht ein |
+| Dialog-Offenlegung | AT-W7-27 | Rückfrage bei `disabled`-Gerät nennt das Aufheben der Sperre und die Überwachungs-Stille; bei `active` nur die Stille; Falsifikation: Dialog schweigt zur Sperre |
+| Wächter-Mess-Gate | AT-W7-28 | Rücknahme eines Geräts **ohne** Verbindungs-Eintrag in einer Kette mit 100k/1M Einträgen und realistischem Verbindungsanteil; Grenze je Datenträgerklasse ausgewiesen wie `docs/proof/wave-6/` (Muster `wave6-perf.db.test.ts`); Falsifikation: Wächter-Suche über der Grenze |
+| Mandant fehlt | AT-W7-29 | Gerät zeigt auf eine fehlende Mandanten-Zeile (nur durch Hand-Eingriff, LR-10): Verweigerung mit 404-artigem Grund, kein Serverfehler; Falsifikation: Absturz statt klarem Satz |
+| Step-Up-Frische | AT-W7-30 | Rücknahme über die Konsole mit Bestätigung älter als fünf Minuten wird abgewiesen (`requireFresh`, Norm SPEC_WALL §4 — wie Zuordnung); Falsifikation: veraltete Bestätigung wird angenommen |
+| Tripel-Stabilität | AT-W7-31 | Ein Tripel-Feld einer Gerätezeile ändert sich (nur durch Hand-Eingriff): Ansicht **und** Wächter verlieren dieselben historischen Zeilen gemeinsam — die benannte gemeinsame Abhängigkeit (§4.2) als Gegenprobe; Falsifikation: Ansicht zeigt die Zeilen weiter oder der Wächter verweigert weiter, während das andere aufgibt |
 
 Jeder Test nennt seine Falsifikationsbedingung (Pflicht wie in Teil I).
 
@@ -446,9 +567,10 @@ Vertrag: Wave-6-Blueprint §4.1. **Schnitt zu Wave 7:** Der Leser der
 Ereignisse findet alles über das Tripel — die Adresswechsel-Einträge (E6)
 und die Heartbeat-Frische der Gerätezeile. Die Rücknahme ändert nichts an
 dieser Quelle; sie **entfernt** ein Gerät aus dem Zustand, in dem B1
-Alarme schicken würde (`pending`-Geräte sind keine Wartungsobjekte mehr).
-Reihenfolge nach dem Kern: B1 ist die nächstgrößte Wettbewerbs-Lücke (§3.1,
-Action1/Atera-Alarmierung).
+Alarme schicken würde (`pending`-Geräte sind keine Wartungsobjekte mehr). Der
+Rücknahme-Eintrag steht in derselben Kette — B1 kann ihn später als
+Ereignis lesen, ohne eine neue Quelle. Reihenfolge nach dem Kern: B1 ist die
+nächstgrößte Wettbewerbs-Lücke (§3.1, Action1/Atera-Alarmierung).
 
 ### 5.2 B2 — Selbstbedienung für die eigene Person (Passkeys/Sitzungen)
 
@@ -477,7 +599,10 @@ deshalb zuerst einen **Snapshot des Mandanten im Sitzungseintrag**:
   `device_state` setzt).
 - Die Ansicht (`verbindung`) bevorzugt den Snapshot und fällt sonst auf die
   Gerätezeile zurück (alte Einträge bleiben korrekt, solange die Invariante
-  hielt — und sie hielt: Rücknahme war mit Sitzungen verweigert).
+  hielt — sie hielt **mit der einen benannten Ausnahme** des E7-Fensters
+  (§4.9); dessen in der Luft gelandete Einträge sind snapshot-frei und werden
+  vom künftigen Wächter „ist jeder Verbindungs-Eintrag mit Snapshot versehen?"
+  genau wie jede historische Lücke getroffen).
 - Erst mit Snapshot-bedeckter Historie wird die Rücknahme auch für Geräte
   **mit** Verbindungs-Nachweisen zulässig (der Wächter prüft dann „ist jeder
   Verbindungs-Eintrag mit Snapshot versehen?" statt „gibt es keinen").
@@ -497,6 +622,12 @@ die Liste der gedrosselten Aktionen, sobald B5 gebaut wird.
 
 ### 5.6 Was Wave 7 für die Haken bewusst **nicht** tut
 
+Benannt, aber nicht gebaut: **B6 — Offboarding/Decommissioning** (die
+Arbeitsfälle W16–W18: ausmustern, gestohlen, Vertragsende — mit Historie
+oder als Sammel-Rücknahme). Sein Vertrag folgt mit B4, weil beide dieselbe
+Snapshot-Frage stellen; das unassign-Ereignis liegt für ihn als
+Kettenquelle bereit (§5.1).
+
 Keine SMTP-/Webhook-Anbindung, kein Nutzerselbstbedienungs-UI, kein
 Geplanner-Job, kein Ansichts-Migration, kein Ratenlimit — und **kein**
 Schema-Zug: Der Kern von Wave 7 kommt ohne Migration aus (die
@@ -508,18 +639,30 @@ ihr Bau ist eigene Welle mit eigenen Mess- und Abnahme-Gates.
 ## 6. RBAC (Schnitt dieser Welle)
 
 Rücknahme erbt exakt die Zuordnungs-Rechte: **Eigentümer, Admin, Techniker**
-mit Step-Up (`requireFresh`), Observer und Auditor → 403. Kein neuer
-Permission-Key, keine neue Rolle. Die Haken tragen ihre Rechte-Matrizen in
-ihren eigenen Verträgen (B1 konfigurieren: Eigentümer/Admin; B2: jede Person
-auf sich selbst; B3: Eigentümer/Admin/Auditor lesen, System schreibt).
+mit Step-Up (`requireFresh`) auf allen Konsolen-Wegen, Observer und Auditor
+→ 403. **Der CLI-Weg ist die benannte Ausnahme ohne frische Bestätigung**
+(§4.7) — dieselbe as-built-Grenze des Notfallwegs wie `device lock`; der
+Eintrag nennt den Akteur trotzdem eindeutig (`--by`-Name bzw.
+Betriebssystem-Kenner). Kein neuer
+Permission-Key, keine neue Rolle. Die Symmetrie ist begründete Entscheidung:
+Wer eine Bindung schaffen darf, darf sie auch lösen; die wirksamere Gefahr
+(Rücknahme als stille Überwachungs-Abschaltung, T21) wird durch Sichtbarkeit
+bekämpft (Ketteneintrag mit Akteur, sichtbarer wartender Zustand,
+Dialog-Warnung §4.7) und durch das geplante Rate-Budget (B5), nicht durch
+eine neue Rolle. Eine Trennung (Techniker zuordnen, zurücknehmen nur
+Eigentümer/Admin) bliebe möglich, braucht aber einen eigenen Permission-Key —
+Eigentümer-Entscheid, heute ohne Befund. Die Haken tragen ihre Rechte-Matrizen
+in ihren eigenen Verträgen (B1 konfigurieren: Eigentümer/Admin; B2: jede
+Person auf sich selbst; B3: Eigentümer/Admin/Auditor lesen, System schreibt).
 
 ## 7. Threat-Model (neu durch Wave 7)
 
 | Nr. | Risiko | Behandlung |
 | --- | --- | --- |
-| T19 | Rücknahme als Geschichts-Täuschung („ Gerät nie beim Mandanten gewesen") | Der Wächter (§4.2) verweigert jede Rücknahme mit Verbindungsnachweisen; die Rücknahme selbst steht als ADMIN-Eintrag mit Akteur in der Kette — Täuschung müsste die Kette fälschen, was das Kernmodell (Anker, Hash-Verbund) erkennt |
-| T20 | Wettlauf Rücknahme ↔ in-flight Sitzung (LR-5/E7) | akzeptiertes Ein-Request-Fenster; Reihenfolge aus den Eintragsnummern rekonstruierbar; echte Lösung ist B4 |
-| T13 | Missbrauch ohne Ratenlimit (aus dem Wave-6-Modell, E3) | unverändert offen; B5 |
+| T19 | Rücknahme als Geschichts-Täuschung („Gerät nie beim Mandanten gewesen") | Der Wächter (§4.2) verweigert jede Rücknahme mit Verbindungs-Nachweisen, die die Ansicht liest; die Rücknahme selbst steht als ADMIN-Eintrag mit Akteur in der Kette — Täuschung müsste die Kette fälschen, was das Kernmodell (Anker, Hash-Verbund) erkennt. **Grenze:** Täuschung über die **Ansicht** gelingt nur im E7-Fenster (§4.9) und nur bis B4 |
+| T20 | Wettlauf Rücknahme ↔ in-flight Sitzung (LR-5/E7) | vollständig benanntes Ein-Request-Fenster mit drei Folgen (§4.9, AT-W7-26); Reihenfolge aus den Eintragsnummern rekonstruierbar; echte Lösung ist B4 |
+| T21 | Rücknahme als stille Überwachungs-Abschaltung: ein wartendes Gerät meldet keine Sitzungsnachweise mehr (`endpoints.ts`: nur `active` hängt an), während der Client weiterläuft | Dialog-Warnung (§4.7), Ketteneintrag mit Akteur, sichtbarer wartender Zustand in der Liste; Erkennung wiederholter Versuche: Rate-Budget B5. Verweigerungen **vor** dem Anhang hinterlassen wie bei allen Einzelwegen keine dauerhafte Spur (§4.4) |
+| T13 | Missbrauch ohne Ratenlimit (aus dem Wave-7-Frühmodell bzw. Wave-6 E3) | unverändert offen; B5 |
 
 ## 8. Zero-Leak-Vertrag
 
@@ -534,15 +677,18 @@ Abschlussbedingung der Umsetzung. Dokumente auf Deutsch, Commits auf Englisch
 
 | Stufe | Dateien (relativ zu `console/`) | Inhalt | Nachweis |
 | --- | --- | --- | --- |
-| 1 | `src/features/devices/unassignRule.ts` (neu), `src/features/admin/devices.ts` | reine Regel `unassignVerdict(device)`; `unassignDeviceTenant` mit Wächter, Anhang, bedingtem Update. Wenn `devices.ts` dadurch über 300 Zeilen wächst: die Batch-Fluss-Einheit bleibt in `deviceBatch.ts`, und der einzig neue Dienst folgt der bestehenden Datei­größen-Regel — aufteilen nach Feature, nicht nach Typ | Unit AT-W7-1..8, DB AT-W7-9..18 |
+| 1 | `src/features/devices/unassignRule.ts` (neu), `src/features/admin/devices.ts` | reine Regel `unassignVerdict(device)` **und der Wächter als eigene reine Prädikat-Einheit** (eine SQL-Stelle, klauselgleich zur Sicht §4.2, von B4 später ersetzbar); `unassignDeviceTenant` mit Wächter, Anhang, bedingtem Update. Wenn `devices.ts` dadurch über 300 Zeilen wächst: die Batch-Fluss-Einheit bleibt in `deviceBatch.ts`, und der einzig neue Dienst folgt der bestehenden Dateigrößen-Regel — aufteilen nach Feature, nicht nach Typ | Unit AT-W7-1..8 (`unassignRule.test.ts`), DB AT-W7-9..18 + 26 + 29 (`unassign.db.test.ts`) |
 | 2 | `src/app/api/admin/devices/route.ts` | Aktion `unassign` (§4.3) | DB/E2E |
 | 3 | `src/features/audit/service.ts`, `src/app/audit/auditLabels.ts` (+ Export-Labels) | Wirksamkeits-Typen ergänzen, Bezeichnung (§4.6) | DB AT-W7-12..15 |
 | 4 | `src/app/geraete/devices-row.tsx`, Panel-Verdrahtung, `src/cli/main.ts` | Knopf + Rückfrage + Ergebnis, CLI `device unassign` (§4.7) | E2E AT-W7-19..22 |
 | 5 | `console/e2e/16-geraete-unassign.spec.ts`, Proof-Ordner `docs/qa_visual_proof/wave7_geraete_unassign/` | E2E + visuelle Abnahme, Viewports | E2E |
-| 6 | Gates | tsc, eslint, Unit, DB, E2E, Build, Zero-Leak, Diff-Scope | Protokoll in `docs/proof/wave-7/` |
+| 6 | Gates | tsc, eslint, Unit, DB, E2E, Build, Zero-Leak, Diff-Scope, **Wächter-Mess-Gate (AT-W7-28, je Datenträgerklasse ausgewiesen)** | Protokoll in `docs/proof/wave-7/` |
 
-**Keine Migration**, keine Änderung an `assignRule`, `assignEffect`, dem
-Batch-Fluss, den Geräteschnittstellen oder der Sitzungsansicht.
+**Keine Migration**, keine Änderung an `assignRule`, dem Batch-Fluss, den
+Geräteschnittstellen oder der Sitzungsansicht; **eine einzige Ausnahme im
+Leser**: der typspezifische Wirksamkeits-Zweig in `attachAssignEffects`
+(§4.6) — der Zuordnungs-Zweig bleibt byte-gleich (Nachweis AT-W7-12..15:
+Wirksamkeitszeilen des Zuordnungs-Wegs unverändert).
 
 ## 10. Plan-Reflexion (4 Linsen)
 
@@ -588,7 +734,10 @@ Muster, das die Konsole seit Wave 5 für jede Änderung benutzt; er führt
 - **Fern (Betrieb/Käufer):** Der Käufer-Vergleich (§3) schließt die
   sichtbarste Funktionslücke zu Pro-Produkten; die Nachweis-Versprechen der
   Verkaufsseite („jede Änderung steht in der Kette") bleiben nach der Welle
-  wörtlich wahr — auch für die Rücknahme.
+  wörtlich wahr — auch für die Rücknahme; die eine benannte Ausnahme des
+  E7-Fensters (§4.9) schmälert sie nicht, weil beide beteiligten Einträge
+  in der Kette stehen und ihre Reihenfolge aus den Eintragsnummern
+  rekonstruierbar bleibt.
 
 ### 10.4 Advocatus Diaboli
 
@@ -625,11 +774,38 @@ Geändert durch die Gegenprüfung (kalibrierte Snap-Gates, Protokoll im
 Abnahme-Dokument, F-8/F-9): Der Wächter lautete zunächst „irgendein
 `SESSION`-Eintrag" — die Attacke zeigte, dass Adresswechsel-Einträge (art
 `SESSION`, Typ `heartbeat`) jedes Gerät mit Adresshistorie dauerhaft von der
-Rücknahme ausgesperrt hätten; das Prädikat ist jetzt exakt das der
-Sitzungsansicht (`art = 'SESSION' AND type = 'connection'`, §4.2), mit
-Gegen-AT gegen die zu weite Fassung. Ebenfalls geschärft: E7 nennt jetzt die
-in der Luft befindlichen Meldungen (Verbindung, ggf. Datei/Alarm) statt
-„genau eines Eintrags".
+Rücknahme ausgesperrt hätten; das Prädikat ist jetzt der Sitzungsansicht
+klauselgleich (`art = 'SESSION' AND type = 'connection'` **plus** die beiden
+Sicht-Klauseln `action IN ('new','close')` und `conn_id IS NOT NULL`, §4.2),
+mit Gegen-ATs gegen die zu weite Fassung **und** gegen die klauselarme
+Fassung. Ebenfalls geschärft: E7 nennt jetzt die in der Luft befindlichen
+Meldungen (Verbindung, ggf. Datei/Alarm) statt „genau eines Eintrags".
+
+Geändert durch die Stage-2-Gegenprüfung (`docs/wave-7-egm-veto.md`,
+Fremdfamilie subq-savant + Snap-Gates + manueller Code-Audit, B7-01 bis
+B7-13): Wächter-Prädikat klauselgleich zur Sicht gespiegelt und als
+austauschbare Einheit festgelegt (B7-01, B7-11), E7-Folgenliste vollständig
+mit Wiederzuordnungs-Fehlzuschreibung und dauerhafter Wächter-Blockade
+(B7-02), Dialog-Offenlegungen für Sperre und Überwachungs-Stille (B7-03),
+Wächter-Mess-Gate an 100k/1M gekoppelt (B7-04), Verweigerungs-Begründung
+korrigiert — Verweigerungen vor dem Anhang hinterlassen auf allen
+Einzelwegen keine dauerhafte Spur (B7-05), Arbeitsfälle W16–W18 und LR-10
+ergänzt (B7-06, B7-12), Threat T21 benannt (B7-08), RBAC-Symmetrie begründet
+(B7-09), Testdateien im Diff-Scope (B7-10), Benchmark-Nachher-Qualifikation
+„teilweise" (B7-07), SPEC_WALL-Schnitt-Absatz präzisiert (B7-13).
+
+Geändert durch den kontextblinden Reviewer (Runde 5, leerer Kontext, 19
+Befunde, nach Falsifikation am Code integriert; Protokoll §7 des
+Abnahme-Dokuments): Residual-Blocker behoben — die absoluten
+Invarianten-Formulierungen in §5.4/§10.3 nennen jetzt die E7-Ausnahme (R-01);
+Wirksamkeits-Leser als typspezifischer Zweig vertraglich gestellt und §9
+korrigiert (R-05); CLI-Step-Up-Grenze als benannte as-built-Ausnahme in
+§4.7/§6 (R-02); Tripel-Stabilität als benannte Invariante mit Gegenprobe
+AT-W7-31 (R-12); Step-Up-Frische AT-W7-30; Nutzlast-Form-Abweichung (R-11),
+Akteur-Feldliste mit DSGVO-Position (R-16), Knopf-/Fokus-Verhalten (R-10),
+LR-6-Satz (R-17), Namenskonvention (R-19), B6 als benannter Haken (R-15);
+„bereits zurückgenommen"-Antwort bewusst abgelehnt (reine Regel sieht nur
+die Zeile, nicht die Geschichte).
 
 ## 11. Nicht-Ziele und Handover
 
@@ -649,3 +825,5 @@ in der Luft befindlichen Meldungen (Verbindung, ggf. Datei/Alarm) statt
 | --- | --- |
 | Stage 1 (2026-12-10) | Erster Entwurf: Landkarte W1–W15, LR-1..9, Benchmark-Refresh, Kern §4 (Wächter-Invariante), Haken B1–B5, E7, Reflexion |
 | Stage 1 + Gegenprüfung (2026-12-10) | Wächter-Prädikat auf die Menge der Sitzungsansicht eng geführt (F-8: Adresswechsel-Einträge hätten sonst dauerhaft ausgesperrt), Gegen-AT gegen den zu weiten Wächter ergänzt, E7-Fensterformulierung präzisiert (F-9) |
+| Stage 2 (2026-12-10) | Cross-Family-EGM (Fremdfamilie subq-savant, 2 Teilrunden; Snap-Gates 5/5; manueller Code-Audit; Protokoll `docs/wave-7-egm-veto.md`, B7-01 bis B7-13): Wächter-Prädikat klauselgleich zur Sicht gespiegelt und als austauschbare Einheit, E7-Folgenliste vollständig (Wiederzuordnungs-Fehlzuschreibung, dauerhafte Wächter-Blockade), Dialog-Offenlegungen, Wächter-Mess-Gate AT-W7-28, Verweigerungs-Begründung korrigiert, W16–W18/LR-10/T21, RBAC-Begründung, Benchmark-Nachher „teilweise“ |
+| Stage 2b (2026-12-10) | Kontextblinder Reviewer (Runde 5, leerer Kontext, 19 Befunde, nach Falsifikation am Code integriert; Protokoll §7 des Abnahme-Dokuments): E7-Qualifikation der Invarianten in §5.4/§10.3, Wirksamkeits-Zweig mit §9-Korrektur, CLI-Step-Up-Ausnahme (§4.7/§6), Tripel-Stabilität AT-W7-31, Step-Up-Frische AT-W7-30, Nutzlast-Form-Abweichung, Akteur-Felder/DSGVO, LR-6-Satz, Namenskonvention, B6-Haken; „bereits zurückgenommen“-Antwort bewusst abgelehnt |
