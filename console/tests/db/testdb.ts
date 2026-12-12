@@ -12,7 +12,7 @@ export const PORT = 54329;
 const DATABASE = 'wartung_test';
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
-export type TestDb = { ownerUrl: string; appUrl: string; stop(): Promise<void> };
+export type TestDb = { ownerUrl: string; appUrl: string; checkpoint(): Promise<void>; stop(): Promise<void> };
 
 // A new value for every run; hex is safe in a connection URL and in SQL.
 const throwawayPassword = () => randomBytes(16).toString('hex');
@@ -135,7 +135,16 @@ export async function startTestDb(): Promise<TestDb> {
     const ownerUrl = connectionUrl('wartung_owner', ownerPassword);
     await applyMigrations(ownerUrl, secrets);
     await superuser.end();
-    return { ownerUrl, appUrl: connectionUrl('wartung_app', appPassword), stop };
+    const checkpoint = async () => {
+      const admin = new Client({ ...superuserSettings, database: DATABASE });
+      await admin.connect();
+      try {
+        await admin.query('CHECKPOINT');
+      } finally {
+        await admin.end();
+      }
+    };
+    return { ownerUrl, appUrl: connectionUrl('wartung_app', appPassword), checkpoint, stop };
   } catch (error) {
     await superuser.end().catch(() => undefined);
     await stop();

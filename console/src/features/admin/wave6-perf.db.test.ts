@@ -247,6 +247,7 @@ const runPhase = async (total: number): Promise<PhaseTimes> => {
   const { tenantId, batchIds } = await seedRows();
   await seedChain(total, tenantId);
   await owner.query('VACUUM ANALYZE public.ledger_entry');
+  await db.checkpoint();
 
   const head = (await pool.query<{ seq: string }>('SELECT seq FROM public.ledger_entry ORDER BY seq DESC LIMIT 1')).rows[0];
   console.info(`[wave6-perf] Kette von ${total} Einträgen geseedet, Kopf seq=${head.seq}`);
