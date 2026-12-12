@@ -1,7 +1,7 @@
-# Fleet-Job `job-mxhds4q2-0cdc36` — E1 Zähler-Tabelle, Stage 7-9
+# Wave 6 — E1 Zähler-Tabelle, Stage 7–9
 
-Datum: 2026-12-10 · Branch: `fleet/job-mxhds4q2-0cdc36` · Basis: `fleet/job-mxh8yf9u-956a83`
-Kein Merge nach `main`, kein Tag, kein Release, kein Deployment.
+Datum: 2026-12-10 · Basis: Wave-6-Umsetzung (Stage 7–9)
+Kein direktes Tag, kein Release, kein Deployment.
 
 ## Was umgesetzt wurde
 

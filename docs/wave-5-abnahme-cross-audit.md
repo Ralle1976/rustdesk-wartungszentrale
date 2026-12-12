@@ -1,7 +1,6 @@
 # Wave-5-Abnahme, Cross-Audit und Backtrack-Prüfung (Stage 4)
 
-Fleet-Job `job-mxgquljn-6c16ac`, Branch `fleet/job-mxgquljn-6c16ac`, Stand
-2026-12-10. Geprüfter Stand: `b071064` (Wave 5 aus `fleet/job-mxgojlsz-159042`,
+Stand: 2026-12-10. Geprüfter Stand: `b071064` (Wave 5,
 aufbauend auf `main` @ `8efff67`) plus die Nachbesserung dieser Abnahme.
 
 ## 1. Was geprüft wurde
@@ -13,8 +12,8 @@ aufbauend auf `main` @ `8efff67`) plus die Nachbesserung dieser Abnahme.
   390×844); die Bilder wurden mit `read_file` angesehen.
 - Unabhängige Nachmessung der View `verbindung` (`EXPLAIN ANALYZE, BUFFERS`,
   50 000 Meldungen) statt Übernahme der Handover-Zahlen.
-- Adversariales Cross-Family-Gegen-Audit über `subq-savant-1.4` (11 Dateien)
-  und kalibrierte Gates über `subq-snap-latest`.
+- Adversariales Cross-Family-Gegen-Audit über ein Langkontext-Prüfmodell (11 Dateien)
+  und kalibrierte Plausibilitäts-Gates.
 - Defensiver Self-Pentest Tier 1–3 (eigene lokale/Test-Ziele, keine fremden
   Hosts).
 - Zero-Leak-Gate über den Arbeitsbaum (`scripts/zero-leak-check.mjs`).
@@ -84,9 +83,8 @@ den Plan.
 
 ## 5. Cross-Family-Gegen-Audit (Modell B ≠ A)
 
-**Werkzeug:** `mcp__subq__subq_analyze_paths` (`subq-savant-1.4`,
-`reasoningEffort: minimal`, `maxTokens: 16384`), 11 Dateien, rund 21 000
-Prompt-Tokens, 84,7 s. Ergänzend `mcp__subq__subq_snap` als kalibrierte Gates.
+**Werkzeug:** Sekundäres Langkontext-Prüfmodell, 11 Dateien, rund 21 000
+Prompt-Tokens, 84,7 s. Ergänzend kalibrierte Plausibilitäts-Gates.
 
 | Befund | Schwere | Einordnung |
 | --- | --- | --- |
@@ -99,7 +97,7 @@ Prompt-Tokens, 84,7 s. Ergänzend `mcp__subq__subq_snap` als kalibrierte Gates.
 | Recovery-Codes nach dem Commit außerhalb der Sperre | minor | **kein Befund für heute** — der Eigentümer ist von Sperre und Reset ausgenommen (`admin.ts`, `userState.ts`); als Notiz für einen künftigen Owner-Lock-Pfad festgehalten. |
 | Doppelte UUID-Prüfung (`looksLikeUuid` / `UUID_RE`) | nit | **vorbestehend** — im Wave-5-Diff unverändert; kein Eingriff in dieser Welle. |
 
-**Snap-Gates:** Authz-Lücke 0,02 (nein), Migration additiv/risikofrei 0,999
+**Kalibrierungs-Gates:** Authz-Lücke 0,02 (nein), Migration additiv/risikofrei 0,999
 (ja), AI-Slop 0,039 (nein), Ehrlichkeit der Doku/Tests: Klasse „9–10, jede
 Behauptung belegt" mit 0,81 Wahrscheinlichkeit.
 
@@ -173,7 +171,7 @@ ungefilterte Verbindungsseite ~440 ms in der Doku). Kein Veto-Grund gefunden.
 - **Kein AI-Slop:** Der Diff ist klein und folgt dem Projektstil; keine neuen
   Wrapper, Fabriken oder Abstraktionen. Der `users-row.tsx`-Split verschiebt
   bestehenden Code 1:1 (150 Zeilen, gleiche Props, gleiche `canEdit`-Regel).
-  Snap-Gate 0,039; das SubQ-Nit (doppelte UUID-Prüfung) ist vorbestehend.
+  Kalibrierungs-Gate 0,039; das Nit (doppelte UUID-Prüfung) ist vorbestehend.
 - **Keine verrannte Architektur:** Die Welle nutzt die vorhandene
   Personensperre, die vorhandene Kette und **einen** additiven partiellen
   Index; keine neue Abhängigkeit, keine Sicht-Änderung, kein neues Feld.
@@ -186,8 +184,8 @@ ungefilterte Verbindungsseite ~440 ms in der Doku). Kein Veto-Grund gefunden.
 
 - Kein Deploy, kein Tag, kein Merge nach `main`, kein Publish.
 - `v1.0.1`/`v1.0.2` Tag & Release und Upstream-Patch #17131 bleiben
-  `waiting_go` — unverändert.
-- Der Branch `fleet/job-mxgquljn-6c16ac` enthält den geprüften Stand; die
+  `freigabepflichtig` — unverändert.
+- Dieser Abnahmestand enthält den geprüften Stand; die
   Übergabe an `main` bleibt eine eigene, freigabepflichtige Aktion.
 
 ## 10. Urteil

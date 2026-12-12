@@ -102,4 +102,4 @@ Nicht geprüft:
 - die Neuinstallation auf einem frischen Windows-PC mit diesem Skript (einzelne Schritte dafür sind von Hand durchgelaufen),
 - die Bestätigung am Arbeitsplatz in einer echten Sitzung,
 - die Einstellungen am RustDesk-Dienst mit der Fassung seit dem 2026-11-29 (der Trockenlauf prüft den Ablauf, nicht die Schritte am Gerät),
-- der Live-Test der Linux-Skripte auf Tangos Linux-PC steht noch aus.
+- der Live-Test der Linux-Skripte auf einem physischen Linux-PC steht noch aus.

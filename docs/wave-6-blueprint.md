@@ -1,8 +1,7 @@
 # Wave 6 — Blueprint: Sammel-Freigabe, Geräte-Detailseite und Erweiterungshaken
 
-Fleet-Job `job-mxgtkeft-a9de55`, Branch `fleet/job-mxgtkeft-a9de55`,
 Basis `main` @ `6bfc3e8`, Stand 2026-12-10.
-**Stage-2-Nachschärfung** (Fleet-Job `job-mxgu0a59-4f34d9`, 2026-12-10): Nach dem
+**Stage-2-Nachschärfung** (2026-12-10): Nach dem
 blinden Gegen-Audit sind §1, §3, §4, §5, §6, §7, §8, §9, §10 und §11 überarbeitet; neu ist §12. Befunde,
 Belege und Urteil stehen in `docs/wave-6-egm-veto.md`; §12 führt jedes Veto auf die
 geänderte Stelle. Ein zweiter blinder Angriff traf die Nachschärfung selbst; seine

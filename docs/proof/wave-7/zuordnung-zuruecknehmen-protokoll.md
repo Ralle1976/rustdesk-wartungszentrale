@@ -1,6 +1,6 @@
-# Wave 7 — Job-Protokoll „Zuordnung zurücknehmen" (`job-mxhkn32g-647878`)
+# Wave 7 — Verifikationsprotokoll „Zuordnung zurücknehmen"
 
-Datum: 2026-12-10 · Branch: `fleet/job-mxhkn32g-647878` · Stützpunkt: `main` @ `38bb467`
+Datum: 2026-12-10 · Stützpunkt: `main` @ `38bb467`
 Blueprint: `docs/wave-7-blueprint.md` (verifiziert) · Abnahmeliste: `docs/ACCEPTANCE_TESTS.md` Abschnitt J
 
 ## Auftrag

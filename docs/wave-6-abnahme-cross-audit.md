@@ -1,9 +1,8 @@
 # Wave-6-Abnahme, Cross-Audit und Backtrack-Prüfung
 
-Fleet-Job `job-mxhiay6b-23f162`, Branch `fleet/job-mxhiay6b-23f162`, Stand
-2026-12-10. Geprüfter Stand: `main` @ `7270bb1` („docs: record NVMe stage-7
-verification run passing all 100k and 1M bounds“) — der Arbeitsbaum dieses
-Jobs ist mit `main` byte-identisch (`git diff main` leer), die Prüfung ist
+Stand: 2026-12-10. Geprüfter Stand: `main` @ `7270bb1` („docs: record NVMe stage-7
+verification run passing all 100k and 1M bounds“) — der geprüfte Arbeitsbaum
+ist mit `main` byte-identisch (`git diff main` leer), die Prüfung ist
 also eine unabhängige Wiederholung auf dem gemergten Stand, nicht auf einem
 Zweig davon.
 
@@ -14,18 +13,18 @@ nur in Dokumentation behoben (§7).
 ## 1. Was geprüft wurde
 
 - Vollständige Gate-Suite auf dem gemergten Stand, **unabhängig** von den
-  Läufen des Umsetzungs-Jobs (`job-mxhds4q2-0cdc36`) erneut ausgeführt.
+  Läufen des Umsetzungsprotokolls (`docs/proof/wave-6/stage-7-9-protokoll.md`) erneut ausgeführt.
 - Blueprint↔Code↔Proof-Abgleich: die Verträge aus
   `docs/wave-6-blueprint.md` (§3 Kern, §5 RBAC, §7 Zero-Leak) und die
   Entscheidungen aus `docs/wave-6-egm-veto.md` (§14) werden Stelle für Stelle
   gegen den Code und die Belegdokumente gehalten (§4).
 - Ehrlichkeitsprüfung der Messung: die rote Batch-Grenze auf
- 旋转langsamem Datenträger und der NVMe-Gegenlauf werden als das behandelt,
+  langsamem Datenträger und der NVMe-Gegenlauf werden als das behandelt,
   was das Protokoll sagt — nicht als still aufgeweichte Grenze (§5).
 - Grenzen dieser Prüfung (was **nicht** neu ausgeführt wurde und warum) in §2.
 - Doku-Drift gegen den as-built-Stand (§7).
-- Cross-Family-Gegenprüfung der neuen Dokumente über kalibrierte Snap-Gates
-  (`subq-snap-latest`), mit Nachgreifen an den unklaren Gates und Korrektur
+- Cross-Family-Gegenprüfung der neuen Dokumente über kalibrierte Plausibilitäts-Gates,
+  mit Nachgreifen an den unklaren Gates und Korrektur
   des gefundenen Vertragsschadens im Wave-7-Blueprint (§10).
 - Backtrack-Prüfung (§8), Release-Gates (§9).
 
@@ -46,7 +45,7 @@ hardwareabhängig: auf dem Datenträger dieses Knotens (rotierende/langsame
 `fsync`-Latenz, im Protokoll `docs/proof/wave-6/messung-stufe-7.md`
 hergeleitet) scheitert die 2 000-ms-Batch-Grenze strukturell, auf einem
 NVMe-Datenträger besteht derselbe unveränderte Stand alle vier Tests
-(`docs/proof/wave-6/fleet-job-mxhds4q2-0cdc36.md`, Abschnitt
+(`docs/proof/wave-6/stage-7-9-protokoll.md`, Abschnitt
 „Abschluss-Verifikation“). Der Ausschluss ist keine Aufweichung: der Beleg
 der Grenzen liegt NVMe-seitig vollständig vor; dieser Knoten kann die Grenze
 aus physikalischen Gründen nicht entscheiden, und das Messprotokoll sagt das
@@ -57,7 +56,7 @@ Hardware“).
 `main` @ `7270bb1`. Für genau diesen Stand sind die E2E-Ergebnisse im
 Abschluss-Beleg dokumentiert: **27/27 bestanden, einschließlich der neuen
 Specs `14-geraete-sammel.spec.ts` und `15-geraete-detail.spec.ts`**
-(`docs/proof/wave-6/fleet-job-mxhds4q2-0cdc36.md`, Stage 8/9). Ein erneuter
+(`docs/proof/wave-6/stage-7-9-protokoll.md`, Stage 8/9). Ein erneuter
 Lauf auf identischem Baum kann kein neues Erkenntnis­objekt prüfen; die
 Suiten, die auf diesem Knoten neu und unabhängig gelaufen sind, sind alle
 oben in der Tabelle. Das wird hier ausdrücklich als Abdeckungslücke dieser
@@ -90,7 +89,7 @@ Zeilenzahlen sind die zum Prüfzeitpunkt gültigen.
 | Dateigrößen (AT-W6-20: Panel ≤ 290, Zeile ≤ 220, Batch-Leiste ≤ 160) | 288 / 194 / 133 Zeilen | erfüllt |
 | Rollen und Step-Up wie Einzelweg (§5 RBAC) | dieselben `requireFresh`-Pfade im Batch-Weg; E2E-Specs 14/15 bestanden | erfüllt |
 | Visual-Proof-Ordner und Viewports (§8) | `docs/qa_visual_proof/wave6_geraete_sammel/`, `docs/qa_visual_proof/wave6_geraete_detail/` (1440/1280/390 + Fold) | erfüllt |
-| Messprotokoll mit Zerlegung und NVMe-Gegenlauf (AT-W6-22/34) | `docs/proof/wave-6/messung-stufe-7.md`, `docs/proof/wave-6/fleet-job-mxhds4q2-0cdc36.md` | erfüllt |
+| Messprotokoll mit Zerlegung und NVMe-Gegenlauf (AT-W6-22/34) | `docs/proof/wave-6/messung-stufe-7.md`, `docs/proof/wave-6/stage-7-9-protokoll.md` | erfüllt |
 | „Nicht angefasst“-Liste (§9): `package.json`, `scripts/`, Sicht `verbindung`, Export-Routen, Rollenregeln | Diff `ab88560..7270bb1` berührt keine dieser Dateien außer den im Plan genannten | erfüllt |
 
 Kein Mechanismus des Kerns ist im Code anders als im Blueprint vereinbart;
@@ -142,7 +141,7 @@ Blueprint als vereinbarte Grenze vertraglich festgehalten.
 - **Kein AI-Slop im geprüften Stand:** Der Wave-6-Diff folgt dem Projektstil;
   die beiden neuen Regeleinheiten sind 16 bzw. 13 Zeilen, der Split der
   Geräte­liste verschiebt bestehenden Code in kleinere Dateien statt neuer
-  Abstraktionen. Snap-Gate-Werte des Umsetzungs-Laufs (AI-Slop 0,039 „nein“)
+  Abstraktionen. Kalibrierungs-Werte des Umsetzungs-Laufs (AI-Slop 0,039 „nein“)
   bestätigen das Bild.
 - **Keine verrannte Architektur:** Wave 6 nutzt den vorhandenen
   Ketten-Mechanismus (Anhang, eindeutiger Ereignis-Index, Advisory-Sperre),
@@ -154,23 +153,20 @@ Blueprint als vereinbarte Grenze vertraglich festgehalten.
 
 ## 9. Release-Gates
 
-- Kein Deploy, kein Tag, kein Release, kein Merge nach `main`, kein Publish
-  in diesem Job.
+- Kein Deploy, kein Tag, kein Release, kein Publish
+  in dieser Prüfung.
 - `v1.0.1`/`v1.0.2` Tag & Release und Upstream-Patch #17131 bleiben
-  `waiting_go` — unverändert.
-- Knowledge-Hub ist auf diesem Knoten nicht konfiguriert; der geplante
-  `hub_write` entfällt planmäßig (Auftragsregel 3) und ist hiermit
-  dokumentiert.
-- Dieser Branch trägt nur die Dokumente aus §7; die Übergabe an `main`
+  `freigabepflichtig` — unverändert.
+- Dieser Stand trägt nur die Dokumente aus §7; die Übergabe an `main`
   bleibt eine eigene, freigabepflichtige Aktion.
 
-## 10. Cross-Family-Gegen-Audit (kalibrierte Snap-Gates)
+## 10. Cross-Family-Gegen-Audit (kalibrierte Plausibilitäts-Gates)
 
-**Werkzeug:** `mcp__subq__subq_snap` (`subq-snap-latest`, 3 Dateien, ~27 000
-Prompt-Tokens). Zwei vorangehende `subq_analyze_paths`-Läufe mit
-`subq-savant-1.4` liefen in das 240-s-Zeitfenster des MCP-Tools und wurden
+**Werkzeug:** Kalibrierungs-Prüfmodell (3 Dateien, ~27 000
+Prompt-Tokens). Zwei vorangehende Analyseläufe mit dem Langkontext-Prüfmodell
+liefen in das 240-s-Zeitfenster des Werkzeugs und wurden
 nicht gewertet; der Endpunkt selbst ist gesund (Circuit-Breaker geschlossen).
-Die Snap-Gates ersetzen hier nicht den vollen Savant-Angriff — sie sind das
+Die Kalibrierungs-Gates ersetzen hier nicht den vollen Tiefen-Angriff — sie sind das
 kalibrierte Gegenlesen nach dem Wave-5-Muster (§5 des Wave-5-Audits).
 
 | Gate | Frage (gekürzt) | Wert | Lesung |

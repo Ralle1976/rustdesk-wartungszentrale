@@ -1,6 +1,6 @@
 # Stufe 7 — Messprotokoll (AT-W6-22 / AT-W6-34)
 
-Datum: 2026-12-10 · Branch: `fleet/job-mxhds4q2-0cdc36` · Basis: `fleet/job-mxh8yf9u-956a83`
+Datum: 2026-12-10 · Basis: Wave-6-Umsetzung (E1, Option 1)
 Datei: `console/src/features/admin/wave6-perf.db.test.ts` (Messung + Pause-Test),
 `console/src/features/admin/deviceBatchFlow.test.ts` (Ablauf-Unit).
 

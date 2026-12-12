@@ -110,11 +110,54 @@ function buildContentRules() {
 
 const RULES = buildContentRules();
 
-function scanText(sourceLabel, text, findings) {
+function buildWorktreeOnlyRules() {
+  return [
+    {
+      name: 'internal-job-or-branch-id',
+      re: new RegExp(
+        [
+          '\\b(?:fleet',
+          '\\/job-[a-z0-9-]+|fleet',
+          '-job-[a-z0-9-]+|job',
+          '-mx[a-z0-9-]+|dec',
+          '-[a-z0-9]{5,})\\b',
+        ].join(''),
+        'gi',
+      ),
+    },
+    {
+      name: 'personal-user-variant',
+      re: new RegExp(['\\b(?:tan', "go(?:s|'s)?)\\b"].join(''), 'gi'),
+    },
+    {
+      name: 'internal-ai-tooling',
+      re: new RegExp(
+        [
+          '\\b(?:zc',
+          'ode(?:-run)?|sub',
+          'q[-_](?:sav',
+          'ant|sn',
+          'ap|analyze_paths)|mcp__',
+          'sub',
+          'q__[a-z0-9_]+|glm-',
+          'perle|mini',
+          'max-critic|deep',
+          'seek-analyst)\\b',
+        ].join(''),
+        'gi',
+      ),
+    },
+  ];
+}
+
+const WORKTREE_ONLY_RULES = buildWorktreeOnlyRules();
+const FORBIDDEN_FILENAME_ID_RE = new RegExp(['(?:fleet', '-job-|job', '-mx|dec', '-[a-z0-9]{5,})'].join(''), 'i');
+
+function scanText(sourceLabel, text, findings, rules = RULES) {
   const lines = text.split(/\r?\n/);
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    for (const rule of RULES) {
+    for (const rule of rules) {
       rule.re.lastIndex = 0;
       const m = rule.re.exec(line);
       if (m) {
@@ -160,10 +203,14 @@ function scanWorktree(findings) {
       findings.push({ source: rel, line: 0, rule: 'forbidden-binary-artifact', sample: base });
       continue;
     }
+    if (FORBIDDEN_FILENAME_ID_RE.test(rel)) {
+      findings.push({ source: rel, line: 0, rule: 'forbidden-internal-filename', sample: base });
+      continue;
+    }
     if (BINARY_SKIP_RE.test(base)) continue;
 
     const text = readFileSync(full, 'utf8');
-    scanText(rel, text, findings);
+    scanText(rel, text, findings, [...RULES, ...WORKTREE_ONLY_RULES]);
   }
 }
 

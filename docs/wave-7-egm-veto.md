@@ -1,9 +1,7 @@
 # Wave 7 — Cross-Family EGM und Lücken-Veto (Stage 2, Zero-Code)
 
-Fleet-Job `job-mxhjet4d-40cf73`, Branch `fleet/job-mxhjet4d-40cf73`, Stand
-2026-12-10. Geprüfter Stand: Blueprint `docs/wave-7-blueprint.md` aus Stage 1
-(Basis `main` @ `7270bb1`, Stage-1-Job `job-mxhiay6b-23f162`, inkl. dessen
-Gegenprüfung F-8/F-9). Dieses Dokument, die Nachschärfung des Blueprints und
+Stand 2026-12-10 (Stage 2). Geprüfter Stand: Blueprint `docs/wave-7-blueprint.md` aus Stage 1
+(Basis `main` @ `7270bb1`, inkl. Gegenprüfung F-8/F-9). Dieses Dokument, die Nachschärfung des Blueprints und
 die Präzisierung des SPEC_WALL-Schnitt-Absatzes entstehen im selben
 Änderungssatz. Die Stage ändert keine Zeile Produktcode, führt keinen Build,
 keinen Test und kein E2E aus.
@@ -17,8 +15,8 @@ Minor als Aufgabe mit Test- oder Abschnittsbezug im Umsetzungsplan steht.
 
 | Fassung | Angreifer | Urteil |
 | --- | --- | --- |
-| Eingereichte Fassung (Stage 1 + Gegenprüfung F-8/F-9) | Modell B (subq-savant-1.4), Dokumente; Orchestrator-Audit gegen Code | `REJECT_NEEDS_REWORK`: 1 Blocker, 6 Major, 6 Minor, 2 Info (§4, §5) |
-| Nachgeschärfte Fassung (dieser Änderungssatz) | Modell B (snap-latest, kalibrierte Gates); kontextblinder Reviewer | **PASS_FOR_STAGE_3** — kein Blocker, kein Major offen; E7 bleibt als **vollständig benannte** Restlücke mit Eigentümer-Vorbehalt stehen; alle Minors haben Abschnitts- oder Testbezug |
+| Eingereichte Fassung (Stage 1 + Gegenprüfung F-8/F-9) | Modell B (Langkontext-Prüfmodell), Dokumente; Audit gegen Code | `REJECT_NEEDS_REWORK`: 1 Blocker, 6 Major, 6 Minor, 2 Info (§4, §5) |
+| Nachgeschärfte Fassung (dieser Änderungssatz) | Modell B (kalibrierte Gates); kontextblinder Reviewer | **PASS_FOR_STAGE_3** — kein Blocker, kein Major offen; E7 bleibt als **vollständig benannte** Restlücke mit Eigentümer-Vorbehalt stehen; alle Minors haben Abschnitts- oder Testbezug |
 
 E7 wird nicht „wegfixiert": Der Wettlauf Wächter ↔ in-flight
 Sitzungsmeldung bleibt ohne Ketten-Sperre. Geändert wird seine
@@ -41,27 +39,26 @@ Jede Zeilenangabe in diesem Dokument wurde gegen den Code von `main` @
 
 **Methode.** Vier Runden, wie in Wave 6:
 
-1. **Modell B, Runde 1** (subq-savant-1.4, andere Anbieterfamilie als der
-   Blueprint-Autor, `reasoningEffort: minimal`): die fünf Kernpunkte
+1. **Modell B, Runde 1** (Langkontext-Prüfmodell, andere Anbieterfamilie als der
+   Blueprint-Autor): die fünf Kernpunkte
    Wächter-Prädikat, E7-Folgen, Dialog/Sperre, Wächter-Kosten,
    Auditierbarkeit der Verweigerung — je mit Befund-Urteil.
 2. **Modell B, Runde 2** (dasselbe Modell): Arbeitsfälle, Benchmark-Ehrlichkeit,
    RBAC-Symmetrie, Threat-Ergänzung, Haken-Austauschbarkeit, Diff-Scope.
    Ein Vollangriff (beide Dokumente, 240-s-Fenster) lief wie in Wave 6 in das
    Zeitlimit; deshalb zwei Teilangriffe. Metadaten: 2 Läufe, ~18k bzw. ~21k
-   Tokens, zusammen unter einem Cent.
-3. **Kalibrierte Snap-Gates** (subq-snap-latest, drittes Modell): fünf
+   Tokens.
+3. **Kalibrierte Plausibilitäts-Gates** (drittes Modell): fünf
    Ja/Nein-Fragen mit `noul`-Skala zur Angriffslogik — alle fünf über 0,996
    bestätigt (P1 0,9988, P2 0,9984, P3 0,9967, P4 0,9974, P5 0,9973; 239 ms).
-4. **Manueller Orchestrator-Audit** (dieser ZCode-Run): jede Blueprint-Behauptung
+4. **Manueller Code-Audit** (dieser Lauf): jede Blueprint-Behauptung
    mit Codebeleg nachgeprüft, jeder Befund vor Übernahme falsifiziert.
 
 Der kontextblinde Reviewer (Runde 5, leerer Kontext, nur beide Dokumente)
-kommt aus der Familie des Autors — auf diesem Knoten sind Qwen, MiniMax und
-DeepSeek als Subagent-Anbieter nicht registriert (Provider-Fehler je Läufen;
-Beleg im Job-Protokoll). Sein Wert ist wie in Wave 6 der leere Kontext; seine
-Befunde wurden vor Übernahme gegen den Code falsifiziert. Die
-Fremdfamilien-Anforderung des Auftrags erfüllt Modell B über subq.
+kommt aus der Familie des Autors — auf diesem Prüfsystem waren keine weiteren
+externen Subagent-Anbieter registriert. Sein Wert ist wie in Wave 6 der leere
+Kontext; seine Befunde wurden vor Übernahme gegen den Code falsifiziert. Die
+Fremdfamilien-Anforderung der Prüfung erfüllt Modell B.
 
 **Grenzen des Angriffs.**
 
@@ -77,15 +74,15 @@ Fremdfamilien-Anforderung des Auftrags erfüllt Modell B über subq.
 
 | Runde | Angriff | Sicht | Befunde |
 | --- | --- | --- | --- |
-| 1 | Modell B (savant), 5 Punkte | Blueprint (Teilangriff Kern) | 1 Blocker, 4 Major |
-| 2 | Modell B (savant), 6 Punkte | Blueprint + SPEC_WALL (Teilangriff Landkarte/Haken) | 3 Major, 3 Minor |
-| 3 | snap-latest, 5 kalibrierte Gates | Angriffslogik aus Runden 1–2 | 5/5 bestätigt (noul > 0,996) |
-| 4 | Manueller Orchestrator-Audit | Dokumente + Code | 2 Info, 3 Vor-Befunde der Runden bestätigt, §4.6-Index-Beleg geprüft (ohne Befund) |
+| 1 | Modell B (Langkontext), 5 Punkte | Blueprint (Teilangriff Kern) | 1 Blocker, 4 Major |
+| 2 | Modell B (Langkontext), 6 Punkte | Blueprint + SPEC_WALL (Teilangriff Landkarte/Haken) | 3 Major, 3 Minor |
+| 3 | Kalibriertes Prüfmodell, 5 Gates | Angriffslogik aus Runden 1–2 | 5/5 bestätigt (noul > 0,996) |
+| 4 | Manueller Code-Audit | Dokumente + Code | 2 Info, 3 Vor-Befunde der Runden bestätigt, §4.6-Index-Beleg geprüft (ohne Befund) |
 | 5 | Kontextblinder Reviewer | nur beide Dokumente | siehe §7 |
 
 Insgesamt 11 Angriffspunkte aus den Modell-Runden plus eigene Funde der
 Runde 4. Alle Befunde der Runden 1–2 wurden in Runde 4 am Code geprüft; keiner
-wurde widerlegt. Drei Hypothesen des Orchestrator-Audits fielen der eigenen
+wurde widerlegt. Drei Hypothesen des Audits fielen der eigenen
 Falsifikation zum Opfer (Mandanten-Löschweg existiert nicht als
 Produktfunktion; Batch-Rücknahme ist bewusst Nicht-Ziel; `disabled`-Rücknahme
 ist über die Sackgassen-Begründung von LR-3 gedeckt — der Befund betraf nur
@@ -154,7 +151,7 @@ die Dialog-Offenlegung, nicht die Regel).
 
 ## 7. Runde 5 — Kontextblinder Reviewer
 
-**Kontext:** Der kontextblinde Reviewer (GLM-Perle, leerer Kontext, nur
+**Kontext:** Der kontextblinde Reviewer (leerer Kontext, nur
 Blueprint + SPEC_WALL als Eingabe) hat die **eingereichte Stage-1-Fassung**
 gelesen — seine 19 Befunde (1 Blocker, 7 Major, 9 Minor, 2 Info) gelten nur
 nach Falsifikation am **aktuellen** Stand. Ergebnis der Falsifikation:
@@ -262,5 +259,5 @@ Abweichung vom Harten Gesetz: der Kern bleibt echtes Endnutzer-Feature.
 
 | Fassung | Änderung |
 | --- | --- |
-| Stage 2 (2026-12-10) | Angriff mit Modell B (subq-savant, 2 Teilrunden, 11 Punkte), kalibrierte Snap-Gates (5/5 bestätigt), manueller Code-Audit; Urteil gegen die eingereichte Fassung `REJECT_NEEDS_REWORK`; Nachschärfung von Blueprint und SPEC_WALL im selben Änderungssatz; Urteil für die nachgeschärfte Fassung `PASS_FOR_STAGE_3` |
-| Stage 2b (2026-12-10) | Runde 5: kontextblinder Reviewer (GLM-Perle, leerer Kontext) integriert nach Falsifikation am Code — 19 Befunde: 8 bereits durch Stage 2 abgedeckt, 10 übernommen (E7-Qualifikation §5.4/§10.3, Wirksamkeits-Zweig/§9, CLI-Grenze, Tripel-Stabilität AT-W7-31, AT-W7-30, Nutzlast-Form, Akteur/DSGVO, LR-6, Namenskonvention, B6), 2 Teile nicht übernommen (mit Begründung); Urteil bleibt `PASS_FOR_STAGE_3` |
+| Stage 2 (2026-12-10) | Angriff mit Modell B (Langkontext, 2 Teilrunden, 11 Punkte), kalibrierte Gates (5/5 bestätigt), manueller Code-Audit; Urteil gegen die eingereichte Fassung `REJECT_NEEDS_REWORK`; Nachschärfung von Blueprint und SPEC_WALL im selben Änderungssatz; Urteil für die nachgeschärfte Fassung `PASS_FOR_STAGE_3` |
+| Stage 2b (2026-12-10) | Runde 5: kontextblinder Reviewer (leerer Kontext) integriert nach Falsifikation am Code — 19 Befunde: 8 bereits durch Stage 2 abgedeckt, 10 übernommen (E7-Qualifikation §5.4/§10.3, Wirksamkeits-Zweig/§9, CLI-Grenze, Tripel-Stabilität AT-W7-31, AT-W7-30, Nutzlast-Form, Akteur/DSGVO, LR-6, Namenskonvention, B6), 2 Teile nicht übernommen (mit Begründung); Urteil bleibt `PASS_FOR_STAGE_3` |

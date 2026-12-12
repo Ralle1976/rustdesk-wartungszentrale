@@ -1,7 +1,7 @@
 # Wave 7 — Blueprint: Zuordnung zurücknehmen und Erweiterungshaken
 
-Domänen-Landkarte nach Wave 6 · Stage 1 (Zero-Code) · Fleet-Job
-`job-mxhiay6b-23f162` · Stand 2026-12-10 · Basis: `main` @ `7270bb1`.
+Domänen-Landkarte nach Wave 6 · Stage 1 (Zero-Code) ·
+Stand 2026-12-10 · Basis: `main` @ `7270bb1`.
 
 **Geltung:** Dieses Dokument ist der Plan für die nächste Code-Welle. Es
 ändert nichts am bestehenden Stand; wo es den Stand beschreibt, beschreibt es
@@ -75,7 +75,7 @@ trägt oder nicht trägt.
    Mandanten. Vorarbeit im Haken B3 (§5.3).
 6. **Mess-Gates an Hardware gebunden** — die 2 000-ms-Batch-Grenze ist auf
    Datenträgern mit `fsync` ≥ ~7 ms unentscheidbar (NVMe-Beleg:
-   `docs/proof/wave-6/fleet-job-mxhds4q2-0cdc36.md`); die drei
+   `docs/proof/wave-6/stage-7-9-protokoll.md`); die drei
    Eigentümer-Optionen (Grenze anpassen, Dauerhaftigkeitsmodell, Hardware)
    sind unentschieden. Keine Wave-7-Arbeit, bleibt offen.
 
@@ -770,7 +770,7 @@ stiller Annahme, Batch-Rücknahme und Ein-Stufen-Wechsel abgelehnt (YAGNI).
 Geändert gegenüber dem ersten Entwurf: Der Wächter stand ursprünglich
 **nach** dem Anhang — die Reflexion (Blind-Spot: „Ketten-Eintrag einer
 verweigerten Rücknahme") hat ihn vor den Anhang verschoben.
-Geändert durch die Gegenprüfung (kalibrierte Snap-Gates, Protokoll im
+Geändert durch die Gegenprüfung (kalibrierte Plausibilitäts-Gates, Protokoll im
 Abnahme-Dokument, F-8/F-9): Der Wächter lautete zunächst „irgendein
 `SESSION`-Eintrag" — die Attacke zeigte, dass Adresswechsel-Einträge (art
 `SESSION`, Typ `heartbeat`) jedes Gerät mit Adresshistorie dauerhaft von der
@@ -782,7 +782,7 @@ Fassung. Ebenfalls geschärft: E7 nennt jetzt die in der Luft befindlichen
 Meldungen (Verbindung, ggf. Datei/Alarm) statt „genau eines Eintrags".
 
 Geändert durch die Stage-2-Gegenprüfung (`docs/wave-7-egm-veto.md`,
-Fremdfamilie subq-savant + Snap-Gates + manueller Code-Audit, B7-01 bis
+unabhängiges Langkontext-Prüfmodell + kalibrierte Gates + manueller Code-Audit, B7-01 bis
 B7-13): Wächter-Prädikat klauselgleich zur Sicht gespiegelt und als
 austauschbare Einheit festgelegt (B7-01, B7-11), E7-Folgenliste vollständig
 mit Wiederzuordnungs-Fehlzuschreibung und dauerhafter Wächter-Blockade
@@ -825,5 +825,5 @@ die Zeile, nicht die Geschichte).
 | --- | --- |
 | Stage 1 (2026-12-10) | Erster Entwurf: Landkarte W1–W15, LR-1..9, Benchmark-Refresh, Kern §4 (Wächter-Invariante), Haken B1–B5, E7, Reflexion |
 | Stage 1 + Gegenprüfung (2026-12-10) | Wächter-Prädikat auf die Menge der Sitzungsansicht eng geführt (F-8: Adresswechsel-Einträge hätten sonst dauerhaft ausgesperrt), Gegen-AT gegen den zu weiten Wächter ergänzt, E7-Fensterformulierung präzisiert (F-9) |
-| Stage 2 (2026-12-10) | Cross-Family-EGM (Fremdfamilie subq-savant, 2 Teilrunden; Snap-Gates 5/5; manueller Code-Audit; Protokoll `docs/wave-7-egm-veto.md`, B7-01 bis B7-13): Wächter-Prädikat klauselgleich zur Sicht gespiegelt und als austauschbare Einheit, E7-Folgenliste vollständig (Wiederzuordnungs-Fehlzuschreibung, dauerhafte Wächter-Blockade), Dialog-Offenlegungen, Wächter-Mess-Gate AT-W7-28, Verweigerungs-Begründung korrigiert, W16–W18/LR-10/T21, RBAC-Begründung, Benchmark-Nachher „teilweise“ |
+| Stage 2 (2026-12-10) | Cross-Family-Gegenprüfung (unabhängiges Langkontext-Prüfmodell, 2 Teilrunden; kalibrierte Gates 5/5; manueller Code-Audit; Protokoll `docs/wave-7-egm-veto.md`, B7-01 bis B7-13): Wächter-Prädikat klauselgleich zur Sicht gespiegelt und als austauschbare Einheit, E7-Folgenliste vollständig (Wiederzuordnungs-Fehlzuschreibung, dauerhafte Wächter-Blockade), Dialog-Offenlegungen, Wächter-Mess-Gate AT-W7-28, Verweigerungs-Begründung korrigiert, W16–W18/LR-10/T21, RBAC-Begründung, Benchmark-Nachher „teilweise“ |
 | Stage 2b (2026-12-10) | Kontextblinder Reviewer (Runde 5, leerer Kontext, 19 Befunde, nach Falsifikation am Code integriert; Protokoll §7 des Abnahme-Dokuments): E7-Qualifikation der Invarianten in §5.4/§10.3, Wirksamkeits-Zweig mit §9-Korrektur, CLI-Step-Up-Ausnahme (§4.7/§6), Tripel-Stabilität AT-W7-31, Step-Up-Frische AT-W7-30, Nutzlast-Form-Abweichung, Akteur-Felder/DSGVO, LR-6-Satz, Namenskonvention, B6-Haken; „bereits zurückgenommen“-Antwort bewusst abgelehnt |

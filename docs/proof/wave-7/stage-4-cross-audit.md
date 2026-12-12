@@ -1,13 +1,13 @@
-# Wave 7 — Stage-4-Cross-Audit & QA (`job-mxi2okhs-2b1052`)
+# Wave 7 — Stage-4-Cross-Audit & QA
 
-Datum: 2026-12-10 · Branch: `fleet/job-mxi2okhs-2b1052` · Stützpunkt: `main` @ `994e1bd`
+Datum: 2026-12-10 · Stützpunkt: `main` @ `994e1bd`
 Audit-Gegenstand: der vollständige Wave-7-Stand (Commit `994e1bd`) — `device_unassign`,
 Kettenwächter, UI/CLI-Flüsse, RBAC, Hash-Protokollkette, Hygiene — plus der dokumentierte
 vorbestehende Perf-Punkt (Wave-6-Batch-Gate ≤ 2000 ms).
 Methode: eigene Quellprüfung aller Wave-7-Dateien gegen Blueprint (`docs/wave-7-blueprint.md`)
 und Abnahmeliste (`docs/ACCEPTANCE_TESTS.md` Abschnitt J); unabhängiges Cross-Family-Gegen-Audit
-(`subq-snap-latest`: fünf kalibrierte `noul`-Gates; `subq-savant-1.4`: kompakter Vertragsabgleich
-mit `reasoningEffort: "minimal"`); Messungen auf diesem Knoten (isolierte Stichprobe und
+(fünf kalibrierte Plausibilitäts-Gates; kompakter Vertragsabgleich mit
+sekundärem Prüfmodell); Messungen auf diesem Knoten (isolierte Stichprobe und
 Vollsuite-Last); Playwright headless für Desktop und Mobile. Kein Merge nach `main`, kein Tag,
 kein Release, kein Upstream-PR.
 
@@ -58,7 +58,7 @@ Auswertung (belegt, nicht vermutet):
 3. **Das Gate misst den Datenträger und die Last mit:** derselbe Code, derselbe Knoten —
    523,8 ms isoliert gegen 688,1 ms unter Vollsuite-Last (Faktor ~1,3); auf dem
    Implementierungsknoten war schon der isolierte Lauf rot (3023 ms). Die rote Stichprobe des
-   Implementierungsjobs (2050,3 ms) reproduziert sich hier nicht: dieser Knoten liegt in beiden
+   Implementierungslauf (2050,3 ms) reproduziert sich hier nicht: dieser Knoten liegt in beiden
    Regimen unter 2000 ms.
 
 **Nicht getan (bewusst):** keine Schwellwert-Anpassung, keine Dauerhaftigkeits-Abmilderung
@@ -156,7 +156,7 @@ Header-Notiz von Abschnitt J.
 - **RBAC:** `requireFresh` (Eigentümer/Admin + Step-Up, `guard.ts:28–30`, `keyrule.ts:63`)
   liegt auf dem gesamten POST-Weg (`route.ts:24`); Auditor, Beobachter und Techniker erhalten
   `403` wie beim Zuordnen (AT-W7-1 as-built). Die Blueprint-Prämisse „Techniker mit Step-Up"
-  war bereits im Implementierungsjob offen abweichend dokumentiert und in
+  war bereits im Umsetzungsprotokoll offen abweichend dokumentiert und in
   `ACCEPTANCE_TESTS.md` (AT-W7-1 samt Header-Notiz) nachgezogen — Doku und Code stimmen überein.
 - **Hash-Kette:** `appendLedger` mit Ankerquelle, Nutzlast `device_unassign` in der
   vertraglichen Form (ohne `previous_tenant_id`), Aktions-Typ registriert sich selbst;

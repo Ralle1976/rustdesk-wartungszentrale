@@ -1,8 +1,6 @@
 # Wave-4-Abnahme, Cross-Audit und Backtrack-Prüfung
 
-Fleet-Job `job-mxgkyuh3-4cbcd8`, Branch `fleet/job-mxgkyuh3-4cbcd8`, Stand
-2026-12-09. Geprüfter Stand: `615e1ef` (Wave 4 aus
-`fleet/job-mxgjdu1x-2a922f`) plus die Änderungen dieser Abnahme.
+Stand: 2026-12-09. Geprüfter Stand: `615e1ef` (Wave 4) plus die Änderungen dieser Abnahme.
 
 ## 1. Was geprüft wurde
 
@@ -155,17 +153,15 @@ Sperre byte-identisch wiederhergestellt. Die Tests sind nicht leerlaufend.
 
 ## 4. Cross-Audit
 
-**Verfügbarkeit einer fremden Modellfamilie.** `ListModels` auf diesem Node
-nennt nur `deepseek/deepseek-flash` (der Builder) und
-`deepseek/deepseek-v4-pro`; die SubQ-Werkzeuge (`subq_analyze_paths`,
-`subq-savant-1.4`) sind hier nicht verfügbar. Der Versuch, den
-fremdfamiliären Reviewer-Agenten (`minimax-critic`) zu starten, scheiterte mit
-„Provider Registry 中不存在 Provider: minimax“. Es wurde deshalb kein
-unregistrierter Modellname geraten. Das Gegen-Audit lief als separater Agent
-mit **frischem Kontext** (`deepseek-analyst`) und hat die Suiten selbst
-ausgeführt: `tsc`, `eslint` auf den geänderten Dateien, Unit 479/479 und die
-drei SSO-DB-Suiten. Das ist **keine** fremde Modellfamilie; dieser Umstand
-wird hier ehrlich benannt und nicht als Cross-Family verkauft.
+**Verfügbarkeit einer unabhängigen Gegenprüfung.** Auf diesem Knoten waren
+keine externen Zweitmeinungs-Werkzeuge verfügbar. Der Versuch, einen
+externen Reviewer-Agenten zu starten, scheiterte an der lokalen
+Provider-Konfiguration. Es wurde deshalb kein externer Modellname verwendet.
+Das Gegen-Audit lief als separater Prüfer mit **frischem Kontext** und hat
+die Suiten selbst ausgeführt: `tsc`, `eslint` auf den geänderten Dateien,
+Unit 479/479 und die drei SSO-DB-Suiten. Das ist **keine** fremde
+Modellfamilie; dieser Umstand wird hier ehrlich benannt und nicht als
+Cross-Family verkauft.
 
 **Urteil des Reviewers:** ACCEPT WITH FIXES. Die Kernbehauptung (gemeinsame
 Sperre, Re-Read, aussagekräftige Tests) hielt er für gedeckt; er fand 12
@@ -233,7 +229,7 @@ lokal behebbar bzw. als Wave-5-Folgeschritt ausgewiesen. Die Welle bleibt
    Versuchs stehen. Eigener Wave-5-Punkt (Verlierer als bestehenden Login
    weiterführen).
 6. **Release-Gates.** v1.0.1/v1.0.2 Tag & Release und Upstream-Patch #17131
-   bleiben `waiting_go`. Diese Welle hat nichts deployed und nichts
+   bleiben `freigabepflichtig`. Diese Welle hat nichts deployed und nichts
    veröffentlicht.
 
 ## 7. Was diese Welle nicht ist

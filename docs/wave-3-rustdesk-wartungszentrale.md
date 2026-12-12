@@ -1,6 +1,6 @@
 # Wave 3 — RustDesk Wartungszentrale (Handover an Wave 4)
 
-Fleet-Job `job-mxg8oqdl-5ac87d`, Branch `fleet/job-mxg8oqdl-5ac87d`, Stand 2026-12-09.
+Stand: 2026-12-09 (Wave 3).
 
 ## Ziel dieser Welle
 
@@ -43,7 +43,7 @@ berechnet, waren in der Weboberfläche nicht erreichbar.
   Audit-Log liest seinen Filter jetzt aus der Adresse (server-side, vor dem
   ersten Rendering), damit der Link aus der Sitzungsliste greift.
 - **Navi**: eigener Eintrag „Sitzungen“ in der Gruppe „Betrieb“.
-- **Export als Nachweis** (Nachtrag, Fleet-Job `job-mxgakb6o-55ad10`):
+- **Export als Nachweis** (Nachtrag):
   unter dem Seitentitel exportieren Eigentümer, Admins und Auditoren die
   gefilterte Liste als CSV (öffnet direkt in Excel, deutsche Spalten) oder
   JSON (nennt, wer las, und welcher Ketteneintrag ihn deckt). Der Export
@@ -122,7 +122,7 @@ angemeldeten Rollen offen, wie das Audit-Log auch.
 ## Nachweise
 
 - `tsc --noEmit`: sauber.
-- `lint`: siehe Job-Protokoll.
+- `lint`: siehe Abnahmeprotokoll.
 - Unit-Suite: `sessions.test.ts` (Filter, Adress-Zeilen), `sessions-labels.test.ts`
   (Worte der Seite), `users-labels.test.ts` (Weg zurück eines gesperrten Kontos),
   `sessionExport.test.ts` (CSV-Aufbau: BOM, Zeile je Sitzung, leere Zellen,
@@ -149,8 +149,8 @@ angemeldeten Rollen offen, wie das Audit-Log auch.
    Anfang (Seite 1 = älteste), die Seite die neuesten zuerst. Das ist gewollt
    (die Seite ist der „letzte Vorgang“-Blick) und steht jetzt in der Hilfe der
    Kommandozeile.
-3. **Roadmap weiter offen:** nach Merge → v1.0.2 Tag/Release nach Tangos Go
-   (waiting_go); Upstream-Patch #17131 bleibt waiting_go.
+3. **Roadmap weiter offen:** nach Merge → v1.0.2 Tag/Release nach Maintainer-Freigabe
+   (freigabepflichtig); Upstream-Patch #17131 bleibt freigabepflichtig.
 4. **Die View `verbindung` materialisiert die ganze Verbindungshistorie je
    Abfrage** — die Seite liest sie wie die Kommandozeile. Auf einer Kette mit
    sehr vielen Sitzungen wird die Seite langsam; ein Index auf die View oder
@@ -161,9 +161,9 @@ angemeldeten Rollen offen, wie das Audit-Log auch.
    Der Audit-Grund „Zugang über das Domänenkonto entzogen“ und die Ablehnung
    `sso_revoked` sind unerreichbar. Kein Fehler, aber eine tote Regel.
 
-## Abnahme (QA-Gegenaudit, Fleet-Job `job-mxg9xsey-83d078`)
+## Abnahme (QA-Gegenaudit)
 
-Cross-Audit und Gesamtabnahme auf `fleet/job-mxg9xsey-83d078`, Stand
+Cross-Audit und Gesamtabnahme der Wave-3-Umsetzung, Stand
 2026-12-09. Ergebnis: **abnahmebereit**, Klassifikation Local-Patch (kein
 architectural_ripple, kein Rollback).
 
@@ -171,7 +171,7 @@ architectural_ripple, kein Rollback).
   `notfall-cli` 3/3 nach dem letzten Edit), E2E 22/22 (1 skipped, der
   Showcase-Lauf), Lint 0 Errors — die 3 verbleibenden Warnings sind die
   alten `window.location`-Muster in den Auth-Komponenten, vor dieser Welle.
-- Gegen-Audit einer fremden Modellfamilie (subq-snap-latest, 16 Kerndateien):
+- Gegen-Audit über ein unabhängiges Prüfmodell (16 Kerndateien):
   keine Blocker/Major-Befunde, alle drei Fixes als vollständig verdrahtet
   bestätigt, AI-Slop „clean", Merge-Gate auf Local-Patch-Niveau.
 - Drei Local-Patches auf dem Weg:

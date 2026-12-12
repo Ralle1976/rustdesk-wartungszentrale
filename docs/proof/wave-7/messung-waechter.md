@@ -1,6 +1,6 @@
 # Wave 7 — Wächter-Messprotokoll (AT-W7-28)
 
-Datum: 2026-12-10 · Branch: `fleet/job-mxhkn32g-647878`
+Datum: 2026-12-10 · Stand: Wave-7-Umsetzung
 Datei: `console/src/features/devices/unassign-perf.db.test.ts` (Seeding, Messung, beide Gates).
 
 **Frage des Gates:** Hängt die Suche des Kettenwächters (`deviceHasConnectionEvidence`,

@@ -1,6 +1,6 @@
 # Wave 2 — RustDesk Wartungszentrale (Handover an Wave 3)
 
-Fleet-Job `job-mxfzsa9u-467646`, Branch `fleet/job-mxfzsa9u-467646`, Stand 2026-12-09.
+Stand: 2026-12-09 (Wave 2).
 
 ## Was Wave 2 geliefert hat
 
@@ -38,8 +38,8 @@ Fleet-Job `job-mxfzsa9u-467646`, Branch `fleet/job-mxfzsa9u-467646`, Stand 2026-
    Postgres; ein `docker compose run --rm cli npm run cli -- person list` im
    `deploy/console-stack` (nur lokal, kein Publish) würde die Paketstruktur im
    Container gegen die neuen Befehle verifizieren.
-4. **Roadmap weiter offen**: nach Merge → v1.0.2 Tag/Release nach Tangos Go
-   (waiting_go); Upstream-Patch #17131 bleibt waiting_go.
+4. **Roadmap weiter offen**: nach Merge → v1.0.2 Tag/Release nach Maintainer-Freigabe
+   (freigabepflichtig); Upstream-Patch #17131 bleibt freigabepflichtig.
 5. **Beobachtung, kein Bug**: `device lock` lässt sich auch auf „pending“-Geräten
    anwenden (nur das Freigeben verlangt einen Kunden). Bewusst so gebaut
    (Sperren ist der konservative Akt), falls das mal anders gewünscht ist.

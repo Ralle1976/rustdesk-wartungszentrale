@@ -7,8 +7,7 @@ Entra ID Admin Center: Konto deaktivieren, Anmeldemethoden entziehen). Kein
 Quellcode, keine internen Bezeichner und keine Gestaltungselemente dieser
 Produkte werden übernommen.
 
-Stand: Wave 5, Branch `fleet/job-mxgojlsz-159042` (Wave 4:
-`fleet/job-mxgjdu1x-2a922f`). Geltungsbereich: der
+Stand: Wave 5 (Wave-4-Basis). Geltungsbereich: der
 Lebenszyklus einer Domänen-Verknüpfung im Enterprise-Betrieb der Konsole
 (`/benutzer`). Die übrigen Fähigkeiten der Konsole (Geräte, Sitzungen, Audit,
 Steuerpult) sind in `ROADMAP.md`, `docs/ARCHITECTURE.md` und

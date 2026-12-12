@@ -1,11 +1,10 @@
 # Wave 5 — RustDesk Wartungszentrale (Handover an Wave 6)
 
-Fleet-Job `job-mxgojlsz-159042`, Branch `fleet/job-mxgojlsz-159042`, Stand 2026-12-09.
+Stand: 2026-12-09 (Wave 5).
 Grundlage: `docs/wave-4-rustdesk-wartungszentrale.md` (§ „Ehrliche Restlücken für
 Wave 5“) und `docs/wave-4-abnahme-cross-audit.md`.
-Stage 4 (Abnahme/Cross-Audit): Job `job-mxgquljn-6c16ac`, Branch `fleet/job-mxgquljn-6c16ac`.
-Stage 5 (Zero-Leak, PR-Bereitschaft, Kundenlücken): Job `job-mxgs9sfu-8b3fbb`,
-Branch `fleet/job-mxgs9sfu-8b3fbb` (siehe §7–§10).
+Stage 4 (Abnahme/Cross-Audit): Wave-5-Abnahme.
+Stage 5 (Zero-Leak, PR-Bereitschaft, Kundenlücken): siehe §7–§10.
 
 ## Ziel dieser Welle
 
@@ -152,13 +151,13 @@ in `docs/wave-5-abnahme-cross-audit.md` §4.
    (Fenster selbst). Wer sie senken will, braucht eine andere Sicht-Form
    (z. B. inkrementell gepflegte Tabelle), keine weitere Index-Idee.
 3. **Release-Gates unverändert:** v1.0.1/v1.0.2 Tag & Release und
-   Upstream-Patch #17131 bleiben `waiting_go`. Diese Welle hat nichts
+   Upstream-Patch #17131 bleiben `freigabepflichtig`. Diese Welle hat nichts
    deployed und nichts veröffentlicht.
-4. **Zweitmeinung:** Die Umsetzung prüfte ein separater Reviewer-Agent mit
+4. **Zweitmeinung:** Die Umsetzung prüfte ein separater Reviewer mit
    eigenem Kontext (gleiche Modellfamilie): erstes Urteil „nicht merge-ready“
    wegen des Reset-Findings — behoben, mit DB-Tests und Falsifikation belegt;
    Nachprüfung **merge-ready**. Die Stage-4-Abnahme holte zusätzlich ein
-   Cross-Family-Gegen-Audit über `subq-savant-1.4` (11 Dateien, Modell B ≠ A)
+   Cross-Family-Gegen-Audit über ein unabhängiges Langkontext-Prüfmodell (11 Dateien)
    ein; es fand die Rollenregel-Lücke vor der Sperre, die in dieser Abnahme
    behoben und falsifizierbar getestet wurde. Siehe
    `docs/wave-5-abnahme-cross-audit.md` §3 und §5.
@@ -226,19 +225,14 @@ Filteranwendung scheitert `deviceExport_carriesTheFilterItWasReadWith`
 - **Zero-Leak:** `node scripts/zero-leak-check.mjs` über den Arbeitsbaum und
   den Wave-5-Diff. Geprüft: Secrets/Tokens, absolute lokale Pfade, private
   IPs und Hostnamen, KI-Artefakte. Ergebnis: `PASSED` mit 0 Befunden
-  (Detail im Abschlussbericht des Jobs). Test-Fixtures nutzen weiterhin
+  (Detail im Abschlussprotokoll). Test-Fixtures nutzen weiterhin
   `203.0.113.0/24` und `.test`-Namen; `.env*` bleibt ignoriert.
-- **Branch-Stand:** `fleet/job-mxgs9sfu-8b3fbb` baut auf
-  `fleet/job-mxgquljn-6c16ac` (Stage 4) auf; dieser enthält `b071064`
-  (Stage 3, `fleet/job-mxgojlsz-159042`) vollständig. Die ältere Etappe ist
-  also enthalten, nicht parallel neu gebaut. Weitere `fleet/*`-Branches des
-  Repos sind keine Etappen dieser Welle: `fleet/job-mxg8oqdl-5ac87d`,
-  `fleet/job-mxg9xsey-83d078` und `fleet/job-mxfzsa9u-467646` liegen in der
-  Stage-4-Historie (ahead 0); `fleet/job-mxf7a21w-c563f7` trägt genau einen
-  Commit aus dem Kundenpaket-Strang (`2121cb3`, Adressen für die
-  Client-Ausrollung, 2026-12-08), der weder in `main` noch in dieser Welle
-  liegt — er bleibt bewusst außerhalb (Release-/Paket-Strang, nicht dieser
-  Auftrag).
+- **Entwicklungsstand:** Stage 5 (Zero-Leak, Export) baut auf Stage 4
+  (Abnahme mit Beseitigung des Setup-Befunds) auf; dieser enthält `b071064`
+  (Stage 3) vollständig. Die älteren Etappen aus Wave 2–4 sind ebenfalls
+  enthalten; der separate Paket-Commit (`2121cb3`, Adressen für die
+  Client-Ausrollung, 2026-12-08) liegt bewusst außerhalb dieses Wave-5-Strangs
+  (Release-/Paket-Strang, nicht diese Welle).
 - **Gates:** `tsc --noEmit` sauber, `eslint .` 0 Fehler (3 unveränderte
   Alt-Warnungen), Unit **71 Dateien / 491 Tests**, DB **28 Dateien /
   188 Tests**, E2E **24 bestanden, 1 Showcase-Skip** (25 Tests), Build grün.
@@ -250,7 +244,7 @@ Filteranwendung scheitert `deviceExport_carriesTheFilterItWasReadWith`
   keine Migration außer dem additiven Index, kein Deploy, kein Tag.“
 - **Release-Gates unverändert:** kein Live-Deploy, kein Tag, kein Merge nach
   `main`, kein Publish. `v1.0.1`/`v1.0.2` und Upstream-Patch #17131 bleiben
-  `waiting_go`.
+  `freigabepflichtig`.
 
 ## 9. Post-Wave-Discovery für Wave 6 (Kunden- und Wettbewerbssicht)
 

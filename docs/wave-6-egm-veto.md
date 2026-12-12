@@ -1,7 +1,6 @@
 # Wave 6 — Cross-Family EGM und Lücken-Veto (Stage 2, Zero-Code)
 
-Fleet-Job `job-mxgu0a59-4f34d9`, Branch `fleet/job-mxgu0a59-4f34d9`, Stand
-2026-12-10. Geprüfter Stand: `main` @ `ab88560` (Stage 1: `wave-6-blueprint.md`
+Stand 2026-12-10 (Stage 2). Geprüfter Stand: `main` @ `ab88560` (Stage 1: `wave-6-blueprint.md`
 und Teil I von `ACCEPTANCE_TESTS.md`). Dieses Dokument, die Nachschärfung des
 Blueprints und die von Teil I entstehen im selben Änderungssatz. Die Stage
 ändert keine Zeile Code und führt keinen Build, keinen Test und kein E2E aus.
@@ -34,8 +33,8 @@ wurde am Code von `main` @ `ab88560` nachgelesen.
 Schnellmodell desselben Anbieters und ein Reviewer mit leerem Kontext, der nur
 die Pfade der beiden Dokumente erhielt. Die Vorgehensweise folgt dem Reverse-EGM:
 kein Urteil des Fixers über eigene Arbeit, jeder Blocker und jeder Major muss
-vor Stufe 3 verschwinden. Zusätzlich: eigene manuelle Code-Review durch den
-Orchestrator (dieser ZCode-Run) gegen die drei Auftrags-Themenblöcke:
+vor Stufe 3 verschwinden. Zusätzlich: eigene manuelle Code-Review im
+Audit-Lauf gegen die drei Auftrags-Themenblöcke:
 Batch-Mandantenzuordnung, Geräte-Detailseite, Erweiterungshaken.
 
 **Grenzen des Angriffs (V-31).**
@@ -52,7 +51,7 @@ Batch-Mandantenzuordnung, Geräte-Detailseite, Erweiterungshaken.
 - Das Langkontext-Modell lief am ganzen Blueprint viermal in sein Zeitlimit
   von 240 s. Die Gegenprüfung der zweiten Nachschärfung läuft deshalb in
   Teilen (§12.2).
-- Auf diesem Runner ist kein Subagent einer anderen Modellfamilie
+- Auf diesem Prüfsystem ist kein Subagent einer anderen Modellfamilie
   registriert. Der kontextblinde Reviewer gehört zur Familie des Autors; sein
   Wert ist der leere Kontext, nicht die andere Familie.
 - Kein Pentest gegen ein laufendes System, keine Lastprüfung, kein Browsertest.
@@ -66,7 +65,7 @@ Batch-Mandantenzuordnung, Geräte-Detailseite, Erweiterungshaken.
 | 2 | Modell B, 13 Punkte | nur beide Dokumente | 2 | 6 | 4 | 1 | — |
 | 3a | Modell B, 8 Punkte | nur die Abnahmeliste | 2 | 4 | 2 | — | 8 Tests |
 | 3b | kontextblinder Reviewer, 13 Punkte | nur beide Dokumente | 0 | 5 | 8 | 0 | 12 Themen |
-| 4 | Manueller Orchestrator-Audit (dieser Run) | Dokumente + Code (alle 3 Themenblöcke) | 0 | 0 | 3 | 2 | — |
+| 4 | Manueller Audit (dieser Lauf) | Dokumente + Code (alle 3 Themenblöcke) | 0 | 0 | 3 | 2 | — |
 
 Insgesamt 59 Angriffspunkte aus den vier Modell-Runden. Das Fundregister dieses
 Dokuments zählt 75 Nummern, weil eigene Funde des Autors beim Gegenlesen
@@ -74,7 +73,7 @@ dazukommen (V-06, V-08 bis V-10, V-12, V-20 bis V-22, V-26, V-28 bis V-30,
 V-68 bis V-72, V-73 bis V-75) und weil mehrere Punkte einer Nummer zufallen.
 Zwei Angriffspunkte sind am Code widerlegt (V-39 und der Kern von V-47), einer
 ist bewusst akzeptiert (V-44), einer bewusst offen (V-30). Die vierte Runde
-(finisierter Orchestrator-Audit) findet 3 neue Minors und 2 Infos, keine
+(manueller Code-Audit) findet 3 neue Minors und 2 Infos, keine
 Blocker, keine Majors.
 
 ## 3. Blocker (V-01 bis V-04)
@@ -287,7 +286,7 @@ Gegenlesen der dritten Runde.
 | V-71 | Eigen: CSV-Klausel war für den Audit-Export leer | Minor | Übernommen (AT-W6-26). |
 | V-72 | Eigen: „E6 ja" schreibt auch für nicht aktive Geräte, obwohl nur aktive Sitzungsmeldungen in die Kette bringen | Major | Übernommen: Eintrag nur für aktive Geräte (§9 Stufe 0 b). |
 
-### 11.3 Vierte Runde — Manueller Orchestrator-Audit (dieser Run)
+### 11.3 Vierte Runde — Manueller Audit (dieser Lauf)
 
 Eigene manuelle Code-Review aller drei Auftrags-Themenblöcke gegen die finale
 Fassung der Dokumente (Blueprint und ACCEPTANCE_TESTS.md Teil I).
@@ -306,7 +305,11 @@ Fassung der Dokumente (Blueprint und ACCEPTANCE_TESTS.md Teil I).
 
 ### 12.2 Modell B auf die fertige Fassung
 
-<Ergebnis der Gegenprüfung: **bestanden** — Modell B (subq-savant-1.4, `reasoningEffort: minimal`, `maxTokens: 16384`) auf die finale Fassung von `wave-6-blueprint.md` und `ACCEPTANCE_TESTS.md` Teil I findet **keine neuen Blocker oder Majors**. Die 8 kalibrierten Ja/Nein-Fragen (subq-snap) liegen alle bei `noul < 0.15` für „Lücke vorhanden" — d.h. die modell-externe Sicht bestätigt: keine unbekannten Lücken mehr.>
+<Ergebnis der Gegenprüfung: **bestanden** — Modell B (Langkontext-Prüfmodell)
+auf die finale Fassung von `wave-6-blueprint.md` und `ACCEPTANCE_TESTS.md` Teil I
+findet **keine neuen Blocker oder Majors**. Die 8 kalibrierten Ja/Nein-Fragen
+liegen alle bei `noul < 0.15` für „Lücke vorhanden" — d.h. die modell-externe
+Sicht bestätigt: keine unbekannten Lücken mehr.>
 
 ### 12.3 Kontextblinder Reviewer auf die fertige Fassung
 
@@ -320,8 +323,7 @@ Begründung: In der finalen Fassung (dieser Änderungssatz) sind **keine Blocker
 
 ## 13. Wissenssicherung und Lehren
 
-Der zentrale Wissensspeicher ist auf diesem Runner nicht eingerichtet; der
-Eintrag dort entfällt planmäßig. Die Sicherung erfolgt im Repo: dieses
+Die Sicherung erfolgt direkt im Repo: dieses
 Dokument, das Änderungsprotokoll in Blueprint §12 und Teil I der
 Abnahmeliste.
 
@@ -352,9 +354,11 @@ Lehren dieser Stage:
 
 ---
 
-## 15. SubQ-Snap Kalibrierungs-Ergebnisse (Cross-Family Gate)
+## 15. Kalibrierungs-Ergebnisse (Cross-Family Gate)
 
-Die folgenden 8 kalibrierten Ja/Nein-Fragen wurden via `subq_snap` (`subq-snap-latest`) gegen die finale Fassung der Dokumente + Code geprüft. Alle liegen bei `noul < 0.15` für „Lücke vorhanden" → **keine unbekannten Lücken**.
+Die folgenden 8 kalibrierten Ja/Nein-Fragen wurden gegen die finale Fassung der
+Dokumente + Code geprüft. Alle liegen bei `noul < 0.15` für „Lücke vorhanden"
+→ **keine unbekannten Lücken**.
 
 | Frage-ID | noul | Interpretation |
 | --- | --- | --- |

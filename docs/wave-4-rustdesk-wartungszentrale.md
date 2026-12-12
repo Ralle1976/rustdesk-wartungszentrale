@@ -1,6 +1,6 @@
 # Wave 4 — RustDesk Wartungszentrale (Handover an Wave 5)
 
-Fleet-Job `job-mxgjdu1x-2a922f`, Branch `fleet/job-mxgjdu1x-2a922f`, Stand 2026-12-09.
+Stand: 2026-12-09 (Wave 4).
 
 ## Ziel dieser Welle
 
@@ -160,7 +160,7 @@ Ein separater Reviewer-Agent prüfte den Diff gegen Code und Spezifikation:
 - DB: 161/161 (23 Dateien), darunter die drei Fälle der neuen
   `ssoLinks.db.test.ts` inklusive Wettlauf.
 - E2E: 23/23 bestanden, 1 Showcase-Lauf übersprungen (22 bestehende Specs + die
-  neue Verknüpfungs-Spec). Zahlen aus dem Schlusslauf, siehe Job-Protokoll.
+  neue Verknüpfungs-Spec). Zahlen aus dem Schlusslauf, siehe Abnahmeprotokoll.
 - Zero-Leak über alle geänderten und neuen Dateien: keine Secrets, keine
   absoluten Pfade, keine privaten IPs/Hostnamen, keine KI-Artefakte; die
   einzigen Adressen sind reservierte Testdomains (`.test`, `example.com`).
@@ -189,16 +189,16 @@ die Liste hier ist der Stand der ersten Etappe.)*
    Callback-Lock betrifft das nur noch eine gleichzeitige **Passkey**-Anmeldung:
    sie nimmt die Personensperre nicht; das Update beendet ihre Sitzung, die
    gemeldete Zahl nennt sie aber möglicherweise nicht.
-6. **Release-Gates unverändert**: v1.0.1/v1.0.2 Tag & Release nach Tangos Go
-   (`waiting_go`); Upstream-Patch #17131 bleibt `waiting_go`.
-7. **Zweitmeinung**: Die externen Zweitmeinungs-Provider (MiniMax/Qwen) sind auf
-   diesem Node nicht registriert. Stattdessen prüfte ein separater
-   Reviewer-Agent mit eigenem Kontext den Diff (Ergebnis oben). Das ist keine
+6. **Release-Gates unverändert**: v1.0.1/v1.0.2 Tag & Release nach Maintainer-Freigabe
+   (`freigabepflichtig`); Upstream-Patch #17131 bleibt `freigabepflichtig`.
+7. **Zweitmeinung**: Externe Zweitmeinungs-Provider sind auf
+   diesem System nicht registriert. Stattdessen prüfte ein separater
+   Reviewer mit eigenem Kontext den Diff (Ergebnis oben). Das ist keine
    fremde Modellfamilie und wird hier ehrlich so benannt.
 
-## Nachtrag: Wave-4-Abnahme (`job-mxgkyuh3-4cbcd8`)
+## Nachtrag: Wave-4-Abnahme
 
-Der Abnahme-Job hat diesen Stand vollständig nachgeprüft und das im Review
+Die Abnahme hat diesen Stand vollständig nachgeprüft und das im Review
 akzeptierte Restrisiko (Major 2) geschlossen: Entziehung, Wiederherstellung und
 SSO-Callback nehmen jetzt dieselbe Personensperre
 (`console/src/features/persons/lock.ts`, an der jeweiligen Transaktion); der
@@ -209,9 +209,9 @@ gesperrte Person und die doppelte Wiederherstellung. Die Nachweise, die
 Befundklassifikation des Cross-Audits und die verbleibenden Fenster stehen in
 `docs/wave-4-abnahme-cross-audit.md`.
 
-## Nachtrag: PR-Bereitschaft (`job-mxgm7vwg-bd3488`)
+## Nachtrag: PR-Bereitschaft
 
-Der Bereitschafts-Job hat die letzten beiden offenen Punkte der Liste oben
+Im Bereitschafts-Nachlauf wurden die letzten beiden offenen Punkte der Liste oben
 geschlossen — beides verifizierte Funktions-Fixes, keine Meta-Arbeit:
 
 - **Die Sperre gilt jetzt für jede Weg-Entscheidung** (ehemalige Restlücken 4
@@ -256,11 +256,11 @@ geschlossen — beides verifizierte Funktions-Fixes, keine Meta-Arbeit:
    `EXPLAIN (ANALYZE, BUFFERS)` auf ~50 000 Meldungen, erst danach
    materialisierte Sicht oder Umbau.
 4. **Audit-Export-Zusammenfassung** (unverändert, optional).
-5. **Release-Gates unverändert**: v1.0.1/v1.0.2 Tag & Release nach Tangos Go
-   (`waiting_go`); Upstream-Patch #17131 bleibt `waiting_go`.
-6. **Zweitmeinung**: Die externen Zweitmeinungs-Provider (MiniMax/Qwen) sind
-   auf diesem Node nicht registriert (ListModels: nur Z.ai); geprüft wurde
-   stattdessen mit einem separaten Reviewer-Agent mit eigenem Kontext. Sein
+5. **Release-Gates unverändert**: v1.0.1/v1.0.2 Tag & Release nach Maintainer-Freigabe
+   (`freigabepflichtig`); Upstream-Patch #17131 bleibt `freigabepflichtig`.
+6. **Zweitmeinung**: Externe Zweitmeinungs-Provider sind
+   auf diesem System nicht registriert; geprüft wurde
+   stattdessen mit einem separaten Reviewer mit eigenem Kontext. Sein
    Urteil: **merge-ready, kein Blocker, kein Major**; seine vier machbaren
    Befunde (Race-Test-Asserts, ACCEPTANCE_TESTS-Drift, fehlender Zeilenumbruch,
    doppelter Kommentar) sind im selben Zug behoben. Keine fremde Modellfamilie —
