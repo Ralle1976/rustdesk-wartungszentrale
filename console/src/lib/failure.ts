@@ -1,9 +1,10 @@
-// The codes whose meaning is fixed, wherever they come from. 55P03 is what lock_timeout raises, and the application
-// sets lock_timeout at one place only, around the lock of the appends (appendLedger, stage 2A, and anchor create).
-// So the code can mean one thing, and the operator reads it instead of looking a number up (decision 45).
+// The codes whose meaning is fixed, wherever they come from. 55P03 is what lock_timeout raises. The application
+// sets lock_timeout around the lock of the appends (appendLedger, stage 2A, and anchor create) and around the lock
+// of a person (persons/lock.ts), so the sentence names no lock in particular: the caller's line says which step
+// timed out, and the operator reads the cause instead of looking a number up (decision 45).
 // A Map, not an object: a code like constructor must find nothing.
 const MEANINGS = new Map<string, string>([
-  ['55P03', 'lock wait timed out, another process holds the ledger lock'],
+  ['55P03', 'lock wait timed out, another process holds the lock this step needs'],
 ]);
 
 // Name and code of an error, never its message: the message of a database error can quote what a device sent.

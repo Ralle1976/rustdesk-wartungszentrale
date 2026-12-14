@@ -268,7 +268,9 @@ AGPL-3.0-Kerne (RustDesk Client & Server) stehen in
   Sitzungen beendet“), wie der Eintrag der Konsole. Drei DB-Tests in
   `stateLock.db.test.ts` erzwingen das Warten auf die Sperre, das Nachgeben
   gegenüber der Sperre, die gewonnen hat, und das Rennen gegen die
-  Domänen-Anmeldung mit nur einem Ausgang.
+  Domänen-Anmeldung mit nur einem Ausgang. Läuft das Warten auf die Sperre ab,
+  nennt die Fehlerzeile des Befehls die Sperre nicht mehr als die der
+  Protokollkette: der Satz gilt für beide Sperren.
 
 #### Linux & Kombi-Paket (`deploy/customer-package/`, Apache-2.0)
 

@@ -7,8 +7,9 @@ describe('describeFailure', () => {
     expect(describeFailure('not an error')).toBe('string');
     // A code that is the name of a property of every object finds no meaning.
     expect(describeFailure(Object.assign(new Error('the message stays out'), { code: 'constructor' }))).toBe('Error (constructor)');
+    // The lock of the appends or the lock of a person: the sentence names no lock in particular, the line around it does.
     expect(describeFailure(Object.assign(new Error('canceling statement'), { code: '55P03' }))).toBe(
-      'Error (55P03), lock wait timed out, another process holds the ledger lock',
+      'Error (55P03), lock wait timed out, another process holds the lock this step needs',
     );
   });
 });

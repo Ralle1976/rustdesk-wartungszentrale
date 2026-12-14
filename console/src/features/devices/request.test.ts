@@ -262,7 +262,7 @@ describe('handleDevice', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     const response = await handlerWith(new RateLimits())(post('/api/audit/conn', '{"id":"1","uuid":"u"}'), failingWith(timingOut));
     expect([response.status, response.headers.get('retry-after')]).toEqual([503, '10']);
-    expect(log).toHaveBeenCalledWith('ledger append failed: Error (55P03), lock wait timed out, another process holds the ledger lock');
+    expect(log).toHaveBeenCalledWith('ledger append failed: Error (55P03), lock wait timed out, another process holds the lock this step needs');
     expect(log.mock.calls.flat().join(' ')).not.toContain('canceling statement');
   });
 
