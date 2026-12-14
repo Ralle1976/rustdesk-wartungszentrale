@@ -255,6 +255,20 @@ AGPL-3.0-Kerne (RustDesk Client & Server) stehen in
   anbietet („von Auditor ohne Export zu Auditor mit Export“); Einträge, die
   eine Person mit ihrer Rolle anlegen, lesen sich ebenso. Drei Unit-Tests in
   `auditLabels.test.ts` decken beide Richtungen und die Anlage.
+- **`person lock` und `person unlock` nahmen die Personensperre nicht**: die
+  Konsole entscheidet über eine Sperre in einer Transaktion mit der Sperre
+  der Person; die Kommandozeile las den Zustand ohne sie und schrieb
+  bedingungslos. Eine Domänen-Anmeldung, die im Moment der Sperrung ihre
+  Sitzung öffnete, konnte diese an einer gesperrten Person behalten, und
+  eine Änderung, die zwischen Lesen und Schreiben dazwischenkam, wurde
+  überschrieben. Beide Befehle laufen jetzt wie die Konsole: Sie warten auf
+  die Sperre der Person, lesen den Zustand darunter, ändern die Zeile nur,
+  solange sie den gesehenen Zustand zeigt, und zählen die beendeten
+  Sitzungen unter der Sperre — der Eintrag in der Kette nennt sie („N
+  Sitzungen beendet“), wie der Eintrag der Konsole. Drei DB-Tests in
+  `stateLock.db.test.ts` erzwingen das Warten auf die Sperre, das Nachgeben
+  gegenüber der Sperre, die gewonnen hat, und das Rennen gegen die
+  Domänen-Anmeldung mit nur einem Ausgang.
 
 #### Linux & Kombi-Paket (`deploy/customer-package/`, Apache-2.0)
 

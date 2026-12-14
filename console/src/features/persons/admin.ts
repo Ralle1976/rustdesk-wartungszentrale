@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { Prisma } from '../../generated/prisma/client';
 import { ALL_ROLES, mayChange, type AnyRole } from '../auth/keyrule';
 import { WORD_MS, hashSecret, newWord } from '../auth/secrets';
 import { AdminError, type AdminDb } from '../devices/admin';
@@ -91,18 +92,19 @@ export async function addPerson(db: AdminDb, args: { name: string; role: string 
 // Whether a person has a way back in: a key or an SSO link that counts, or a word that is still open. The lock lets
 // the open words expire, so a word that is still open on a locked person was issued after the lock, on purpose —
 // the way back the error message of a refused unlock names.
-async function waysBack(db: AdminDb, person: PersonRecord, now: Date): Promise<boolean> {
+async function waysBack(tx: Prisma.TransactionClient, person: PersonRecord, now: Date): Promise<boolean> {
   const [keys, links, words] = await Promise.all([
-    db.prisma.passkey.count({ where: { person_id: person.id, revoked_at: null } }),
-    db.prisma.sso_identity.count({ where: { person_id: person.id, revoked_at: null } }),
-    db.prisma.invitation.count({ where: { person_id: person.id, used_at: null, expires_at: { gt: now } } }),
+    tx.passkey.count({ where: { person_id: person.id, revoked_at: null } }),
+    tx.sso_identity.count({ where: { person_id: person.id, revoked_at: null } }),
+    tx.invitation.count({ where: { person_id: person.id, used_at: null, expires_at: { gt: now } } }),
   ]);
   return keys > 0 || links > 0 || (person.state === 'disabled' && words > 0);
 }
 
-// Switches a person off or on. Switching off ends the sessions, lets the open words of the person expire and leaves
-// the keys: the lock itself is reversible, the keys are the person's proof and stay until they are reset. The owner
-// cannot be switched off.
+// Switches a person off or on, under the lock of the person as the console does it (admin/userState.ts): a sign-in
+// that waits for the same lock cannot open a session this decision does not see. Switching off ends the sessions,
+// lets the open words of the person expire and leaves the keys: the lock itself is reversible, the keys are the
+// person's proof and stay until they are reset. The owner cannot be switched off.
 export async function setPersonState(
   db: AdminDb,
   args: { personId: string; state: 'active' | 'disabled' },
@@ -111,25 +113,43 @@ export async function setPersonState(
   now = new Date(),
 ): Promise<PersonRecord> {
   await requireCarrier(db, carrier);
-  const row = looksLikeUuid(args.personId) ? await db.prisma.person.findUnique({ where: { id: args.personId } }) : null;
-  if (!row) throw new AdminError('Diese Person gibt es nicht.');
-  const person = toRecord(row);
-  if (person.role === 'owner' && args.state === 'disabled') throw new AdminError('Den Eigentümer lässt sich nicht sperren. Der Weg zurück für den Eigentümer sind die Wiederherstellungscodes.');
-  if (person.state === args.state) throw new AdminError(`„${person.name}“ ist bereits ${args.state === 'active' ? 'freigeschaltet' : 'gesperrt'}.`);
-  if (args.state === 'active' && !(await waysBack(db, person, now))) {
-    throw new AdminError(`„${person.name}“ hat keinen Passkey, keine SSO-Verknüpfung und kein offenes Einrichtungswort. Mit „Passkey zurücksetzen“ ein neues Wort ausgeben und dann freischalten.`);
-  }
-  await appendLedger(db.pool, {
-    kind: 'ADMIN', payload: { type: args.state === 'active' ? 'person_enable' : 'person_disable', person: brief(person), ...actorOf(carrier) },
-  }, anchors);
-  await db.prisma.$transaction([
-    db.prisma.person.update({ where: { id: person.id }, data: { state: args.state } }),
-    ...(args.state === 'disabled' ? [
-      db.prisma.invitation.updateMany({ where: { person_id: person.id, used_at: null }, data: { expires_at: now } }),
-      db.prisma.console_session.updateMany({ where: { person_id: person.id, ended_at: null }, data: { ended_at: now } }),
-    ] : []),
-  ]);
-  return { ...person, state: args.state };
+  return db.prisma.$transaction(
+    async (tx) => {
+      await lockPerson(tx, args.personId);
+      // Read under the lock: the state the checks name is the state the change below is conditional on.
+      const row = looksLikeUuid(args.personId) ? await tx.person.findUnique({ where: { id: args.personId } }) : null;
+      if (!row) throw new AdminError('Diese Person gibt es nicht.');
+      const person = toRecord(row);
+      if (person.role === 'owner' && args.state === 'disabled') throw new AdminError('Den Eigentümer lässt sich nicht sperren. Der Weg zurück für den Eigentümer sind die Wiederherstellungscodes.');
+      if (person.state === args.state) throw new AdminError(`„${person.name}“ ist bereits ${args.state === 'active' ? 'freigeschaltet' : 'gesperrt'}.`);
+      if (args.state === 'active' && !(await waysBack(tx, person, now))) {
+        throw new AdminError(`„${person.name}“ hat keinen Passkey, keine SSO-Verknüpfung und kein offenes Einrichtungswort. Mit „Passkey zurücksetzen“ ein neues Wort ausgeben und dann freischalten.`);
+      }
+      // Counted under the lock: a sign-in that won the lock first opened its session, and this count names it.
+      const sessionsEnded =
+        args.state === 'disabled' ? await tx.console_session.count({ where: { person_id: person.id, ended_at: null } }) : 0;
+      const entry = await appendLedger(db.pool, {
+        kind: 'ADMIN',
+        payload: {
+          type: args.state === 'active' ? 'person_enable' : 'person_disable',
+          person: brief(person),
+          ...(args.state === 'disabled' ? { sessions_ended: sessionsEnded } : {}),
+          ...actorOf(carrier),
+        },
+      }, anchors);
+      // Conditional: the row changes only while it shows the state this command saw. The entry stays as the record
+      // of the attempt.
+      const changed = await tx.person.updateMany({ where: { id: person.id, state: person.state }, data: { state: args.state } });
+      if (changed.count !== 1) throw new AdminError(`„${person.name}“ ist zwischenzeitlich anders verändert worden. Der Versuch steht in der Kette als Eintrag ${entry.seq}.`);
+      if (args.state === 'disabled') {
+        await tx.invitation.updateMany({ where: { person_id: person.id, used_at: null }, data: { expires_at: now } });
+        await tx.console_session.updateMany({ where: { person_id: person.id, ended_at: null }, data: { ended_at: now } });
+      }
+      return { ...person, state: args.state };
+    },
+    // Waiting for the person lock (at most 5 s, lock_timeout) and the ledger append need more than the default.
+    { timeout: 10_000 },
+  );
 }
 
 // Withdraws every key of the person, ends their sessions, withdraws every open setup word and gives a new word for
