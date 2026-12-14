@@ -104,7 +104,10 @@ function audit<T extends Report>(
   return {
     schema,
     async handle(report, context: DeviceContext) {
-      const device = await ensureDevice(context, report);
+      // The row follows the chain here as it does for the heartbeat: the entry of an address change stands first,
+      // the tag of the row after it (wave 6, E6). A device that is not active gets no entry, so its row keeps the
+      // tag and the change waits; an append the chain does not take leaves the tag as well.
+      const device = await ensureDevice(context, report, {}, { deferTag: true });
       if (device.state !== 'active') return skipped(device.state);
       // One reading of the clock per report: it stands in the payload and, without a nonce, in the key as well.
       const receivedAt = new Date().toISOString();
@@ -114,6 +117,8 @@ function audit<T extends Report>(
       };
       // The budget of the process only when it really comes to an append.
       await context.admitAppend();
+      // The tag of the row after an entry of this report stands in the chain.
+      const follow = (tag: string) => context.prisma.device.update({ where: { id: device.id }, data: { address_tag_last: tag } });
       try {
         await appendLedger(context.pool, { kind: 'SESSION', payload }, context.anchors);
       } catch (error) {
@@ -121,11 +126,15 @@ function audit<T extends Report>(
           // The repeat is counted. Did it come from another address than the entry? Then it is warned about as well.
           const first = await firstEntry(context.pool, event);
           if (first && first.address_tag !== context.addressTag) warned(first.seq);
+          // The entry counts, so the row follows it with the tag the entry carries: an attempt that ended between
+          // its append and its row would leave the row behind.
+          if (typeof first?.address_tag === 'string' && first.address_tag !== device.address_tag_last) await follow(first.address_tag);
           return repeated();
         }
         // Whatever failed, the chain did not take the report: the request layer answers 503 and the client repeats it.
         throw new AppendFailed(error);
       }
+      if (device.addressChanged) await follow(context.addressTag);
       if (!report.nonce) noNonce();
       return stored();
     },

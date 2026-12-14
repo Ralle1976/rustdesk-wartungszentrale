@@ -60,7 +60,8 @@ export async function ensureDevice(
   context: DeviceContext,
   report: { id: string; uuid: string },
   seen: Seen = {},
-  // The heartbeat defers the changed-tag write: its entry must stand in the chain first (wave 6, E6).
+  // The heartbeat and the session reports defer the changed-tag write: its entry must stand in the chain first
+  // (wave 6, E6; endpoints.ts).
   options: { deferTag?: boolean } = {},
 ): Promise<DeviceRecord> {
   const key = { rustdesk_id: report.id, device_uuid: report.uuid, zone: context.zone };
@@ -95,7 +96,7 @@ export async function ensureDevice(
 
 // What a message writes on a row that exists: the time it was seen, the version it sent, and the address tag when it
 // differs. An empty version counts as a missing one. A row without a tag so far (written by hand) gets the tag
-// without an alarm: nothing was seen before it. With deferTag the heartbeat holds back the changed-tag write until
+// without an alarm: nothing was seen before it. With deferTag the report holds back the changed-tag write until
 // its entry stands in the chain; the first tag of a row needs no entry and is written as ever.
 async function touch(context: DeviceContext, row: Row, seen: Seen, options: { deferTag?: boolean } = {}): Promise<DeviceRecord> {
   const noAddressBefore = row.address_tag_last === null;

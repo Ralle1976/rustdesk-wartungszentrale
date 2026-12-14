@@ -239,6 +239,21 @@ AGPL-3.0-Kerne (RustDesk Client & Server) stehen in
   Sitzungsbericht in der Kette, wie jeder andere auch. Der DB-Test
   `contract_theInventoryLeavesTheChangeOfTheAddressToTheHeartbeat` in
   `heartbeat.db.test.ts` beweist es.
+- **Ein Sitzungsbericht verschluckte einen Adresswechsel gleich mit**: meldete
+  ein Gerät, das nicht freigegeben war (wartend oder gesperrt), einen
+  Sitzungsbericht von einer neuen Adresse, nahm die Zeile das Kürzel der
+  Adresse an, ohne dass ein Eintrag entstand — nach der Freigabe sah jeder
+  folgende Bericht keinen Wechsel mehr, und die Geräteliste zeigte ihn nie.
+  Das Gleiche geschah, wenn die Protokollkette einen Bericht nicht nahm: Die
+  Zeile trug das neue Kürzel, und der wiederholte Bericht meldete „kein
+  Wechsel“. Die Sitzungsberichte (Verbindung, Datei, Alarm) folgen jetzt der
+  Regel des Heartbeats: Der Eintrag steht zuerst, das Kürzel der Zeile
+  danach; ohne Eintrag bleibt das Kürzel stehen, und der Wechsel wartet auf
+  den nächsten Bericht. Wiederholt der Client einen Bericht, dessen Eintrag
+  schon steht, folgt die Zeile dem Eintrag mit dem Kürzel, das er trägt.
+  Zwei DB-Tests in `reportAddress.db.test.ts` beweisen beides auf dem
+  echten Reportpfad der Routen, samt der Antwort 503 und der Zählung auf der
+  Geräteliste.
 - **Ein Gerät ohne Mandanten ließ sich sperren und kam nicht zurück**: die
   Geräte-Seite bietet für ein wartendes Gerät keine Sperre an, der
   API-Aufruf und `device disable` aber schon. Gesperrt und ohne Mandanten
