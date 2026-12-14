@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_SESSION_FILTER, SESSIONS_PER_PAGE, parseSessionFilter, sessionFilterValues } from './sessions';
+import { auditDeviceLink, EMPTY_SESSION_FILTER, SESSIONS_PER_PAGE, parseSessionFilter, sessionFilterValues } from './sessions';
 
 describe('the filter of the sessions', () => {
   it('filter_narrowsNothingWithoutValues', () => {
@@ -51,5 +51,15 @@ describe('the filter of the sessions', () => {
     // A name that stands for several values takes the first; a name that is not there is empty.
     expect(sessionFilterValues({ device: ['234567890', '123456789'], zone: undefined }).device).toBe('234567890');
     expect(sessionFilterValues({}).zone).toBe('');
+  });
+});
+
+describe('the link from a session to the audit log', () => {
+  it('link_namesOneDeviceWithItsWholeIdentity', () => {
+    // The ID alone lists every device that carries it: the reader of the audit log takes a device for exactly this
+    // one only with its UUID and its zone, and the link brings all three.
+    expect(auditDeviceLink('410200455', 'c3RhZ2VzLXNlc3MtMQ==', 'kunden')).toBe(
+      '/audit?device=410200455&uuid=c3RhZ2VzLXNlc3MtMQ%3D%3D&zone=kunden',
+    );
   });
 });

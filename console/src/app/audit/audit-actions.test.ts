@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AuditIntegrityReport } from '../../features/audit/service';
-import { describeVerifyResult, toParams } from './audit-actions';
+import { auditDeviceLink } from '../../features/devices/sessions';
+import { auditFilterValues, describeVerifyResult, toParams } from './audit-actions';
 import { EMPTY_FILTER } from './auditLabels';
 
 const reportWith = (
@@ -20,6 +21,18 @@ describe('toParams', () => {
   it('names the fields as the API reads them and trims what was typed', () => {
     const params = toParams({ ...EMPTY_FILTER, kind: 'ADMIN', actor: ' anna ', q: 'abcd' });
     expect(Object.fromEntries(params)).toEqual({ kind: 'ADMIN', actor: 'anna', q: 'abcd' });
+  });
+});
+
+describe('auditFilterValues', () => {
+  it('reads the link of a device back as the filter of exactly this device, signs included', () => {
+    // The sessions and the device page build their link with auditDeviceLink.
+    const target = new URL(auditDeviceLink('123 456', 'a+b/c=', 'intern'), 'https://wartung.test');
+    expect(auditFilterValues(Object.fromEntries(target.searchParams))).toMatchObject({
+      device: '123 456',
+      uuid: 'a+b/c=',
+      zone: 'intern',
+    });
   });
 });
 

@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useState } from 'react';
-import { EMPTY_SESSION_FILTER, type SessionFilterValues, type SessionPage } from '../../features/devices/sessions';
+import { auditDeviceLink, EMPTY_SESSION_FILTER, type SessionFilterValues, type SessionPage } from '../../features/devices/sessions';
 import { Icon } from '../../components/icons';
 import { ScrollingTable } from '../../components/scrolling-table';
 import { formatPageTime } from '../../lib/pageTime';
@@ -267,7 +267,7 @@ export function SessionsPanel({ initial, initialFilter, canExport }: Props) {
                       <td role="cell" data-label="Nachweis">
                         <div className="inline-actions">
                           <Link
-                            href={`/audit?device=${encodeURIComponent(session.rustdeskId)}`}
+                            href={auditDeviceLink(session.rustdeskId, session.deviceUuid, session.zone)}
                             className="btn btn-sm"
                             title="Protokolleinträge dieses Geräts im Audit-Log"
                           >

@@ -99,8 +99,15 @@ test('sitzungen_showTheSessionsOfTheLedger', async ({ browser }) => {
   await expect(page).toHaveURL(new RegExp(`/sitzungen\\?device=${DEVICE_ID}`));
   await expect(page.getByLabel('RustDesk-ID')).toHaveValue(DEVICE_ID);
 
-  // The proof of a session stands in the audit log, filtered by the device.
+  // The proof of a session stands in the audit log, narrowed to this one device: the reader of the audit log
+  // takes a device for exactly this one only with its UUID and its zone; the ID alone lists every device of the ID.
   await page.getByRole('link', { name: 'Protokoll' }).first().click();
-  await expect(page).toHaveURL(new RegExp(`/audit\\?device=${DEVICE_ID}`));
+  await expect(page).toHaveURL(/\/audit\?/);
+  const target = new URL(page.url());
+  expect([target.pathname, Object.fromEntries(target.searchParams)]).toEqual([
+    '/audit',
+    { device: DEVICE_ID, uuid: DEVICE_UUID, zone: 'kunden' },
+  ]);
   await expect(page.getByRole('textbox', { name: 'Gerät' })).toHaveValue(DEVICE_ID);
+  await expect(page.getByLabel('Geräte-UUID')).toHaveValue(DEVICE_UUID);
 });

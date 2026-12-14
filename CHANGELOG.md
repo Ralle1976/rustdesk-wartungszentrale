@@ -222,6 +222,14 @@ AGPL-3.0-Kerne (RustDesk Client & Server) stehen in
   wurden; Datei, Eintrag und Liste können nicht mehr auseinanderlaufen. Der
   End-zu-End-Test `17-audit-export` vergleicht Zeilenzahl der Datei, Filter
   und Zählung des Eintrags mit der Liste.
+- **Der Protokoll-Link der Sitzungsliste zeigte mehr als das eine Gerät**:
+  er trug nur die RustDesk-ID. Das Audit-Log benennt ein Gerät erst mit ID,
+  UUID und Zone; die ID allein listet jedes Gerät, das sie trägt, und der
+  Nachweis einer Sitzung stand so zwischen den Einträgen eines anderen
+  Geräts. Sitzungsliste und Geräteseite bauen den Link jetzt aus einer Stelle
+  mit allen drei Teilen (`auditDeviceLink`). Der End-zu-End-Test
+  `11-sitzungen` liest den Link zurück; je ein Unit-Test in
+  `sessions.test.ts` und `audit-actions.test.ts` prüft Adresse und Rücklesen.
 
 #### Linux & Kombi-Paket (`deploy/customer-package/`, Apache-2.0)
 

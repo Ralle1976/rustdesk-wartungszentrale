@@ -7,8 +7,7 @@ import { AuditEntryList } from '../../audit/audit-entry-list';
 import { context } from '../../../features/auth/context';
 import { requireSession } from '../../../features/auth/guard';
 import { onlineStatus } from '../../../features/devices/status';
-import { sessionStateWord } from '../../../features/devices/sessions';
-import { listSessions } from '../../../features/devices/sessions';
+import { auditDeviceLink, listSessions, sessionStateWord } from '../../../features/devices/sessions';
 import type { Zone } from '../../../lib/zones';
 import { readAddressChange, readDeviceDetail, readDeviceHistory, DEVICE_ID_RE } from '../../../features/devices/detail';
 import { statusBadge, zoneLabel } from '../devices-labels';
@@ -51,9 +50,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const sessionsLink =
     `/sitzungen?device=${encodeURIComponent(triple.rustdeskId)}&zone=${encodeURIComponent(triple.zone)}` +
     `&uuid=${encodeURIComponent(triple.deviceUuid)}`;
-  const auditLink =
-    `/audit?device=${encodeURIComponent(triple.rustdeskId)}&uuid=${encodeURIComponent(triple.deviceUuid)}` +
-    `&zone=${encodeURIComponent(triple.zone)}`;
+  const auditLink = auditDeviceLink(triple.rustdeskId, triple.deviceUuid, triple.zone);
   // A device that cannot report says why its session list is empty: the general emptiness would read like a
   // fault (AT-W6-16).
   const sessionsEmptyText =

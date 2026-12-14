@@ -104,6 +104,13 @@ export function sessionFilterValues(params: Record<string, string | string[] | u
   return { device: one('device'), zone: one('zone'), uuid: one('uuid'), from: one('from'), to: one('to') };
 }
 
+// The address of the audit log for exactly one device. The reader of the audit log names a device only with all
+// three parts of the identity triple (ID, UUID and zone): the ID alone lists every device that carries the ID. Every
+// link from a session or from a device to its entries brings all three.
+export function auditDeviceLink(device: string, uuid: string, zone: string): string {
+  return `/audit?${new URLSearchParams({ device, uuid, zone })}`;
+}
+
 type SessionRowRaw = {
   rustdesk_id: string;
   device_uuid: string;
