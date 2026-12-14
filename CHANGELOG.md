@@ -203,6 +203,17 @@ AGPL-3.0-Kerne (RustDesk Client & Server) stehen in
   Einlösung macht einen nicht gebundenen Schlüssel ungültig, bevor er
   gespeichert wird). Mit entfernter Sperre scheitern drei davon, ohne die
   Rollenprüfung unter der Sperre der sechste.
+- **Die Audit-Liste nannte den Filter eines Sitzungsexports nicht**: der
+  Eintrag „Sitzungen exportiert“ sagte Dateiformat und Zeilenzahl, aber
+  weder Gerät, Zone noch Zeitraum, mit denen die Datei gelesen wurde —
+  obwohl der Eintrag genau diese Filterwerte speichert und der
+  Geräteexport seine schon nennt. Die Zeile unter dem Satz nennt jetzt
+  Gerät, Zone und die Tage des Zeitraums in der Zeitzone der Seiten
+  („CSV · 3 Sitzungen · Gerät 410200301 · Zone Kunden · 03.12.2026 bis
+  04.12.2026“); Einträge ohne Filter lesen sich wie bisher. Vier
+  Unit-Tests in `auditLabels.test.ts` und drei in `pageTime.test.ts`
+  decken Winter- und Sommerzeit, einzelne Grenzen und Werte, die kein
+  Datum sind. Am gespeicherten Eintrag ändert sich nichts.
 
 #### Linux & Kombi-Paket (`deploy/customer-package/`, Apache-2.0)
 

@@ -65,6 +65,14 @@ export function formatDateInput(raw: string): string {
   return match ? `${match[3]}.${match[2]}.${match[1]}` : raw;
 }
 
+const dayStamp = new Intl.DateTimeFormat('de-DE', { timeZone: DISPLAY_ZONE, day: '2-digit', month: '2-digit', year: 'numeric' });
+
+// 03.12.2026: the calendar day an instant lies in, in the zone. A text that is no instant names no day.
+export function formatDay(instant: Date | string): string | null {
+  const date = typeof instant === 'string' ? new Date(instant) : instant;
+  return Number.isNaN(date.getTime()) ? null : dayStamp.format(date);
+}
+
 // The wall clock of the zone at an instant. `utc` is that reading as a UTC figure: it differs from the instant by
 // exactly the offset of the zone, which is how the offset is read without a table of it.
 type WallClock = { year: number; month: number; day: number; utc: number };

@@ -2,6 +2,7 @@ import type { AuditEntryView } from '../../features/audit/service';
 import { roleLabel } from '../../features/auth/keyrule';
 import { deviceZoneLabel } from '../../features/devices/deviceList';
 import { formatDateInput } from '../../lib/pageTime';
+import { sessionExportFilter } from './exportFilter';
 
 type Payload = Record<string, unknown>;
 
@@ -181,7 +182,10 @@ export function describeEntry(entry: Pick<AuditEntryView, 'actionType' | 'payloa
     case 'session_export': {
       const format = text(payload.format)?.toUpperCase() ?? null;
       const rows = count(payload.row_count);
-      return { text: 'Sitzungen exportiert', detail: joined([format, rows ? `${rows} Sitzungen` : null]) };
+      return {
+        text: 'Sitzungen exportiert',
+        detail: joined([format, rows ? `${rows} Sitzungen` : null, ...sessionExportFilter(payload.filter)]),
+      };
     }
     case 'device_export': {
       const format = text(payload.format)?.toUpperCase() ?? null;

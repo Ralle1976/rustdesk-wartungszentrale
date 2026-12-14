@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { displayZoneLabel, displayDay, formatDateInput, formatMinute, formatPageTime, instantInDisplayZone } from './pageTime';
+import { displayZoneLabel, displayDay, formatDateInput, formatDay, formatMinute, formatPageTime, instantInDisplayZone } from './pageTime';
 
 const zoneOfTheRun = process.env.TZ;
 
@@ -45,6 +45,24 @@ describe('formatDateInput', () => {
   it('leaves what is not a date field value as it is', () => {
     expect(formatDateInput('')).toBe('');
     expect(formatDateInput('letzten Montag')).toBe('letzten Montag');
+  });
+});
+
+describe('formatDay', () => {
+  it('names the calendar day of an instant in the zone, in winter and in summer time', () => {
+    expect(formatDay('2026-12-02T23:00:00Z')).toBe('03.12.2026');
+    expect(formatDay('2026-12-02T22:59:59Z')).toBe('02.12.2026');
+    expect(formatDay('2026-07-01T02:52:58Z')).toBe('01.07.2026');
+    expect(formatDay(new Date('2026-06-30T22:00:00.000Z'))).toBe('01.07.2026');
+  });
+
+  it('does not follow the zone of the runtime', () => {
+    process.env.TZ = 'Asia/Tokyo';
+    expect(formatDay('2026-12-02T23:00:00Z')).toBe('03.12.2026');
+  });
+
+  it('names no day for a text that is no instant', () => {
+    expect(formatDay('neulich')).toBeNull();
   });
 });
 

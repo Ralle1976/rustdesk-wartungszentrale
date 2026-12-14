@@ -133,6 +133,42 @@ describe('describeEntry', () => {
     });
   });
 
+  it('names the filter a session export was read with', () => {
+    // The filter of the sessions page: a RustDesk ID, a zone and days in the zone of the pages. The end of a period
+    // is the first instant after its last day, so 23:00 UTC of a winter day ends that day and not the next.
+    const payload = {
+      format: 'csv',
+      row_count: 3,
+      filter: { device: '410200301', zone: 'kunden', from: '2026-12-02T23:00:00.000Z', to: '2026-12-04T23:00:00.000Z' },
+    };
+    expect(describeEntry({ actionType: 'session_export', payload })).toEqual({
+      text: 'Sitzungen exportiert',
+      detail: 'CSV · 3 Sitzungen · Gerät 410200301 · Zone Kunden · 03.12.2026 bis 04.12.2026',
+    });
+  });
+
+  it('reads the days of a session export in the zone of the pages, in summer time as well', () => {
+    const payload = { format: 'json', row_count: 2, filter: { device: null, zone: 'intern', from: '2026-07-04T22:00:00.000Z', to: '2026-07-05T22:00:00.000Z' } };
+    // A period of one day names that day once.
+    expect(describeEntry({ actionType: 'session_export', payload })).toEqual({
+      text: 'Sitzungen exportiert',
+      detail: 'JSON · 2 Sitzungen · Zone Intern · 05.07.2026',
+    });
+  });
+
+  it('names the one bound a period of a session export has with ab or bis', () => {
+    const base = { format: 'csv', row_count: 2 };
+    const detail = (filter: Record<string, string>): string | null =>
+      describeEntry({ actionType: 'session_export', payload: { ...base, filter } }).detail;
+    expect(detail({ from: '2026-12-02T23:00:00.000Z' })).toBe('CSV · 2 Sitzungen · ab 03.12.2026');
+    expect(detail({ to: '2026-12-04T23:00:00.000Z' })).toBe('CSV · 2 Sitzungen · bis 04.12.2026');
+  });
+
+  it('leaves a period out of a session export whose bound is no date', () => {
+    const payload = { format: 'csv', row_count: 2, filter: { from: 'neulich', to: 42 } };
+    expect(describeEntry({ actionType: 'session_export', payload })).toEqual({ text: 'Sitzungen exportiert', detail: 'CSV · 2 Sitzungen' });
+  });
+
   it('names the filter a device export was read with', () => {
     expect(
       describeEntry({
