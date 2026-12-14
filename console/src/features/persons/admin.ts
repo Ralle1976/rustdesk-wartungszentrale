@@ -3,7 +3,7 @@ import type { Prisma } from '../../generated/prisma/client';
 import { ALL_ROLES, mayChange, type AnyRole } from '../auth/keyrule';
 import { WORD_MS, hashSecret, newWord } from '../auth/secrets';
 import { AdminError, type AdminDb } from '../devices/admin';
-import { describeFailure } from '../../lib/failure';
+import { describeFailure, isLockWaitTimeout } from '../../lib/failure';
 import { appendLedger, type AnchorSource } from '../ledger/ledger';
 import { actorOf, brief, toRecord, type Carrier, type PersonRecord } from './entry';
 import { lockPerson } from './lock';
@@ -101,6 +101,21 @@ async function waysBack(tx: Prisma.TransactionClient, person: PersonRecord, now:
   return keys > 0 || links > 0 || (person.state === 'disabled' && words > 0);
 }
 
+// What the command says when the wait for the lock of a person ran out of time: the reason, and that nothing changed.
+const LOCK_WAIT_SENTENCE =
+  'Ein anderer Vorgang bearbeitet diese Person gerade, zum Beispiel eine Anmeldung. Der Befehl hat 5 Sekunden gewartet ' +
+  'und nichts verändert. Bitte später wiederholen.';
+
+// Prisma wraps the timeout of its raw query (lib/failure.ts, isLockWaitTimeout): the operator gets the sentence.
+async function takePersonLock(tx: Prisma.TransactionClient, personId: string): Promise<void> {
+  try {
+    await lockPerson(tx, personId);
+  } catch (error) {
+    if (isLockWaitTimeout(error)) throw new AdminError(LOCK_WAIT_SENTENCE);
+    throw error;
+  }
+}
+
 // Switches a person off or on, under the lock of the person as the console does it (admin/userState.ts): a sign-in
 // that waits for the same lock cannot open a session this decision does not see. Switching off ends the sessions,
 // lets the open words of the person expire and leaves the keys: the lock itself is reversible, the keys are the
@@ -115,7 +130,7 @@ export async function setPersonState(
   await requireCarrier(db, carrier);
   return db.prisma.$transaction(
     async (tx) => {
-      await lockPerson(tx, args.personId);
+      await takePersonLock(tx, args.personId);
       // Read under the lock: the state the checks name is the state the change below is conditional on.
       const row = looksLikeUuid(args.personId) ? await tx.person.findUnique({ where: { id: args.personId } }) : null;
       if (!row) throw new AdminError('Diese Person gibt es nicht.');
@@ -147,8 +162,10 @@ export async function setPersonState(
       }
       return { ...person, state: args.state };
     },
-    // Waiting for the person lock (at most 5 s, lock_timeout) and the ledger append need more than the default.
-    { timeout: 10_000 },
+    // The transaction has to outlive every wait it can run into: the person lock (5 s, lock_timeout), the lock of
+    // the appends (5 s) and the answer of the anchor source (5 s). Ended earlier, it would close after the entry of
+    // the chain stands and before the row follows it.
+    { timeout: 20_000 },
   );
 }
 

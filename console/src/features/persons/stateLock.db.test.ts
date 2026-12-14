@@ -7,6 +7,7 @@ import { resetLedger, rolledOut, type Anchors } from '../../../tests/db/helpers'
 import { makeSsoContext, signInThroughIdp } from '../../../tests/db/sso-harness';
 import { startTestDb, testPool, type TestDb } from '../../../tests/db/testdb';
 import { queryAuditLedger } from '../audit/service';
+import { AdminError } from '../devices/admin';
 import { setPersonState } from './admin';
 import type { Carrier } from './entry';
 
@@ -159,19 +160,45 @@ it('readsTheStateUnderTheLockAndYieldsToTheLockThatWon', async () => {
   expect((await queryAuditLedger(pool, { action: 'person_disable' })).entries).toHaveLength(0);
 });
 
+// What the command says when the wait for the lock ran out of time: the reason, and that nothing changed.
+const WAITED_OUT =
+  'Ein anderer Vorgang bearbeitet diese Person gerade, zum Beispiel eine Anmeldung. Der Befehl hat 5 Sekunden gewartet ' +
+  'und nichts verändert. Bitte später wiederholen.';
+
+it('namesAWaitForTheLockThatRunsOutOfTimeAndChangesNothing', async () => {
+  const admin = await makePerson('Admin Person', 'admin');
+  const target = await makePerson('Ziel Person');
+  await makePasskey(target.id);
+  // Another step holds the lock of the person longer than the command waits: after 5 s (lock_timeout) the wait ends.
+  // Prisma hands that timeout over wrapped in its own error (lib/failure.ts); measured here against the real client.
+  const holder = await holdPersonLock(target.id);
+  try {
+    const error = await setPersonState({ pool, prisma }, { personId: target.id, state: 'disabled' }, commandCarrier(admin), anchors)
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(AdminError);
+    expect((error as AdminError).message).toBe(WAITED_OUT);
+  } finally {
+    await holder.end().catch(() => {});
+  }
+  expect(await stateOf(target.id)).toBe('active');
+  expect((await queryAuditLedger(pool, { action: 'person_disable' })).entries).toHaveLength(0);
+}, 20_000);
+
 it('racesTheDisableAgainstTheDomainLoginWithOnlyOneOutcome', async () => {
   const ctx = context();
   const admin = await makePerson('Admin Person', 'admin');
   const target = await makePerson('Ziel Person');
   await makeLink(target.id, 'sub-rennen');
   const holder = await holdPersonLock(target.id);
-  // Both are caught where they start: should the test fail while the holder still holds the lock, the sign-in
-  // gives up on it after its lock timeout and rejects into a promise nobody awaits.
-  const callback = signInThroughIdp(ctx, 'sub-rennen').catch((error: unknown) => error);
-  const disabling = setPersonState({ pool, prisma }, { personId: target.id, state: 'disabled' }, commandCarrier(admin), anchors)
-    .catch((error: unknown) => error);
   try {
+    // The sign-in goes first and is caught where it starts: should the test fail while the holder still holds the
+    // lock, it gives up after its lock timeout and resolves into the promise awaited here or nowhere.
+    const callback = signInThroughIdp(ctx, 'sub-rennen').catch((error: unknown) => error);
     await waitForAdvisoryWaiters(1);
+    // The command follows once the sign-in waits: the clock of its own lock timeout (5 s) then starts late enough
+    // that a slow first half of the sign-in cannot end it before the second waiter shows.
+    const disabling = setPersonState({ pool, prisma }, { personId: target.id, state: 'disabled' }, commandCarrier(admin), anchors)
+      .catch((error: unknown) => error);
     // Both ask for the lock of the person while the holder decides: the proof that the command takes the lock of the sign-in.
     await waitForAdvisoryWaiters(2);
     await holder.query('COMMIT');

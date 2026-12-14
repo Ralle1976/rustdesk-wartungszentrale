@@ -265,12 +265,20 @@ AGPL-3.0-Kerne (RustDesk Client & Server) stehen in
   die Sperre der Person, lesen den Zustand darunter, ändern die Zeile nur,
   solange sie den gesehenen Zustand zeigt, und zählen die beendeten
   Sitzungen unter der Sperre — der Eintrag in der Kette nennt sie („N
-  Sitzungen beendet“), wie der Eintrag der Konsole. Drei DB-Tests in
+  Sitzungen beendet“), wie der Eintrag der Konsole. Vier DB-Tests in
   `stateLock.db.test.ts` erzwingen das Warten auf die Sperre, das Nachgeben
-  gegenüber der Sperre, die gewonnen hat, und das Rennen gegen die
-  Domänen-Anmeldung mit nur einem Ausgang. Läuft das Warten auf die Sperre ab,
-  nennt die Fehlerzeile des Befehls die Sperre nicht mehr als die der
-  Protokollkette: der Satz gilt für beide Sperren.
+  gegenüber der Sperre, die gewonnen hat, das Rennen gegen die
+  Domänen-Anmeldung mit nur einem Ausgang und ein Warten, das abläuft. Läuft
+  es ab (5 Sekunden), sagt der Befehl den Grund mit einem Satz und hat nichts
+  verändert: „Ein anderer Vorgang bearbeitet diese Person gerade, zum
+  Beispiel eine Anmeldung. Der Befehl hat 5 Sekunden gewartet und nichts
+  verändert. Bitte später wiederholen.“ Prisma reicht den Abbruch seiner
+  Rohabfrage verpackt weiter (eigener Code `P2010`, der `55P03` der Datenbank
+  nur im Inneren); die Fehlerzeile der Kommandozeile nennt deshalb beide Codes
+  (`PrismaClientKnownRequestError (P2010, 55P03), lock wait timed out …`) und
+  weiter keine Sperre als die der Protokollkette: der Satz gilt für beide.
+  Die Transaktion der beiden Befehle lebt länger als jedes Warten, das sie
+  annehmen kann (20 Sekunden).
 
 #### Linux & Kombi-Paket (`deploy/customer-package/`, Apache-2.0)
 
