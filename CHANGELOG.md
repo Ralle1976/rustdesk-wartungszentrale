@@ -239,6 +239,15 @@ AGPL-3.0-Kerne (RustDesk Client & Server) stehen in
   Sitzungsbericht in der Kette, wie jeder andere auch. Der DB-Test
   `contract_theInventoryLeavesTheChangeOfTheAddressToTheHeartbeat` in
   `heartbeat.db.test.ts` beweist es.
+- **Ein wartendes Gerät ließ sich sperren und kam nicht zurück**: die
+  Geräte-Seite bietet für ein wartendes Gerät keine Sperre an, der
+  API-Aufruf und `device disable` aber schon. Gesperrt und ohne Mandanten
+  hatte das Gerät keinen Weg zurück: Die Freigabe verlangt einen Mandanten,
+  die Zuordnung nimmt nur wartende Geräte, die Zurücknahme nur
+  zugeordnete. Beide Wege weisen die Sperre jetzt mit demselben Satz ab
+  („Das Gerät ist wartend …“), bevor ein Eintrag entsteht. Zwei DB-Tests in
+  `deviceLock.db.test.ts` beweisen beide Wege und dass die Kette leer
+  bleibt.
 
 #### Linux & Kombi-Paket (`deploy/customer-package/`, Apache-2.0)
 
