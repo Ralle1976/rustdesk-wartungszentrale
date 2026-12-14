@@ -214,6 +214,14 @@ AGPL-3.0-Kerne (RustDesk Client & Server) stehen in
   Unit-Tests in `auditLabels.test.ts` und drei in `pageTime.test.ts`
   decken Winter- und Sommerzeit, einzelne Grenzen und Werte, die kein
   Datum sind. Am gespeicherten Eintrag ändert sich nichts.
+- **Der Audit-Export las den getippten Filter statt des angewandten**: wer
+  im Filterformular einen anderen Namen eingab, ohne die Liste damit neu zu
+  lesen, bekam eine Datei und einen Ketten-Eintrag zu diesem getippten
+  Filter, während die Liste auf dem Bildschirm den alten zeigte. Der Export
+  nimmt jetzt den Filter, mit dem die Einträge auf dem Bildschirm gelesen
+  wurden; Datei, Eintrag und Liste können nicht mehr auseinanderlaufen. Der
+  End-zu-End-Test `17-audit-export` vergleicht Zeilenzahl der Datei, Filter
+  und Zählung des Eintrags mit der Liste.
 
 #### Linux & Kombi-Paket (`deploy/customer-package/`, Apache-2.0)
 

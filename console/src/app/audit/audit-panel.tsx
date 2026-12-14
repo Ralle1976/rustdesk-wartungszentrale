@@ -70,7 +70,9 @@ export function AuditPanel({ initialQuery, initialIntegrity, canExport, initialF
     setNotice('');
     setBusy(format);
     try {
-      const seq = await exportAudit(format, form);
+      // The file is a proof to hand on: it carries the filter the entries on screen were read with, not what stands
+      // unapplied in the form of the filter.
+      const seq = await exportAudit(format, applied);
       setNotice(`Audit-Log als ${format.toUpperCase()}-Datei exportiert und als Eintrag #${seq} protokolliert.`);
       await loadPage(page, applied, false);
     } catch (err) {
