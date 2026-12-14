@@ -17,11 +17,11 @@ import type { PrismaClient } from '../../generated/prisma/client';
 
 // The contract of the address change of the heartbeat (wave 6, AT-W6-35 a-e) and the address change the metric of
 // the device list counts (AT-W6-30): both on the real report path of the routes, on the database of the tests.
-type Endpoint = 'heartbeat' | 'conn';
+type Endpoint = 'heartbeat' | 'sysinfo' | 'conn';
 type Entry = { art: string; nutzlast: {
   type: string; event: string; reported: Record<string, unknown>; observed: Record<string, unknown>;
 } };
-const PATHS: Record<Endpoint, string> = { heartbeat: '/api/heartbeat', conn: '/api/audit/conn' };
+const PATHS: Record<Endpoint, string> = { heartbeat: '/api/heartbeat', sysinfo: '/api/sysinfo', conn: '/api/audit/conn' };
 const KEY = 'schluessel-der-vertragstests-mit-32-zeichen';
 const HERE = '203.0.113.10';
 const THERE = '198.51.100.7';
@@ -55,6 +55,7 @@ beforeAll(async () => {
   prisma = (await import('../../lib/prisma')).prisma;
   post = {
     heartbeat: (await import('../../app/api/heartbeat/route')).POST,
+    sysinfo: (await import('../../app/api/sysinfo/route')).POST,
     conn: (await import('../../app/api/audit/conn/route')).POST,
   };
 });
@@ -175,6 +176,23 @@ describe('the address change of the heartbeat', () => {
     const [first, second] = await Promise.all([change(), change()]);
     expect([first.status, second.status]).toEqual([200, 200]);
     expect(await ledger()).toHaveLength(1);
+    expect(await rowOf()).toEqual({ state: 'active', address_tag_last: tag(THERE) });
+  });
+
+  it('contract_theInventoryLeavesTheChangeOfTheAddressToTheHeartbeat', async () => {
+    await sessionDevice();
+    // The device moved and was started again: the client sends its inventory before its first heartbeat, from the
+    // new address. The inventory writes no entry, so it may not take the change from the heartbeat.
+    const response = await send('sysinfo', { ...samples.sysinfo, id: '234567890', uuid: UUID }, { 'x-real-ip': THERE });
+    expect([response.status, await response.text()]).toEqual([200, 'SYSINFO_UPDATED']);
+    expect(await ledger()).toEqual([]);
+    expect(await rowOf()).toEqual({ state: 'active', address_tag_last: tag(HERE) });
+    // The heartbeat from the same address enters the change, as it does without the inventory in between.
+    await change();
+    const rows = await ledger();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].nutzlast.type).toBe('heartbeat');
+    expect(rows[0].nutzlast.event.startsWith(`address_changed:234567890:${UUID}:kunden:`)).toBe(true);
     expect(await rowOf()).toEqual({ state: 'active', address_tag_last: tag(THERE) });
   });
 });

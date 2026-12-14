@@ -230,6 +230,15 @@ AGPL-3.0-Kerne (RustDesk Client & Server) stehen in
   mit allen drei Teilen (`auditDeviceLink`). Der End-zu-End-Test
   `11-sitzungen` liest den Link zurück; je ein Unit-Test in
   `sessions.test.ts` und `audit-actions.test.ts` prüft Adresse und Rücklesen.
+- **Die Bestandsaufnahme verschluckte einen Adresswechsel**: meldete ein
+  Gerät nach einem Wechsel seiner Adresse zuerst die Bestandsaufnahme
+  (Sysinfo), nahm die Zeile das Kürzel der neuen Adresse an, ohne einen
+  Eintrag zu schreiben — und der nächste Heartbeat sah keinen Wechsel mehr.
+  Die Geräteliste zeigte den Wechsel nie. Die Bestandsaufnahme lässt das
+  Kürzel jetzt stehen: der Wechsel steht mit dem nächsten Heartbeat oder
+  Sitzungsbericht in der Kette, wie jeder andere auch. Der DB-Test
+  `contract_theInventoryLeavesTheChangeOfTheAddressToTheHeartbeat` in
+  `heartbeat.db.test.ts` beweist es.
 
 #### Linux & Kombi-Paket (`deploy/customer-package/`, Apache-2.0)
 

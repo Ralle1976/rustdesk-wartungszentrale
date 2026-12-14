@@ -184,7 +184,9 @@ export const heartbeat: DeviceEndpoint<Heartbeat> = {
 export const inventory: DeviceEndpoint<Sysinfo> = {
   schema: sysinfoSchema,
   async handle(report, context) {
-    const device = await ensureDevice(context, report);
+    // The inventory writes no entry, so it leaves the change of the address to the reports that write one: a tag
+    // it took would keep the next heartbeat from reporting the change.
+    const device = await ensureDevice(context, report, {}, { deferTag: true });
     await saveInventory(context.prisma, device.id, report);
     // The client marks the upload as done only for exactly this text (src/hbbs_http/sync.rs, tag 1.5.3).
     return new Response('SYSINFO_UPDATED', { status: 200, headers: { 'content-type': 'text/plain' } });
