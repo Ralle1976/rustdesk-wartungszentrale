@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdtemp, rm, writeFile, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { Client, type Pool } from 'pg';
 import { startTestDb, testPool, type TestDb } from '../../../tests/db/testdb';
 import { resetLedger } from '../../../tests/db/helpers';

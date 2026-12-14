@@ -88,8 +88,6 @@ const send = (endpoint: Endpoint, message: unknown, headers: Record<string, stri
 const tag = (address: string) => addressTag(KEY, address);
 const ledger = async (): Promise<Entry[]> =>
   (await pool.query<Entry>('SELECT art, nutzlast FROM public.ledger_entry ORDER BY seq')).rows;
-// The context of the console side, with the anchor file the device side of this file already works on.
-const consoleContext = () => ({ prisma, pool, anchors });
 // A reading SignedIn of the console as the export needs it; these tests say nothing about sessions.
 const me = (role: string): SignedIn =>
   ({ personId: 'test-person', name: 'Anna Beispiel', role, sessionId: 'test-session', verifiedAt: new Date() });
