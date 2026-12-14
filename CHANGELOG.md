@@ -204,6 +204,19 @@ AGPL-3.0-Kerne (RustDesk Client & Server) stehen in
   gespeichert wird). Mit entfernter Sperre scheitern drei davon, ohne die
   Rollenprüfung unter der Sperre der sechste.
 
+#### Linux & Kombi-Paket (`deploy/customer-package/`, Apache-2.0)
+
+- **`new-device.txt` nannte die Relay-Adresse nicht**: beide Installer trugen
+  die Relay-Adresse in den Client ein, lasen sie zurück und zeigten sie am
+  Ende auf dem Bildschirm. Die Datei zum Notieren (`new-device.txt`) führte
+  aber nur die API-Adresse, obwohl die Readme des Pakets und die Anleitung
+  beide Adressen darin nennen. Jetzt steht die Zeile `Relay-Server:` auch in
+  der Datei, wenn das Paket eine Relay-Adresse trägt; ohne Relay-Adresse
+  bleibt sie weg. Der Linux-Installer beweist es im Mock-Lauf
+  (`test-linux-installer` 11, ohne Adressen Test 7). Der Windows-Installer ist
+  am Text geprüft (`install-script`), weil sein Parser-Test nur unter Windows
+  läuft.
+
 ### Geändert
 
 #### Konsole (`console/`, Apache-2.0)

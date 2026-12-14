@@ -596,6 +596,10 @@ test('7. Idempotency: skips package download/install when rustdesk is already in
     assert.equal(logs.some((l) => /^(curl|apt-get|dpkg|dnf|zypper|pacman)\b/.test(l)), false, `Package installer should be skipped: ${logs}`);
     assert.ok(logs.includes('systemctl enable --now rustdesk.service'));
     assert.ok(fs.existsSync(outFile));
+    // A package without the addresses names none of them in the record.
+    const report = fs.readFileSync(outFile, 'utf8');
+    assert.equal(report.includes('API-Server:'), false);
+    assert.equal(report.includes('Relay-Server:'), false);
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
@@ -766,6 +770,9 @@ test('11. The api and relay addresses go in after the config step and reach repo
 
     const report = fs.readFileSync(out, 'utf8');
     assert.match(report, /^API-Server: https:\/\/api\.example\.com$/m);
+    // The record names the relay address as well: with a relay of its own it is the one address
+    // nobody can read back from the device once the session does not come about.
+    assert.match(report, /^Relay-Server: 192\.0\.2\.20$/m);
     assert.match(report, /^Eingerichtet: /m);
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });

@@ -207,6 +207,14 @@ try {
     const checksTable = install.slice(at(install, '$checks = @{'));
     assert.ok(checksTable.includes("if ($ApiServer) { $checks['api-server'] = $ApiServer }"));
     assert.ok(checksTable.includes("if ($RelayServer) { $checks['relay-server'] = $RelayServer }"));
+    // The record of the device and the summary on the screen name both addresses, and only the
+    // ones the package carries (the run with mocks proves the same for the Linux installer:
+    // test-linux-installer 11).
+    const record = install.slice(at(install, 'function Save-Credentials'), at(install, 'function Invoke-Step'));
+    assert.ok(record.includes('if ($ApiServer) { $report += "Api-Server: $ApiServer`r`n" }'));
+    assert.ok(record.includes('if ($RelayServer) { $report += "Relay-Server: $RelayServer`r`n" }'));
+    at(install, 'if ($ApiServer) { Write-Host "Api-Server: $ApiServer" }');
+    at(install, 'if ($RelayServer) { Write-Host "Relay-Server: $RelayServer" }');
   });
 });
 

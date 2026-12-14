@@ -528,9 +528,12 @@ write_device_report() {
   report="$(printf 'RustDesk-ID: %s\nGeraetetyp: %s\nPasswort: %s\nServer: %s' \
     "$id" "$device_label" "$password" "$SERVER")"
   # Command substitution strips the trailing newline, so every appended line carries its own
-  # separator: the api line appears only when the package carries the address.
+  # separator: the api and relay lines appear only when the package carries the addresses.
   if [[ -n "$API_SERVER" ]]; then
     report="${report}"$'\n'"API-Server: ${API_SERVER}"
+  fi
+  if [[ -n "$RELAY_SERVER" ]]; then
+    report="${report}"$'\n'"Relay-Server: ${RELAY_SERVER}"
   fi
   report="${report}"$'\n'"Eingerichtet: ${timestamp}"
 

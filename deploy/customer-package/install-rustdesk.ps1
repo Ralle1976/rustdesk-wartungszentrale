@@ -75,6 +75,7 @@ function Save-Credentials {
     param([string] $Password, [string] $Id)
     $report = "RustDesk-ID: $Id`r`nGeraetetyp: $DeviceType`r`nPasswort: $Password`r`nServer: $Server`r`n"
     if ($ApiServer) { $report += "Api-Server: $ApiServer`r`n" }
+    if ($RelayServer) { $report += "Relay-Server: $RelayServer`r`n" }
     $report += "Eingerichtet: $(Get-Date -Format 'yyyy-MM-dd HH:mm')"
     $reportFile = Join-Path $PSScriptRoot 'new-device.txt'
     try {
@@ -231,6 +232,7 @@ try {
     Write-Host "Passwort: $password"
     Write-Host "Server: $Server"
     if ($ApiServer) { Write-Host "Api-Server: $ApiServer" }
+    if ($RelayServer) { Write-Host "Relay-Server: $RelayServer" }
     Write-Host ''
     Write-Host "Steht auch in: $reportFile"
     Write-Host 'ID und Passwort notieren (Passwortmanager), danach die Datei loeschen.'
