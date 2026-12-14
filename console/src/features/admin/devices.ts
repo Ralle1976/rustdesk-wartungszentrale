@@ -4,7 +4,7 @@ import { Refused } from '../auth/route';
 import type { SignedIn } from '../auth/sessions';
 import { onlineStatus, type OnlineStatus } from '../devices/status';
 import { assignVerdict } from '../devices/assignRule';
-import { WAITING_LOCK_SENTENCE } from '../devices/lockRule';
+import { lockSentence, lockVerdict } from '../devices/lockRule';
 import { appendLedger } from '../ledger/ledger';
 import { actorOf, carrierOf } from '../persons/entry';
 import { describeFailure } from '../../lib/failure';
@@ -206,8 +206,10 @@ export async function updateDeviceState(
   if (args.state === 'active' && !device.tenant_id) {
     throw new Refused('Bitte ordnen Sie dem Gerät zuerst einen Mandanten zu, bevor es freigegeben wird.');
   }
-  // A waiting device has no tenant: locked, it would have no way back (lockRule.ts). The refusal comes before the entry.
-  if (args.state === 'disabled' && device.state === 'pending') throw new Refused(WAITING_LOCK_SENTENCE);
+  // The lock needs a tenant in the row (lockRule.ts): locked without one, the device would have no way back.
+  // The refusal comes before the entry.
+  const lock = lockVerdict(device);
+  if (args.state === 'disabled' && !lock.ok) throw new Refused(lockSentence(lock.state));
 
   const carrier = carrierOf(me);
   const entry = await appendLedger(

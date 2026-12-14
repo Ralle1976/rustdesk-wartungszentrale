@@ -5,7 +5,7 @@ import type { Zone } from '../../lib/zones';
 import { describeFailure } from '../../lib/failure';
 import { appendLedger, type AnchorSource } from '../ledger/ledger';
 import { UNASSIGN_GUARD_SENTENCE, deviceHasConnectionEvidence, unassignStateSentence, unassignVerdict } from '../devices/unassignRule';
-import { WAITING_LOCK_SENTENCE } from './lockRule';
+import { lockSentence, lockVerdict } from './lockRule';
 import type { TenantKind } from './identity';
 import type { DeviceRecord } from './store';
 
@@ -151,8 +151,10 @@ export async function setDeviceState(
   if (args.state === 'active' && !device.tenant_id) {
     throw new AdminError(`Das Gerät [${device.rustdesk_id}] gehört keinem Kunden. Erst zuordnen, dann freigeben.`);
   }
-  // A waiting device has no tenant: locked, it would have no way back (lockRule.ts). The refusal comes before the entry.
-  if (args.state === 'disabled' && device.state === 'pending') throw new AdminError(WAITING_LOCK_SENTENCE);
+  // The lock needs a tenant in the row (lockRule.ts): locked without one, the device would have no way back.
+  // The refusal comes before the entry.
+  const lock = lockVerdict(device);
+  if (args.state === 'disabled' && !lock.ok) throw new AdminError(lockSentence(lock.state));
   const entry = await appendLedger(db.pool, {
     kind: 'ADMIN',
     payload: {

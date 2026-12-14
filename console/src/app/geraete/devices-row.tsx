@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import type { AdminDeviceRow, AdminTenantRow } from '../../features/admin/devices';
+import { lockVerdict } from '../../features/devices/lockRule';
 import { unassignVerdict } from '../../features/devices/unassignRule';
 import { Icon } from '../../components/icons';
 import { RowConfirm } from '../../components/row-confirm';
@@ -156,7 +157,8 @@ export function DevicesRow({
                 <Icon name="headset" /> Steuerpult
               </Link>
             ) : null}
-            {canManage && device.state === 'active'
+            {/* The lock only where the rule allows it (lockRule.ts): the console would refuse the rest. */}
+            {canManage && device.state === 'active' && lockVerdict({ state: device.state, tenant_id: device.tenantId }).ok
               ? isConfirming
                 ? (
                     <RowConfirm

@@ -239,15 +239,23 @@ AGPL-3.0-Kerne (RustDesk Client & Server) stehen in
   Sitzungsbericht in der Kette, wie jeder andere auch. Der DB-Test
   `contract_theInventoryLeavesTheChangeOfTheAddressToTheHeartbeat` in
   `heartbeat.db.test.ts` beweist es.
-- **Ein wartendes Gerät ließ sich sperren und kam nicht zurück**: die
+- **Ein Gerät ohne Mandanten ließ sich sperren und kam nicht zurück**: die
   Geräte-Seite bietet für ein wartendes Gerät keine Sperre an, der
   API-Aufruf und `device disable` aber schon. Gesperrt und ohne Mandanten
   hatte das Gerät keinen Weg zurück: Die Freigabe verlangt einen Mandanten,
   die Zuordnung nimmt nur wartende Geräte, die Zurücknahme nur
-  zugeordnete. Beide Wege weisen die Sperre jetzt mit demselben Satz ab
-  („Das Gerät ist wartend …“), bevor ein Eintrag entsteht. Zwei DB-Tests in
-  `deviceLock.db.test.ts` beweisen beide Wege und dass die Kette leer
-  bleibt.
+  zugeordnete. Die Regel der Sperre steht jetzt an einer Stelle
+  (`lockRule.ts`) und liest den Mandanten der Zeile, nicht den Zustand —
+  der Mandant ist es, den der Weg zurück braucht. Meist ist das ein
+  wartendes Gerät, weil die Zuordnung Mandant und Zustand „aktiv“ zusammen
+  setzt; eine Zeile, die einen anderen Zustand ohne Mandanten nennt (kein
+  Schritt der Konsole schreibt eine, das Schema verbietet sie nicht),
+  weisen beide Wege ebenfalls ab, und die Seite zeigt die Sperre nach
+  derselben Regel. Jede Abweisung kommt vor dem Eintrag, mit demselben Satz
+  auf beiden Wegen („Das Gerät ist wartend …“). Sechs DB-Tests in
+  `deviceLock.db.test.ts` beweisen beide Wege für eine wartende Zeile ohne
+  Mandanten, eine freigegebene ohne und eine wartende mit Mandanten — und
+  dass die Kette bei jeder Abweisung leer bleibt.
 - **Ein Rollenwechsel zwischen den beiden Auditor-Rollen hieß „von Auditor
   zu Auditor“**: das Audit-Log nannte beide Rollen mit demselben Namen,
   obwohl sie sich im Recht unterscheiden, das Audit-Log zu exportieren. Die
