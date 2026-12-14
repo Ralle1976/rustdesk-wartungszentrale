@@ -56,6 +56,16 @@ describe('describeEntry', () => {
     });
   });
 
+  it('names the two auditor roles apart, where the right to export changes', () => {
+    // The export of the audit log is the only difference between the two; a change between them would read as no change.
+    const change = (previous_role: string, new_role: string) =>
+      describeEntry({ actionType: 'person_role_change', payload: { person, previous_role, new_role } }).detail;
+    expect(change('observer', 'auditor')).toBe('von Auditor ohne Export zu Auditor mit Export');
+    expect(change('auditor', 'observer')).toBe('von Auditor mit Export zu Auditor ohne Export');
+    expect(describeEntry({ actionType: 'person_add', payload: { type: 'person_add', person: { ...person, role: 'auditor' } } }).detail)
+      .toBe('als Auditor mit Export');
+  });
+
   it('names the device and the tenant of an assignment', () => {
     const payload = { device: { id: 'd1', rustdesk_id: '410200301' }, tenant: { id: 't1', name: 'Alpenwerk AG' } };
     expect(describeEntry({ actionType: 'device_assign', payload })).toEqual({

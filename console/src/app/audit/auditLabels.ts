@@ -1,7 +1,7 @@
 import type { AuditEntryView } from '../../features/audit/service';
-import { roleLabel } from '../../features/auth/keyrule';
 import { deviceZoneLabel } from '../../features/devices/deviceList';
 import { formatDateInput } from '../../lib/pageTime';
+import { assignableLabel } from '../benutzer/users-labels';
 import { sessionExportFilter } from './exportFilter';
 
 type Payload = Record<string, unknown>;
@@ -134,7 +134,7 @@ export function describeEntry(entry: Pick<AuditEntryView, 'actionType' | 'payloa
     case 'person_add':
     case 'sso_person_provisioned': {
       const action = entry.actionType === 'person_add' ? 'Person angelegt' : 'Person aus dem Domänenkonto angelegt';
-      return { text: withTarget(action, person), detail: personRole ? `als ${roleLabel(personRole)}` : null };
+      return { text: withTarget(action, person), detail: personRole ? `als ${assignableLabel(personRole)}` : null };
     }
     case 'person_enable':
       return { text: withTarget('Person freigeschaltet', person), detail: null };
@@ -147,7 +147,7 @@ export function describeEntry(entry: Pick<AuditEntryView, 'actionType' | 'payloa
       const to = text(payload.new_role);
       return {
         text: withTarget('Rolle geändert', person),
-        detail: from !== null && to !== null ? `von ${roleLabel(from)} zu ${roleLabel(to)}` : null,
+        detail: from !== null && to !== null ? `von ${assignableLabel(from)} zu ${assignableLabel(to)}` : null,
       };
     }
     case 'passkey_add':

@@ -248,6 +248,13 @@ AGPL-3.0-Kerne (RustDesk Client & Server) stehen in
   („Das Gerät ist wartend …“), bevor ein Eintrag entsteht. Zwei DB-Tests in
   `deviceLock.db.test.ts` beweisen beide Wege und dass die Kette leer
   bleibt.
+- **Ein Rollenwechsel zwischen den beiden Auditor-Rollen hieß „von Auditor
+  zu Auditor“**: das Audit-Log nannte beide Rollen mit demselben Namen,
+  obwohl sie sich im Recht unterscheiden, das Audit-Log zu exportieren. Die
+  Zeile nennt jetzt die Namen, unter denen die Benutzer-Seite die Rollen
+  anbietet („von Auditor ohne Export zu Auditor mit Export“); Einträge, die
+  eine Person mit ihrer Rolle anlegen, lesen sich ebenso. Drei Unit-Tests in
+  `auditLabels.test.ts` decken beide Richtungen und die Anlage.
 
 #### Linux & Kombi-Paket (`deploy/customer-package/`, Apache-2.0)
 
