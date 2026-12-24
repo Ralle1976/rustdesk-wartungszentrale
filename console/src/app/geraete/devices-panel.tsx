@@ -2,11 +2,7 @@
 import { useMemo, useState } from 'react';
 import { postAdminAction } from '../../features/admin/clientAction';
 import type { AdminDeviceRow, DevicesDashboardData } from '../../features/admin/devices';
-import {
-  matchesDeviceFilter,
-  type DeviceStatusFilter,
-  type DeviceZoneFilter,
-} from '../../features/devices/deviceList';
+import { matchesDeviceFilter, type DeviceStatusFilter } from '../../features/devices/deviceList';
 import { BATCH_MAX } from '../../features/devices/assignRule';
 import { useFocusWhenReady } from '../../components/focus-when-ready';
 import { messageLine, type Message } from '../../components/message-line';
@@ -14,38 +10,34 @@ import { ScrollingTable } from '../../components/scrolling-table';
 import { exportDevices } from './devices-actions';
 import { deviceName } from './devices-labels';
 import { DevicesBatchBar } from './devices-batch-bar';
-import { DevicesFilterBar } from './devices-filter-bar';
 import { DevicesHeader } from './devices-header';
-import { DevicesRow, actionButtonId } from './devices-row';
 import { DevicesTenantForm } from './devices-tenant-form';
 import { useBatchRun } from './use-batch-run';
 import { useUnassignRun } from './use-unassign-run';
+import { DevicesRowV2 } from './devices-row-v2';
+import { FolderTreeItem, buildGroupTree, type GroupTreeItem } from './devices-folder-tree';
+import { actionButtonId } from './devices-row';
 
 type Props = {
   initialData: DevicesDashboardData;
   canManage: boolean;
-  // Decided on the server: read-only roles do not reach the remote control (docs/SSO_AND_ENTERPRISE_ADMIN.md).
   mayUseDesk: boolean;
-  // Decided on the server as well: the inventory as a file is for the roles that may export (keyrule, mayExportAudit).
   canExport: boolean;
-  // The display name of the signed-in person: the unknown-result hint names it in its audit search link.
   actorName: string;
 };
 
 export function DevicesPanel({ initialData, canManage, mayUseDesk, canExport, actorName }: Props) {
   const [data, setData] = useState<DevicesDashboardData>(initialData);
   const [search, setSearch] = useState('');
-  const [zoneFilter, setZoneFilter] = useState<DeviceZoneFilter>('all');
   const [statusFilter, setStatusFilter] = useState<DeviceStatusFilter>('all');
-  const [tenantSelections, setTenantSelections] = useState<Record<string, string>>({});
+  const [selectedGroup, setSelectedGroup] = useState<string>('__all__');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [listMessage, setListMessage] = useState<Message | null>(null);
-  // The device whose lock is asked about; null while no question is open.
   const [confirming, setConfirming] = useState<string | null>(null);
   const [exporting, setExporting] = useState<'csv' | 'json' | null>(null);
   const [exportMessage, setExportMessage] = useState<Message | null>(null);
+  const [groups, setGroups] = useState<Array<{ id: string; name: string; parentId: string | null; tenantId: string }>>([]);
 
-  // Reads the list again and hands the fresh rows back, so that the selection can follow the new state.
   const reload = async (): Promise<DevicesDashboardData | null> => {
     const res = await fetch('/api/admin/devices', { cache: 'no-store' });
     if (!res.ok) return null;
@@ -54,76 +46,90 @@ export function DevicesPanel({ initialData, canManage, mayUseDesk, canExport, ac
     return fresh;
   };
 
-  // The Sammel-Freigabe (§3.1.6): its whole state machine lives in the hook beside the panel.
+  const reloadGroups = async (): Promise<void> => {
+    const res = await fetch('/api/admin/groups', { cache: 'no-store' });
+    if (!res.ok) return;
+    const body = (await res.json()) as { flat: Array<{ id: string; name: string; parentId: string | null; tenantId: string }> };
+    setGroups(body.flat);
+  };
+
   const batch = useBatchRun({ actorName, reload, readDevices: () => data.devices, setListMessage });
-  // The „Zurücknehmen“ state machine (§4.7): its whole state machine lives in the hook beside the panel.
   const unassign = useUnassignRun({ reload, setListMessage });
 
   const filteredDevices = useMemo(() => {
-    const current = { search, zone: zoneFilter, status: statusFilter };
-    return data.devices.filter((device) => matchesDeviceFilter(device, current));
-  }, [data.devices, search, zoneFilter, statusFilter]);
-
-  const handleAssign = async (device: AdminDeviceRow): Promise<void> => {
-    const tenantId = tenantSelections[device.id] ?? device.tenantId ?? '';
-    if (!tenantId) {
-      setListMessage({ kind: 'error', text: 'Bitte wählen Sie zuerst einen passenden Mandanten für diese Zone.' });
-      return;
+    const current: { search: string; zone: 'all' | 'kunden' | 'intern'; status: DeviceStatusFilter } = {
+      search,
+      zone: 'all',
+      status: statusFilter,
+    };
+    let list = data.devices.filter((device) => matchesDeviceFilter(device, current));
+    if (selectedGroup === '__internal__') {
+      list = list.filter((d) => d.tenantKind === 'internal' && !d.groupId);
+    } else if (selectedGroup === '__all__') {
+      // alles anzeigen
+    } else {
+      list = list.filter((d) => d.groupId === selectedGroup);
     }
-    setListMessage(null);
-    setBusyId(device.id);
-    try {
-      const res = await postAdminAction<{ ledgerSeq: string }>('/api/admin/devices', {
-        action: 'assign', deviceId: device.id, tenantId,
-      });
-      await reload();
-      setListMessage({
-        kind: 'notice',
-        text: `Gerät ${deviceName(device)} wurde zugeordnet und freigegeben (Protokoll-Eintrag #${res.ledgerSeq}).`,
-      });
-    } catch (err) {
-      setListMessage({ kind: 'error', text: err instanceof Error ? err.message : 'Zuordnung fehlgeschlagen.' });
-    } finally {
-      setBusyId(null);
-    }
-  };
+    return list;
+  }, [data.devices, search, statusFilter, selectedGroup]);
 
-  // After a change of the state the focus goes back to the button of the row, whatever it is called now.
   const focusStateButton = useFocusWhenReady();
 
   const handleStateToggle = async (device: AdminDeviceRow, state: 'active' | 'disabled'): Promise<void> => {
-    // The question is answered, or was never asked; it must not open again by itself when the state changes back.
     setConfirming(null);
     setListMessage(null);
     setBusyId(device.id);
-    let changed = false;
     try {
       const res = await postAdminAction<{ ledgerSeq: string }>('/api/admin/devices', {
         action: 'set_state', deviceId: device.id, state,
       });
       await reload();
+      await reloadGroups();
       setListMessage({
         kind: 'notice',
         text: `Gerät ${deviceName(device)} wurde ${state === 'active' ? 'freigegeben' : 'gesperrt'} (Protokoll-Eintrag #${res.ledgerSeq}).`,
       });
-      changed = true;
     } catch (err) {
       setListMessage({ kind: 'error', text: err instanceof Error ? err.message : 'Statuswechsel fehlgeschlagen.' });
     } finally {
       setBusyId(null);
-      // The row shows the other button after the change and the same one after a failure.
-      focusStateButton(actionButtonId(device.id), changed ? state : device.state);
+      focusStateButton(actionButtonId(device.id), state);
     }
   };
 
-  // The inventory as a file: the same filter as the rows on screen (deviceList), and a ledger entry that names who
-  // read it.
+  const handleMetaUpdate = async (device: AdminDeviceRow, field: 'alias' | 'notes' | 'group', value: string): Promise<void> => {
+    setListMessage(null);
+    setBusyId(device.id);
+    try {
+      const body: Record<string, unknown> = { action: 'meta', deviceId: device.id };
+      if (field === 'alias') body.alias = value;
+      if (field === 'notes') body.notes = value;
+      if (field === 'group') body.groupId = value || null;
+      const res = await fetch('/api/admin/devices', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(err.error || 'Metadaten konnten nicht gespeichert werden.');
+      }
+      await reload();
+      await reloadGroups();
+      setListMessage({ kind: 'notice', text: `Gerät ${deviceName(device)} wurde aktualisiert.` });
+    } catch (err) {
+      setListMessage({ kind: 'error', text: err instanceof Error ? err.message : 'Aktualisierung fehlgeschlagen.' });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const handleExport = async (format: 'csv' | 'json'): Promise<void> => {
     setListMessage(null);
     setExportMessage(null);
     setExporting(format);
     try {
-      const seq = await exportDevices(format, { search, zone: zoneFilter, status: statusFilter });
+      const seq = await exportDevices(format, { search, zone: 'all', status: statusFilter });
       setExportMessage({
         kind: 'notice',
         text: `Gerätebestand als ${format.toUpperCase()}-Datei exportiert und als Eintrag #${seq} protokolliert.`,
@@ -135,11 +141,8 @@ export function DevicesPanel({ initialData, canManage, mayUseDesk, canExport, ac
     }
   };
 
-  // Without the remote control and without the right to change there is nothing a row could offer.
   const showActions = mayUseDesk || canManage;
 
-  // The chosen devices of one zone, or the mixed hint. A tenant of the internal zone does not appear for
-  // customer devices, and the other way round, as at every row.
   const chosenDevices = filteredDevices.filter((device) => batch.selected.has(device.id));
   const chosenZones = new Set(chosenDevices.map((device) => device.zone));
   const batchZone = chosenDevices.length === 0 ? null : chosenZones.size > 1 ? 'mixed' : [...chosenZones][0];
@@ -148,11 +151,17 @@ export function DevicesPanel({ initialData, canManage, mayUseDesk, canExport, ac
       ? []
       : data.tenants.filter((t) => (t.kind === 'internal') === (batchZone === 'intern'));
 
+  const pendingCount = data.devices.filter((d) => d.state === 'pending').length;
   const pendingVisible = filteredDevices.filter((device) => device.state === 'pending');
   const allPendingChosen = batch.selected.size > 0 && pendingVisible.every((d) => batch.selected.has(d.id));
   const toggleAllPending = (): void =>
     batch.setSelected(allPendingChosen ? new Set() : new Set(pendingVisible.slice(0, BATCH_MAX).map((d) => d.id)));
   const atCap = batch.selected.size >= BATCH_MAX;
+
+  const tree: GroupTreeItem[] = buildGroupTree(
+    groups.map((g) => ({ ...g, deviceCount: data.devices.filter((d) => d.groupId === g.id).length, tenantKind: data.tenants.find((t) => t.id === g.tenantId)?.kind ?? null })),
+    data.tenants,
+  );
 
   return (
     <div className="devices-page">
@@ -166,6 +175,13 @@ export function DevicesPanel({ initialData, canManage, mayUseDesk, canExport, ac
         onReload={() => void reload()}
         exportMessage={exportMessage}
       />
+
+      {canManage && data.summary.pending > 0 ? (
+        <p className="hinweis banner-pending" role="status">
+          {pendingCount} neue Gerät{pendingCount === 1 ? '' : 'e'} warten auf Zuordnung. In der Liste links oder in der
+          Sammel-Freigabe unten einem Mandanten zuordnen und freigeben.
+        </p>
+      ) : null}
 
       {canManage && data.summary.pending > 0 ? (
         <DevicesBatchBar
@@ -188,13 +204,44 @@ export function DevicesPanel({ initialData, canManage, mayUseDesk, canExport, ac
         <div className="panel-header">
           <div>
             <h2>Gerätebestand ({filteredDevices.length} von {data.devices.length})</h2>
-            <p className="panel-desc">Suche nach Hostname, RustDesk-ID, Betriebssystem, Benutzer oder Mandant.</p>
+            <p className="panel-desc">Suche nach Hostname, RustDesk-ID, Alias, Benutzer oder Mandant.</p>
           </div>
         </div>
-        <DevicesFilterBar
-          search={search} onSearchChange={setSearch} zoneFilter={zoneFilter} onZoneChange={setZoneFilter}
-          statusFilter={statusFilter} onStatusChange={setStatusFilter}
-        />
+
+        <div className="device-toolbar">
+          <label>
+            Suche
+            <input
+              type="search"
+              placeholder="Hostname, RustDesk-ID, Alias oder Benutzer suchen…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </label>
+          <label>
+            Schnellfilter
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as DeviceStatusFilter)}>
+              <option value="all">Alle</option>
+              <option value="online">Online</option>
+              <option value="offline">Offline</option>
+              <option value="pending">Wartend</option>
+            </select>
+          </label>
+        </div>
+
+        <aside className="device-folder-tree" aria-label="Firmen und Gruppen">
+          <h3>Firmen &amp; Gruppen</h3>
+          <ul className="folder-tree">
+            {tree.map((node) => (
+              <FolderTreeItem
+                key={node.id}
+                node={node}
+                selectedId={selectedGroup}
+                onSelect={(id) => setSelectedGroup(id)}
+              />
+            ))}
+          </ul>
+        </aside>
 
         <ScrollingTable className="devices-rows">
           <table role="table">
@@ -211,23 +258,26 @@ export function DevicesPanel({ initialData, canManage, mayUseDesk, canExport, ac
                   </th>
                 ) : null}
                 <th scope="col">Status</th>
-                <th scope="col">Gerät &amp; System</th>
+                <th scope="col">Gerät &amp; Alias</th>
                 <th scope="col">RustDesk-ID &amp; Zone</th>
-                <th scope="col">Mandant</th>
+                <th scope="col">Firma / Gruppe</th>
+                <th scope="col">OS &amp; Version</th>
+                <th scope="col">Angemeldeter User</th>
                 <th scope="col">Letzter Heartbeat</th>
+                {showActions ? <th scope="col">Verbinden</th> : null}
                 {showActions ? <th scope="col">Aktionen</th> : null}
               </tr>
             </thead>
             <tbody role="rowgroup">
               {filteredDevices.length === 0 ? (
                 <tr role="row">
-                  <td role="cell" colSpan={showActions ? (canManage ? 7 : 6) : canManage ? 6 : 5} className="empty-state">
+                  <td role="cell" colSpan={showActions ? (canManage ? 9 : 8) : canManage ? 8 : 7} className="empty-state">
                     Keine Geräte für den gewählten Filter vorhanden.
                   </td>
                 </tr>
               ) : (
                 filteredDevices.map((device) => (
-                  <DevicesRow
+                  <DevicesRowV2
                     key={device.id}
                     device={device}
                     canManage={canManage}
@@ -236,20 +286,20 @@ export function DevicesPanel({ initialData, canManage, mayUseDesk, canExport, ac
                     selected={batch.selected.has(device.id)}
                     onToggleSelect={batch.toggle}
                     confirming={confirming}
-                    selectedTenant={tenantSelections[device.id] ?? device.tenantId ?? ''}
                     compatibleTenants={data.tenants.filter((t) => (t.kind === 'internal') === (device.zone === 'intern'))}
-                    onTenantChange={(id, tenantId) => setTenantSelections((prev) => ({ ...prev, [id]: tenantId }))}
-                    onAssign={(d) => void handleAssign(d)}
                     onAskToggle={(id) => setConfirming(id)}
                     onConfirmToggle={(d, state) => void handleStateToggle(d, state)}
                     onCancelToggle={(id, state) => {
                       setConfirming(null);
                       focusStateButton(actionButtonId(id), state);
                     }}
+                    onMetaUpdate={handleMetaUpdate}
                     unassignAsking={unassign.askingId === device.id}
                     onAskUnassign={unassign.ask}
                     onConfirmUnassign={(d) => void unassign.run(d)}
                     onCancelUnassign={unassign.cancel}
+                    groups={groups}
+                    onGroupChange={(groupId) => setSelectedGroup(groupId || '__all__')}
                   />
                 ))
               )}
@@ -265,7 +315,7 @@ export function DevicesPanel({ initialData, canManage, mayUseDesk, canExport, ac
       </section>
 
       {canManage ? (
-        <DevicesTenantForm onCreated={async () => { await reload(); }} />
+        <DevicesTenantForm onCreated={async () => { await reload(); await reloadGroups(); }} />
       ) : null}
     </div>
   );

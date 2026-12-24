@@ -98,7 +98,7 @@ export function wordAction(user: Pick<AdminUserRow, 'name' | 'state' | 'passkeyC
   }
   if (user.passkeyCount > 0) {
     return {
-      label: 'Passkey zurücksetzen',
+      label: 'Zugang zurücksetzen (Passkey erneuern)',
       question: `Passkey von „${user.name}“ zurücksetzen? Alle Schlüssel werden entzogen und alle Sitzungen beendet. Danach erscheint ein neues Einrichtungswort.`,
       reason: '',
     };

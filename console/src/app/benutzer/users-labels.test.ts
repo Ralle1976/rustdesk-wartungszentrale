@@ -50,7 +50,7 @@ describe('accountAction', () => {
 describe('wordAction', () => {
   it('asks before it withdraws keys', () => {
     const action = wordAction(user());
-    expect(action.label).toBe('Passkey zurücksetzen');
+    expect(action.label).toBe('Zugang zurücksetzen (Passkey erneuern)');
     expect(action.question).not.toBe('');
     expect(action.reason).toBe('');
   });

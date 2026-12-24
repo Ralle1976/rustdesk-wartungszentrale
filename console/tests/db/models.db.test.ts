@@ -41,8 +41,9 @@ it('models_tablesAndColumnsAsPlanned', async () => {
     'device.id', 'device.rustdesk_id', 'device.device_uuid', 'device.zone', 'device.state', 'device.tenant_id',
     'device.device_type', 'device.consent_mode', 'device.client_version', 'device.hostname', 'device.os',
     'device.cpu', 'device.memory', 'device.username', 'device.first_seen_at', 'device.last_seen_at',
-    'device.address_tag_last',
+    'device.address_tag_last', 'device.alias', 'device.notes', 'device.group_id', 'device.management_mode',
     'tenant.id', 'tenant.kind', 'tenant.name', 'tenant.contract_status',
+    'device_group.id', 'device_group.tenant_id', 'device_group.parent_id', 'device_group.name', 'device_group.sort_order', 'device_group.created_at',
   ]);
   const types = await app.query<{ column: string; data_type: string }>(`
     SELECT table_name || '.' || column_name AS column, data_type

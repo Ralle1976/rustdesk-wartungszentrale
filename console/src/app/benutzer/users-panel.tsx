@@ -167,6 +167,21 @@ export function UsersPanel({ initialData, currentUserId, canManage }: Props) {
         </p>
       ) : null}
 
+      {/* Der Hinweisblock steht vor der Liste: kein klassisches Konsolen-Passwort, sondern Passkey / SSO. */}
+      <section className="panel" aria-label="Passwortlose Anmeldung">
+        <div className="panel-header">
+          <div>
+            <h2>Passwortlose Anmeldung (Passkey / SSO)</h2>
+            <p className="panel-desc">
+              Dieses Konto hat kein klassisches Konsolen-Passwort. Die Anmeldung läuft über einen Passkey (WebAuthn)
+              oder über die Domänen-SSO. Ein Passkey kann nicht „zurückgesetzt“ werden wie ein Passwort: ein bestehender
+              Schlüssel wird entzogen und ein neues Einrichtungswort ausgegeben, mit dem sich ein neuer Schlüssel
+              registrieren lässt. Alle offenen Sitzungen des Kontos werden dabei beendet.
+            </p>
+          </div>
+        </div>
+      </section>
+
       {/* The way in stands first: inviting is the action of the page, and it stood behind the whole list. */}
       {canManage ? <InviteForm onCreated={reload} /> : null}
 
