@@ -55,7 +55,7 @@ test('geraete_detailReadsOneDeviceExactly', async ({ browser }) => {
   const row = page.locator('tr', { hasText: DEVICE.hostname });
   await row.getByLabel(`Mandant für ${DEVICE.rid}`).selectOption(tenantId);
   await row.getByRole('button', { name: 'Freigeben' }).click();
-  await expect(page.getByRole('status')).toContainText('wurde zugeordnet und freigegeben');
+  await expect(page.getByRole('status')).toContainText(`„${DEVICE.hostname}“ (${DEVICE.rid}) wurde zugeordnet und freigegeben`);
 
   // The host name leads to the device: the console id in the address, not the RustDesk id (AT-W6-13/32d).
   const device = (await asApp((client) => client.query<{ id: string }>(
@@ -165,7 +165,7 @@ test('geraete_detailReadsOneDeviceExactly', async ({ browser }) => {
   const secondRow = page.locator('tr', { hasText: SECOND.hostname });
   await secondRow.getByLabel(`Mandant für ${SECOND.rid}`).selectOption(markupTenant);
   await secondRow.getByRole('button', { name: 'Freigeben' }).click();
-  await expect(page.getByRole('status')).toContainText('wurde zugeordnet und freigegeben');
+  await expect(page.getByRole('status')).toContainText(`„${SECOND.hostname}“ (${SECOND.rid}) wurde zugeordnet und freigegeben`);
 
   const second = (await asApp((client) => client.query<{ id: string }>(
     'SELECT id FROM device WHERE rustdesk_id = $1', [SECOND.rid],
