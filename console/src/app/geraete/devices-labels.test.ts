@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { batchMessageOf, tenantLabel } from './devices-labels';
+import { batchMessageOf, managementModeLabel, managementModeText, tenantKindLabel, tenantLabel } from './devices-labels';
 
 // The tenants of the Sammel-Freigabe: two houses that share a name on purpose — and even the last four
 // digits of their UUIDs — so that the label has to grow until the two differ (§3.1.6, AT-W6-29).
@@ -90,5 +90,51 @@ describe('batchMessageOf', () => {
     });
     expect(message.link).toBeNull();
     expect(message.kind).toBe('error');
+  });
+});
+
+describe('tenantKindLabel', () => {
+  it('maps internal to Eigene Geräte', () => {
+    expect(tenantKindLabel('internal')).toBe('Eigene Geräte');
+  });
+
+  it('maps customer to Kunden', () => {
+    expect(tenantKindLabel('customer')).toBe('Kunden');
+  });
+
+  it('passes through unknown kinds and null', () => {
+    expect(tenantKindLabel('sonstwas')).toBe('sonstwas');
+    expect(tenantKindLabel(null)).toBe('Kein Mandant');
+  });
+});
+
+describe('managementModeLabel', () => {
+  it('maps oss_only to Nur OSS-Client', () => {
+    expect(managementModeLabel('oss_only')).toBe('Nur OSS-Client');
+  });
+
+  it('maps agent to Wartungs-Agent', () => {
+    expect(managementModeLabel('agent')).toBe('Wartungs-Agent');
+  });
+
+  it('maps managed_fork to Managed Fork', () => {
+    expect(managementModeLabel('managed_fork')).toBe('Managed Fork');
+  });
+
+  it('passes through unknown modes', () => {
+    expect(managementModeLabel('unbekannt')).toBe('unbekannt');
+  });
+});
+
+describe('managementModeText', () => {
+  it('explains oss_only honestly without fake buttons', () => {
+    const text = managementModeText('oss_only');
+    expect(text).toContain('Nur OSS-Client');
+    expect(text).toContain('V2.3');
+  });
+
+  it('explains agent and managed_fork', () => {
+    expect(managementModeText('agent')).toContain('Wartungs-Agent');
+    expect(managementModeText('managed_fork')).toContain('Managed Fork');
   });
 });

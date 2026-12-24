@@ -9,30 +9,29 @@ import { requireSession } from '../../../features/auth/guard';
 import { onlineStatus } from '../../../features/devices/status';
 import { auditDeviceLink, listSessions, sessionStateWord } from '../../../features/devices/sessions';
 import type { Zone } from '../../../lib/zones';
-import { readAddressChange, readDeviceDetail, readDeviceHistory, DEVICE_ID_RE } from '../../../features/devices/detail';
-import { statusBadge, zoneLabel } from '../devices-labels';
+import { readAddressChange, readDeviceDetail, readDeviceHistory } from '../../../features/devices/detail';
+import { statusBadge, zoneLabel, managementModeLabel } from '../devices-labels';
 import { durationText } from '../../sitzungen/sessions-labels';
 
 export const metadata = { title: 'Gerät – Wartungszentrale' };
 
 export const dynamic = 'force-dynamic';
 
-// The device detail page (wave 6, §3.2): it reads, and it writes nothing. The order of the checks is the one of
-// the flowchart — session, then form, then device — so that a 404 is never an answer to someone without a
-// session (AT-W6-31), and a path that is not a UUID never reaches the database.
+// The device detail page: it reads, and it writes nothing. The order of the checks is the one of the flowchart —
+// session, then form, then device — so that a 404 is never an answer to someone without a session (AT-W6-31), and a
+// path that is not a UUID never reaches the database.
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const ctx = await context();
   const me = await requireSession(ctx);
   const { id } = await params;
-  if (!DEVICE_ID_RE.test(id)) notFound();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) notFound();
   const device = await readDeviceDetail(ctx, id);
   if (!device) notFound();
 
-  // The identity triple of the row: every reader that follows reports takes exactly these three values, never
-  // the id alone and never an "or" (AT-W6-15).
+  // The identity triple of the row: every reader that follows reports takes exactly these three values, never the
+  // id alone and never an "or" (AT-W6-15).
   const triple = { rustdeskId: device.rustdeskId, deviceUuid: device.deviceUuid, zone: device.zone };
   const [history, address, sessions] = await Promise.all([
-    // The readers fail separately: a section that cannot read shows a warning, never an empty list (§3.2.2).
     readDeviceHistory(ctx.pool, device.id, 25).catch(() => null),
     readAddressChange(ctx.pool, triple).catch(() => null),
     listSessions(ctx.pool, {
@@ -51,8 +50,6 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     `/sitzungen?device=${encodeURIComponent(triple.rustdeskId)}&zone=${encodeURIComponent(triple.zone)}` +
     `&uuid=${encodeURIComponent(triple.deviceUuid)}`;
   const auditLink = auditDeviceLink(triple.rustdeskId, triple.deviceUuid, triple.zone);
-  // A device that cannot report says why its session list is empty: the general emptiness would read like a
-  // fault (AT-W6-16).
   const sessionsEmptyText =
     device.state === 'pending'
       ? 'Nur freigegebene Geräte melden Sitzungen; dieses Gerät ist wartend.'
@@ -63,16 +60,43 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   return (
     <Shell me={me} active="geraete">
       <div className="devices-page">
+        {/* Breadcrumb: Geräte / Firma / Gruppe / Hostname */}
+        <nav aria-label="Weg" className="breadcrumb">
+          <Link href="/geraete">Geräte</Link>
+          <span aria-hidden="true">/</span>
+          <Link href={`/geraete?tenant=${device.tenant?.id ?? ''}`}>
+            {device.tenant?.name ?? 'Kein Mandant'}
+          </Link>
+          {device.group ? (
+            <>
+              <span aria-hidden="true">/</span>
+              <Link href={`/geraete?group=${device.group.id}`}>{device.group.name}</Link>
+            </>
+          ) : null}
+          <span aria-hidden="true">/</span>
+          <span aria-current="page">{device.hostname || 'Unbenanntes System'}</span>
+        </nav>
+
         <section className="panel" aria-label="Gerätedaten">
           <div className="panel-header">
             <div>
               <h1>{device.hostname || 'Unbenanntes System'}</h1>
+              {device.alias ? <p className="panel-desc">Alias: {device.alias}</p> : null}
               <p className="panel-desc">
                 RustDesk-ID <span className="devices-num">{device.rustdeskId}</span> · {zoneLabel(device.zone)}
               </p>
             </div>
             <div className="inline-actions">
               <span className={badge.className}>{badge.label}</span>
+              {device.state === 'active' && (
+                <a
+                  href={`rustdesk://${device.rustdeskId}`}
+                  className="btn btn-primary"
+                  title={`Mit ${device.hostname || device.rustdeskId} verbinden`}
+                >
+                  Verbinden (rustdesk://)
+                </a>
+              )}
               <Link href="/geraete" className="btn btn-sm">Zur Geräteliste</Link>
             </div>
           </div>
@@ -80,6 +104,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             <label>
               Mandant
               <span className="cell-primary">{device.tenant?.name ?? 'Kein Mandant'}</span>
+            </label>
+            <label>
+              Gruppe
+              <span className="cell-primary">{device.group?.name ?? 'Keine Gruppe'}</span>
             </label>
             <label>
               Betriebssystem
@@ -100,6 +128,32 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             <label>
               Arbeitsspeicher
               <span className="cell-primary">{device.memory || '—'}</span>
+            </label>
+          </div>
+          {device.notes ? (
+            <div className="filter-bar">
+              <label>
+                Wartungsnotiz
+                <span className="cell-primary">{device.notes}</span>
+              </label>
+            </div>
+          ) : null}
+          {/* The two identifiers in a bar of their own: a console id of 36 characters keeps its line there, and on a
+              phone it wraps inside its column (AT-W6-14/19). */}
+          <div className="filter-bar">
+            <label>
+              Konsole-ID
+              <code className="devices-ident">{device.id}</code>
+            </label>
+            <label>
+              Geräte-UUID
+              <code className="devices-ident">{device.deviceUuid}</code>
+            </label>
+          </div>
+          <div className="filter-bar">
+            <label>
+              Management-Modus
+              <span className="cell-primary">{managementModeLabel(device.managementMode)}</span>
             </label>
           </div>
         </section>
@@ -130,8 +184,6 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
               </label>
             ) : null}
           </div>
-          {/* The two identifiers in a bar of their own: a console id of 36 characters keeps its line there, and on
-              a phone it wraps inside its column (AT-W6-14/19). */}
           <div className="filter-bar">
             <label>
               Konsole-ID

@@ -23,6 +23,11 @@ const device = (other: Partial<AdminDeviceRow> = {}): AdminDeviceRow => ({
   lastSeenAt: '2026-12-10T07:30:00.000Z',
   addressTagLast: '0123456789abcdef',
   addressChanged: false,
+  groupId: null,
+  groupName: null,
+  managementMode: 'oss_only',
+  alias: null,
+  notes: null,
   ...other,
 });
 

@@ -6,6 +6,7 @@ import {
   listAdminDevices,
   updateDeviceState,
 } from '../../../../features/admin/devices';
+import { updateDeviceMeta } from '../../../../features/admin/deviceMeta';
 import { BATCH_MAX, assignDeviceBatch } from '../../../../features/admin/deviceBatch';
 import { unassignDeviceTenant } from '../../../../features/admin/deviceUnassign';
 
@@ -16,6 +17,25 @@ export function GET(request: Request): Promise<Response> {
     await requireSignedIn(ctx);
     const data = await listAdminDevices(ctx);
     return Response.json(data, { headers: { 'cache-control': 'no-store' } });
+  });
+}
+
+export function PATCH(request: Request): Promise<Response> {
+  return handle(request, async (ctx) => {
+    const me = await requireFresh(ctx);
+    const body = await readJson(request);
+    const action = textField(body, 'action', 32);
+
+    if (action === 'meta') {
+      const deviceId = textField(body, 'deviceId', 64);
+      const alias = body.alias === undefined || body.alias === null ? undefined : String(body.alias);
+      const notes = body.notes === undefined || body.notes === null ? undefined : String(body.notes);
+      const groupId = body.groupId === undefined || body.groupId === null ? undefined : String(body.groupId);
+      const result = await updateDeviceMeta(ctx, me, { deviceId, alias, notes, groupId });
+      return Response.json({ ok: true, ...result });
+    }
+
+    throw new Refused('Unbekannte Geräte-Aktion.');
   });
 }
 
@@ -49,8 +69,6 @@ export function POST(request: Request): Promise<Response> {
     }
 
     if (action === 'assign_batch') {
-      // The list of the names is validated before any device is touched: 1 to 100 entries, then the service
-      // sorts invalid names and repetitions out on its own (wave 6, §3.1.2).
       const tenantId = textField(body, 'tenantId', 64);
       const deviceIds = body.deviceIds;
       if (!Array.isArray(deviceIds) || deviceIds.length === 0 || deviceIds.length > BATCH_MAX) {

@@ -15,11 +15,30 @@ datasource db {
 
 // A customer, or the one internal tenant for the owner's own devices. The migration creates that one.
 model tenant {
-  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  kind            String   @db.VarChar(16)
-  name            String   @db.VarChar(200)
+  id              String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind            String     @db.VarChar(16)
+  name            String     @db.VarChar(200)
   contract_status String
   devices         device[]
+  groups          deviceGroup[]
+}
+
+// A group of devices within one tenant. Groups may nest (parent_id) and carry a name and a sort order.
+model deviceGroup {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid @map("id")
+  tenantId    String    @db.Uuid @map("tenant_id")
+  parentId    String?   @db.Uuid @map("parent_id")
+  name        String    @db.VarChar(120) @map("name")
+  sortOrder   Int       @default(0) @db.Integer @map("sort_order")
+  createdAt   DateTime  @db.Timestamptz(3) @map("created_at")
+  tenant      tenant    @relation(fields: [tenantId], references: [id])
+  parent      deviceGroup? @relation("DeviceGroupParent", fields: [parentId], references: [id])
+  children    deviceGroup[] @relation("DeviceGroupParent")
+  devices     device[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId])
+  @@map("device_group")
 }
 
 // A device registers itself with RustDesk ID and UUID and stays pending until an admin assigns it.
@@ -31,6 +50,7 @@ model device {
   zone             String    @db.VarChar(16)
   state            String    @db.VarChar(16)
   tenant_id        String?   @db.Uuid
+  group_id         String?   @db.Uuid
   device_type      String?   @db.VarChar(32)
   consent_mode     String?   @db.VarChar(32)
   client_version   String?   @db.VarChar(32)
@@ -39,15 +59,20 @@ model device {
   cpu              String?
   memory           String?   @db.VarChar(100)
   username         String?   @db.VarChar(255)
+  alias            String?   @db.VarChar(120)
+  notes            String?
+  management_mode  String   @db.VarChar(24) @default("oss_only")
   first_seen_at    DateTime  @db.Timestamptz(3)
   last_seen_at     DateTime? @db.Timestamptz(3)
   // The tag of the client address of the last message; never the address itself.
   address_tag_last String?   @db.VarChar(16)
 
-  tenant tenant? @relation(fields: [tenant_id], references: [id])
+  tenant tenant?   @relation(fields: [tenant_id], references: [id])
+  group  deviceGroup? @relation(fields: [group_id], references: [id])
 
   @@unique([rustdesk_id, device_uuid, zone])
   @@index([tenant_id])
+  @@index([group_id])
 }
 
 // A person who signs in to the console with passkeys alone. Exactly one is the owner: a partial unique index of the

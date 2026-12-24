@@ -47,6 +47,32 @@ export function zoneLabel(zone: string): string {
   return deviceZoneLabel(zone);
 }
 
+// Der Mandanten-Typ in den Worten der Admin-Seiten: „Eigene Geräte" statt des kryptischen intern,
+// der Kundenname statt nacktem kunden. Die Zone selbst bleibt für Kompatibilität und Audit-Export erhalten.
+export function tenantKindLabel(kind: string | null): string {
+  if (kind === 'internal') return 'Eigene Geräte';
+  if (kind === 'customer') return 'Kunden';
+  return kind ?? 'Kein Mandant';
+}
+
+// Der Management-Modus eines Geräts in ehrlichen deutschen Worten: kein Versprechen, das die V2.1 nicht hält.
+export function managementModeLabel(mode: string): string {
+  if (mode === 'oss_only') return 'Nur OSS-Client';
+  if (mode === 'agent') return 'Wartungs-Agent';
+  if (mode === 'managed_fork') return 'Managed Fork';
+  return mode;
+}
+
+// Was der Management-Modus für den Administrator bedeutet: eine ehrliche Anzeige ohne Fake-Buttons.
+export function managementModeText(mode: string): string {
+  if (mode === 'oss_only') {
+    return 'Nur OSS-Client — das Passwort wird nur lokal auf dem Gerät verwaltet. Ein Wartungs-Agent für die Fernwartung ohne OSS-Client folgt mit V2.3.';
+  }
+  if (mode === 'agent') return 'Wartungs-Agent installiert — Fernwartung auch ohne OSS-Client möglich.';
+  if (mode === 'managed_fork') return 'Managed Fork — das Gerät läuft unter einer verwalteten RustDesk-Variante.';
+  return `Unbekannter Modus: ${mode}`;
+}
+
 // How a message names a device: the host name with the RustDesk-ID, or only the ID when no name arrived.
 export function deviceName(device: Pick<AdminDeviceRow, 'hostname' | 'rustdeskId'>): string {
   return device.hostname ? `„${device.hostname}“ (${device.rustdeskId})` : device.rustdeskId;

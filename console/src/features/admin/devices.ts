@@ -21,6 +21,11 @@ export type AdminDeviceRow = {
   tenantId: string | null;
   tenantName: string | null;
   tenantKind: string | null;
+  groupId: string | null;
+  groupName: string | null;
+  managementMode: string;
+  alias: string | null;
+  notes: string | null;
   hostname: string | null;
   os: string | null;
   cpu: string | null;
@@ -61,7 +66,10 @@ export async function listAdminDevices(
   const [rawDevices, rawTenants, alarmRows] = await Promise.all([
     ctx.prisma.device.findMany({
       orderBy: [{ state: 'desc' }, { zone: 'asc' }, { rustdesk_id: 'asc' }],
-      include: { tenant: { select: { id: true, name: true, kind: true } } },
+      include: {
+        tenant: { select: { id: true, name: true, kind: true } },
+        group: { select: { id: true, name: true } },
+      },
     }),
     ctx.prisma.tenant.findMany({
       orderBy: [{ kind: 'desc' }, { name: 'asc' }],
@@ -96,6 +104,11 @@ export async function listAdminDevices(
     tenantId: d.tenant_id,
     tenantName: d.tenant?.name ?? null,
     tenantKind: d.tenant?.kind ?? null,
+    groupId: d.group_id,
+    groupName: d.group?.name ?? null,
+    managementMode: d.management_mode,
+    alias: d.alias,
+    notes: d.notes,
     hostname: d.hostname,
     os: d.os,
     cpu: d.cpu,

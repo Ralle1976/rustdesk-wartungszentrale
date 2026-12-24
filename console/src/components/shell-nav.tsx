@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Icon, type IconName } from './icons';
 import styles from './shell.module.css';
 
@@ -10,19 +10,45 @@ type Item = {
   href: string;
   label: string;
   icon: IconName;
-  group: 'betrieb' | 'verwaltung';
+  group: 'primär' | 'betrieb';
   title?: string;
+  badge?: 'online';
 };
 
 const GROUPS = [
-  { id: 'betrieb', heading: 'Betrieb' },
-  { id: 'verwaltung', heading: 'Prüfung & Verwaltung' },
+  { id: 'primär', heading: null as string | null },
+  { id: 'betrieb', heading: 'Betrieb & Compliance' },
 ] as const;
 
-// The ways on, in two groups. On a wide screen they are the list of the sidebar. Where the sidebar lies flat they are
-// chips in as many lines as they need; up to the width of a phone seven of them do not fit into one line, and a line
-// that scrolls sideways hides where the others are. There they stand behind the button "Menü", which names the open
-// page, and the list closes again after a way was taken.
+// Zeigt den Online-Zähler neben „Geräte“ an. Holt die Zahl selbst, damit die Navigation
+// nicht von den Daten der aktuellen Seite abhängt.
+function OnlineBadge() {
+  const [count, setCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    let aborted = false;
+    fetch('/api/admin/devices', { cache: 'no-store' })
+      .then((res) => {
+        if (!res.ok) return null;
+        return res.json() as Promise<{ summary?: { online: number } } | null>;
+      })
+      .then((data) => {
+        if (!aborted && data?.summary !== undefined) setCount(data.summary.online);
+      })
+      .catch(() => undefined);
+    return () => {
+      aborted = true;
+    };
+  }, []);
+
+  if (count === null) return null;
+  return (
+    <span className={styles.onlineBadge} title={`${count} Gerät${count === 1 ? '' : 'e'} online`}>
+      {count}
+    </span>
+  );
+}
+
 export function ShellNav({ items, active }: { items: ReadonlyArray<Item>; active?: string }) {
   const [open, setOpen] = useState(false);
   const current = items.find((item) => item.id === active);
@@ -40,12 +66,13 @@ export function ShellNav({ items, active }: { items: ReadonlyArray<Item>; active
         {current ? <span className={styles.menuCurrent}>{current.label}</span> : null}
       </button>
       <nav id="studio-nav" className="studio-nav" aria-label="Hauptnavigation" data-open={open}>
-        {GROUPS.map((group) => (
-          <Fragment key={group.id}>
-            <span className="studio-nav-section">{group.heading}</span>
-            {items
-              .filter((item) => item.group === group.id)
-              .map((item) => (
+        {GROUPS.map((group) => {
+          const groupItems = items.filter((item) => item.group === group.id);
+          if (groupItems.length === 0) return null;
+          return (
+            <Fragment key={group.id}>
+              {group.heading ? <span className="studio-nav-section">{group.heading}</span> : null}
+              {groupItems.map((item) => (
                 <Link
                   key={item.id}
                   href={item.href}
@@ -58,10 +85,12 @@ export function ShellNav({ items, active }: { items: ReadonlyArray<Item>; active
                     <Icon name={item.icon} />
                   </span>
                   <span>{item.label}</span>
+                  {item.badge === 'online' ? <OnlineBadge /> : null}
                 </Link>
               ))}
-          </Fragment>
-        ))}
+            </Fragment>
+          );
+        })}
       </nav>
     </>
   );

@@ -34,14 +34,15 @@ it('models_tablesAndColumnsAsPlanned', async () => {
   const columns = await app.query<{ column: string }>(`
     SELECT table_name || '.' || column_name AS column
     FROM information_schema.columns
-    WHERE table_schema = 'public' AND table_name IN ('tenant', 'device')
+    WHERE table_schema = 'public' AND table_name IN ('tenant', 'device', 'device_group')
     ORDER BY table_name, ordinal_position`);
-  // Ordered by table name: device before tenant.
+  // Ordered by table name: device before device_group before tenant.
   expect(columns.rows.map((row) => row.column)).toEqual([
     'device.id', 'device.rustdesk_id', 'device.device_uuid', 'device.zone', 'device.state', 'device.tenant_id',
     'device.device_type', 'device.consent_mode', 'device.client_version', 'device.hostname', 'device.os',
     'device.cpu', 'device.memory', 'device.username', 'device.first_seen_at', 'device.last_seen_at',
-    'device.address_tag_last',
+    'device.address_tag_last', 'device.alias', 'device.notes', 'device.group_id', 'device.management_mode',
+    'device_group.id', 'device_group.tenant_id', 'device_group.parent_id', 'device_group.name', 'device_group.sort_order', 'device_group.created_at',
     'tenant.id', 'tenant.kind', 'tenant.name', 'tenant.contract_status',
   ]);
   const types = await app.query<{ column: string; data_type: string }>(`

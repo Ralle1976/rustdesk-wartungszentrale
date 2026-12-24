@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-export type IconName = 'overview' | 'devices' | 'sessions' | 'headset' | 'users' | 'audit' | 'server' | 'refresh' | 'shield' | 'lock' | 'download';
+export type IconName = 'overview' | 'devices' | 'sessions' | 'headset' | 'users' | 'audit' | 'server' | 'groups' | 'refresh' | 'shield' | 'lock' | 'download';
 
 // Drawn inline instead of glyphs such as ◫ or ☍: those change shape with every font and say nothing on their own.
 const SHAPES: Record<IconName, ReactNode> = {
@@ -48,6 +48,14 @@ const SHAPES: Record<IconName, ReactNode> = {
       <rect x="2.5" y="3" width="11" height="4.2" rx="1" />
       <rect x="2.5" y="8.8" width="11" height="4.2" rx="1" />
       <path d="M5 5.1h.01M5 10.9h.01" />
+    </>
+  ),
+  groups: (
+    <>
+      <circle cx="6" cy="6" r="2.5" />
+      <path d="M10 6H8c-2.2 0-4 1.8-4 4v2" />
+      <circle cx="14" cy="6" r="2.5" />
+      <path d="M14 6h2c2.2 0 4 1.8 4 4v2" />
     </>
   ),
   refresh: (

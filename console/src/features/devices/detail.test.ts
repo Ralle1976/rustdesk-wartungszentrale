@@ -100,6 +100,10 @@ describe('readDeviceDetail', () => {
       first_seen_at: new Date('2026-12-01T10:00:00Z'),
       last_seen_at: new Date('2026-12-10T08:30:00Z'),
       tenant: { id: 't1', name: 'Haus Nord', kind: 'customer', contract_status: 'active' },
+      group: { id: 'g1', name: 'Büro' },
+      alias: null,
+      notes: null,
+      management_mode: 'oss_only',
     };
     const prisma = {
       device: {
@@ -123,6 +127,10 @@ describe('readDeviceDetail', () => {
       firstSeenAt: '2026-12-01T10:00:00.000Z',
       lastSeenAt: '2026-12-10T08:30:00.000Z',
       tenant: { id: 't1', name: 'Haus Nord', kind: 'customer', contractStatus: 'active' },
+      group: { id: 'g1', name: 'Büro' },
+      alias: null,
+      notes: null,
+      managementMode: 'oss_only',
     });
     expect(await readDeviceDetail({ prisma } as unknown as Parameters<typeof readDeviceDetail>[0], 'missing')).toBeNull();
   });

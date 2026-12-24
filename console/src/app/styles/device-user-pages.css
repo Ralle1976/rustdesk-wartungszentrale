@@ -319,3 +319,194 @@
     grid-column: 1;
   }
 }
+
+/* Die Schnellfilter-Leiste der Geräte-Seite: Suche und Status-Filter nebeneinander. */
+.device-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin: 0.75rem 0 0.5rem;
+}
+
+.device-toolbar > label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  min-width: 14rem;
+}
+
+.device-toolbar input[type='search'] {
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.device-toolbar select {
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Der Firmen- & Gruppen-Ordnerbaum links neben der Tabelle. */
+.device-folder-tree {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  padding: 0.5rem;
+  max-width: 26rem;
+}
+
+.device-folder-tree h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.folder-tree {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.folder-item {
+  width: 100%;
+  text-align: left;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.folder-item:hover {
+  border-color: var(--border-subtle);
+  background: var(--bg-elevated);
+}
+
+.folder-item-active {
+  border-color: var(--accent-cyan);
+  background: rgba(34, 211, 238, 0.1);
+  color: var(--accent-cyan);
+}
+
+/* Die Hauptzeile der Tabelle: Hostname, Alias, Fakten und die Edit-Felder. */
+.device-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.device-hostname {
+  font-weight: 600;
+}
+
+.device-alias {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.device-edit {
+  margin-top: 0.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.device-edit label {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.device-edit input,
+.device-edit select {
+  min-height: 2.2rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 0.85rem;
+}
+
+/* Die RustDesk-ID mit der Kopier-Schaltfläche. */
+.device-id {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.device-id-value {
+  overflow-wrap: anywhere;
+}
+
+.btn-copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.2rem;
+  min-width: 2.2rem;
+  padding: 0 0.45rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  cursor: pointer;
+  font-size: 0.8rem;
+}
+
+.btn-copy:hover {
+  border-color: var(--accent-cyan);
+  color: var(--accent-cyan);
+}
+
+.device-group {
+  color: var(--accent-cyan);
+}
+
+.device-muted {
+  color: var(--text-secondary);
+}
+
+/* Das Banner oben, wenn wartende Geräte auf Zuordnung warten. */
+.banner-pending {
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid var(--accent-amber);
+  border-radius: var(--radius-sm);
+  padding: 0.6rem 0.9rem;
+  margin: 0.5rem 0;
+  color: var(--text-primary);
+  font-size: 0.9rem;
+}
+
+.banner-pending {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}

@@ -26,6 +26,10 @@ export type DeviceDetailRow = {
   firstSeenAt: string;
   lastSeenAt: string | null;
   tenant: { id: string; name: string; kind: string; contractStatus: string } | null;
+  group: { id: string; name: string } | null;
+  alias: string | null;
+  notes: string | null;
+  managementMode: string;
 };
 
 // The row itself, with its tenant. The page reads over the console id: the stable key the list already carries
@@ -36,7 +40,10 @@ export async function readDeviceDetail(
 ): Promise<DeviceDetailRow | null> {
   const d = await ctx.prisma.device.findUnique({
     where: { id },
-    include: { tenant: { select: { id: true, name: true, kind: true, contract_status: true } } },
+    include: {
+      tenant: { select: { id: true, name: true, kind: true, contract_status: true } },
+      group: { select: { id: true, name: true } },
+    },
   });
   if (!d) return null;
   return {
@@ -57,6 +64,10 @@ export async function readDeviceDetail(
     tenant: d.tenant
       ? { id: d.tenant.id, name: d.tenant.name, kind: d.tenant.kind, contractStatus: d.tenant.contract_status }
       : null,
+    group: d.group ? { id: d.group.id, name: d.group.name } : null,
+    alias: d.alias,
+    notes: d.notes,
+    managementMode: d.management_mode,
   };
 }
 

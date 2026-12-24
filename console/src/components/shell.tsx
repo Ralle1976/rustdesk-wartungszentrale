@@ -8,7 +8,7 @@ import { ShellNav } from './shell-nav';
 import { SignOut } from './sign-out';
 import styles from './shell.module.css';
 
-export type NavSection = 'uebersicht' | 'geraete' | 'sitzungen' | 'benutzer' | 'audit' | 'server' | 'steuerpult';
+export type NavSection = 'geraete' | 'gruppen' | 'sitzungen' | 'benutzer' | 'audit' | 'server' | 'steuerpult';
 
 // Stands on every page while the server runs without the rule of the hardware key. Nobody is to overlook that.
 export function HardwareNotice() {
@@ -55,22 +55,38 @@ export function Public({ title, subtitle, children }: { title: string; subtitle?
 }
 
 // `title` says in one sentence what a short name leaves open; it shows over the link in the navigation.
+// `badge` renders a small number on the item (used for the online counter on Geräte).
 const NAV_ITEMS: ReadonlyArray<{
   id: NavSection;
   href: string;
   label: string;
   icon: IconName;
-  group: 'betrieb' | 'verwaltung';
+  group: 'primär' | 'betrieb';
   title?: string;
+  badge?: 'online';
 }> = [
-  { id: 'uebersicht', href: '/geraete#uebersicht', label: 'Übersicht', icon: 'overview', group: 'betrieb' },
-  { id: 'geraete', href: '/geraete', label: 'Geräte', icon: 'devices', group: 'betrieb' },
+  {
+    id: 'geraete',
+    href: '/geraete',
+    label: 'Geräte',
+    icon: 'devices',
+    group: 'primär',
+    badge: 'online',
+  },
+  {
+    id: 'gruppen',
+    href: '/gruppen',
+    label: 'Firmen & Gruppen',
+    icon: 'groups',
+    group: 'primär',
+    title: 'Geräte-Gruppen anlegen, umbenennen, sortieren und löschen. Jede Gruppe gehört zu einem Mandanten.',
+  },
   {
     id: 'sitzungen',
     href: '/sitzungen',
     label: 'Sitzungen',
     icon: 'sessions',
-    group: 'betrieb',
+    group: 'primär',
     title: 'Die Fernwartungs-Sitzungen aus der Protokollkette: welches Gerät war verbunden, wie lange und wann.',
   },
   {
@@ -78,13 +94,13 @@ const NAV_ITEMS: ReadonlyArray<{
     href: '/steuerpult',
     label: 'VR-Steuerpult',
     icon: 'headset',
-    group: 'betrieb',
+    group: 'primär',
     title:
       'VR heißt Virtual Reality: Fernwartung von einem Bedienfeld aus, im Browser. Der 3D-Raum braucht ein Fenster ab 1200 Pixel Breite; darunter zeigt die Seite das Bedienfeld allein.',
   },
-  { id: 'benutzer', href: '/benutzer', label: 'Benutzer & Rollen', icon: 'users', group: 'verwaltung' },
-  { id: 'audit', href: '/audit', label: 'Audit-Log', icon: 'audit', group: 'verwaltung' },
-  { id: 'server', href: '/server', label: 'Server & Pakete', icon: 'server', group: 'verwaltung' },
+  { id: 'benutzer', href: '/benutzer', label: 'Benutzer & Rollen', icon: 'users', group: 'primär' },
+  { id: 'audit', href: '/audit', label: 'Berichte & Audit-Log', icon: 'audit', group: 'betrieb' },
+  { id: 'server', href: '/server', label: 'Server & Status', icon: 'server', group: 'betrieb' },
 ];
 
 function roleBadgeClass(role: string): string {
