@@ -18,6 +18,8 @@ interface DevicesRowV2Props {
   onToggleSelect: (deviceId: string) => void;
   confirming: string | null;
   compatibleTenants: Array<{ id: string; kind: string; name: string; deviceCount: number }>;
+  // Ein wartendes Gerät direkt diesem Mandanten zuordnen und freigeben (Einzelgeräte-Zuweisung pro Zeile).
+  onAssign?: (deviceId: string, tenantId: string) => void;
   onAskToggle: (deviceId: string) => void;
   onConfirmToggle: (device: AdminDeviceRow, state: 'active' | 'disabled') => void;
   onCancelToggle: (deviceId: string, state: string) => void;
@@ -39,6 +41,7 @@ export function DevicesRowV2({
   onToggleSelect,
   confirming,
   compatibleTenants,
+  onAssign,
   onAskToggle,
   onConfirmToggle,
   onCancelToggle,
@@ -55,6 +58,7 @@ export function DevicesRowV2({
   const isConfirming = confirming === device.id;
   const [alias, setAlias] = useState(device.alias ?? '');
   const [notes, setNotes] = useState(device.notes ?? '');
+  const [rowTenantId, setRowTenantId] = useState<string>('');
   const showActions = mayUseDesk || canManage;
 
   const copyId = (): void => {
@@ -148,10 +152,36 @@ export function DevicesRowV2({
         <div className="device-nowrap">{device.zone === 'intern' ? 'Interne Zone' : 'Kunden-Zone'}</div>
       </td>
       <td role="cell" data-label="Firma / Gruppe">
-        <div className="device-tenant">
-          {device.tenantName ? <span>{device.tenantName}</span> : <span className="device-muted">Kein Mandant</span>}
-          {device.groupName ? <span className="device-group">· {device.groupName}</span> : null}
-        </div>
+        {canManage && device.state === 'pending' ? (
+          <div className="device-tenant">
+            <select
+              aria-label={`Mandant für ${device.rustdeskId}`}
+              value={rowTenantId}
+              onChange={(e) => setRowTenantId(e.target.value)}
+            >
+              <option value="">Mandant wählen …</option>
+              {compatibleTenants.map((tenant) => (
+                <option key={tenant.id} value={tenant.id}>{tenant.name}</option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="btn-success btn-sm"
+              disabled={busy || !rowTenantId}
+              onClick={() => void onAssign?.(device.id, rowTenantId)}
+            >
+              Freigeben
+            </button>
+            {compatibleTenants.length === 0 ? (
+              <div className="cell-sub">Noch kein Mandant für diese Zone. Legen Sie unten einen an.</div>
+            ) : null}
+          </div>
+        ) : (
+          <div className="device-tenant">
+            {device.tenantName ? <span>{device.tenantName}</span> : <span className="device-muted">Kein Mandant</span>}
+            {device.groupName ? <span className="device-group">· {device.groupName}</span> : null}
+          </div>
+        )}
       </td>
       <td role="cell" data-label="OS &amp; Version">
         <div className="device-nowrap">
