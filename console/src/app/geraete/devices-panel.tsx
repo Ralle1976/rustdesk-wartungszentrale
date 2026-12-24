@@ -78,6 +78,7 @@ export function DevicesPanel({ initialData, canManage, mayUseDesk, canExport, ac
   const handleStateToggle = async (device: AdminDeviceRow, state: 'active' | 'disabled'): Promise<void> => {
     setConfirming(null);
     setListMessage(null);
+    setExportMessage(null);
     setBusyId(device.id);
     try {
       const res = await postAdminAction<{ ledgerSeq: string }>('/api/admin/devices', {
@@ -97,8 +98,30 @@ export function DevicesPanel({ initialData, canManage, mayUseDesk, canExport, ac
     }
   };
 
+  const handleAssign = async (deviceId: string, tenantId: string): Promise<void> => {
+    setListMessage(null);
+    setExportMessage(null);
+    setBusyId(deviceId);
+    try {
+      const res = await postAdminAction<{ ledgerSeq: string }>('/api/admin/devices', {
+        action: 'assign', deviceId, tenantId,
+      });
+      await reload();
+      await reloadGroups();
+      setListMessage({
+        kind: 'notice',
+        text: `Gerät wurde zugeordnet und freigegeben (Protokoll-Eintrag #${res.ledgerSeq}).`,
+      });
+    } catch (err) {
+      setListMessage({ kind: 'error', text: err instanceof Error ? err.message : 'Zuordnung fehlgeschlagen.' });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const handleMetaUpdate = async (device: AdminDeviceRow, field: 'alias' | 'notes' | 'group', value: string): Promise<void> => {
     setListMessage(null);
+    setExportMessage(null);
     setBusyId(device.id);
     try {
       const body: Record<string, unknown> = { action: 'meta', deviceId: device.id };
@@ -177,7 +200,7 @@ export function DevicesPanel({ initialData, canManage, mayUseDesk, canExport, ac
       />
 
       {canManage && data.summary.pending > 0 ? (
-        <p className="hinweis banner-pending" role="status">
+        <p className="hinweis banner-pending">
           {pendingCount} neue Gerät{pendingCount === 1 ? '' : 'e'} warten auf Zuordnung. In der Liste links oder in der
           Sammel-Freigabe unten einem Mandanten zuordnen und freigeben.
         </p>
@@ -300,6 +323,7 @@ export function DevicesPanel({ initialData, canManage, mayUseDesk, canExport, ac
                     onCancelUnassign={unassign.cancel}
                     groups={groups}
                     onGroupChange={(groupId) => setSelectedGroup(groupId || '__all__')}
+                    onAssign={(deviceId, tenantId) => void handleAssign(deviceId, tenantId)}
                   />
                 ))
               )}
