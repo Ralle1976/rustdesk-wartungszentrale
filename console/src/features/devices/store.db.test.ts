@@ -32,7 +32,8 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  await owner.query('TRUNCATE public.device, public.tenant');
+  // The groups of a tenant point at it, so they go in the same statement.
+  await owner.query('TRUNCATE public.device, public.device_group, public.tenant');
   admitted = [];
   context.admitRegistration = async () => {
     admitted.push('admitted');
