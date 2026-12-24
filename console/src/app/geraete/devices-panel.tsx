@@ -103,6 +103,7 @@ export function DevicesPanel({ initialData, canManage, mayUseDesk, canExport, ac
     setExportMessage(null);
     setBusyId(deviceId);
     try {
+      const device = data.devices.find((d) => d.id === deviceId);
       const res = await postAdminAction<{ ledgerSeq: string }>('/api/admin/devices', {
         action: 'assign', deviceId, tenantId,
       });
@@ -110,7 +111,7 @@ export function DevicesPanel({ initialData, canManage, mayUseDesk, canExport, ac
       await reloadGroups();
       setListMessage({
         kind: 'notice',
-        text: `Gerät wurde zugeordnet und freigegeben (Protokoll-Eintrag #${res.ledgerSeq}).`,
+        text: `Gerät ${device ? deviceName(device) : deviceId} wurde zugeordnet und freigegeben (Protokoll-Eintrag #${res.ledgerSeq}).`,
       });
     } catch (err) {
       setListMessage({ kind: 'error', text: err instanceof Error ? err.message : 'Zuordnung fehlgeschlagen.' });
