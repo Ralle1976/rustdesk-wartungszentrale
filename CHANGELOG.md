@@ -118,6 +118,20 @@ AGPL-3.0-Kerne (RustDesk Client & Server) stehen in
   passkey-reset` spiegeln die Aktionen unter `/benutzer`. Jede Aktion trägt
   `--by` und das Konto des Betriebssystems in die Protokollkette; die Hilfe
   (`npm run cli` ohne Aufruf) nennt die Wege für den Ausfallplan.
+- **Integritäts-Status und Container-Sonde (`/api/health`,
+  `/api/health/ping`)**: `GET /api/health` verlangt eine Anmeldung und
+  nennt, ob die Datenbank erreichbar ist, den Kopf der Protokollkette und
+  den neuesten Anker; ein fehlgeschlagener Schritt heißt in der Antwort
+  immer gleich (`database unreachable`, `ledger unreadable`, `anchor
+  unreadable`), die Ursache geht als Name und Code ins Log des Servers —
+  nie mit Host, Port oder Pfad in die Antwort. Ist die Datenbank nicht
+  erreichbar, wird der Kettenkopf nicht ein zweites Mal gelesen; eine
+  Anker-Quelle, die nicht antwortet, wird nach `ANCHOR_TIMEOUT_MS`
+  aufgegeben. `GET /api/health/ping` ist öffentlich und verrät nichts
+  außer dass der Server antwortet; die Compose-Datei des Console-Stacks
+  fragt ihn als Healthcheck ab
+  (`curl -fsS http://127.0.0.1:3000/api/health/ping`). Tests:
+  `src/features/admin/health.test.ts` (Status und beide Routen).
 
 ### Behoben
 

@@ -124,9 +124,9 @@ const refuseDamagedChain = (head: LedgerHead): void => {
   if (head.count > 0 && BigInt(head.count) !== head.seq) throw new LedgerDamagedError(head.seq, head.count);
 };
 
-// The source must answer in time, in an append and in a new anchor: one that hangs would hold the
-// lock and a connection for good.
-async function newestWithin(anchors: AnchorSource): Promise<Anchor | null> {
+// The source must answer in time, in an append, in a new anchor and in the health check: one that hangs would hold
+// the lock and a connection for good, or the request that asks how the console is doing.
+export async function newestWithin(anchors: AnchorSource): Promise<Anchor | null> {
   let timer: NodeJS.Timeout | undefined;
   try {
     return await Promise.race([
