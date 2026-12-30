@@ -76,7 +76,7 @@ describe('command line', () => {
 
     const tenant = await cli('tenant', 'add', 'Müller GmbH', '--kind', 'customer', '--by', 'Ralle');
     expect([tenant.code, tenant.stderr]).toEqual([0, '']);
-    expect(tenant.stdout).toMatch(/^Kunde Müller GmbH angelegt \(customer, Kennung [0-9a-f-]{36}\)\. Eintrag 1 in der Protokollkette\.\n$/);
+    expect(tenant.stdout).toMatch(/^Kunde Müller GmbH angelegt \(customer, Vertragsstatus active, Kennung [0-9a-f-]{36}\)\. Eintrag 1 in der Protokollkette\.\n$/);
     const customer = await prisma.tenant.findFirstOrThrow({ where: { kind: 'customer' } });
 
     await ensureDevice(context, { id: '123456789', uuid: A }, { lastSeenAt: new Date(), clientVersion: '1005030' });

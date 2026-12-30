@@ -5,6 +5,7 @@ import type { SignedIn } from '../auth/sessions';
 import { onlineStatus, type OnlineStatus } from '../devices/status';
 import { assignVerdict } from '../devices/assignRule';
 import { lockSentence, lockVerdict } from '../devices/lockRule';
+import { TENANT_NAME_SENTENCE, tenantContractStatus, tenantNameVerdict } from '../devices/tenantRule';
 import { appendLedger } from '../ledger/ledger';
 import { actorOf, carrierOf } from '../persons/entry';
 import { describeFailure } from '../../lib/failure';
@@ -256,11 +257,11 @@ export async function createCustomerTenant(
   me: SignedIn,
   args: { name: string; contractStatus?: string },
 ): Promise<{ ledgerSeq: string; tenant: AdminTenantRow }> {
-  const name = args.name.trim();
-  if (name === '' || Array.from(name).length > 200 || /\p{Cc}/u.test(name)) {
-    throw new Refused('Der Mandantenname muss 1 bis 200 Zeichen enthalten und darf keine Steuerzeichen führen.');
-  }
-  const contractStatus = (args.contractStatus?.trim() || 'active').slice(0, 64);
+  // The rule of the name and the contract status stands in tenantRule.ts, shared with the command line.
+  const verdict = tenantNameVerdict(args.name);
+  if (!verdict.ok) throw new Refused(TENANT_NAME_SENTENCE);
+  const { name } = verdict;
+  const contractStatus = tenantContractStatus(args.contractStatus);
   const tenantId = randomUUID();
   const carrier = carrierOf(me);
 

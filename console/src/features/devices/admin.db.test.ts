@@ -8,6 +8,7 @@ import { refusedBy, resetLedger } from '../../../tests/db/helpers';
 import { FileAnchors } from '../ledger/anchors';
 import { createAnchor, verifyLedger } from '../ledger/ledger';
 import { AdminError, addTenant, assignDevice, type AdminDb, type Actor } from './admin';
+import { TENANT_NAME_SENTENCE } from './tenantRule';
 import { ensureDevice, type DeviceContext } from './store';
 
 let db!: TestDb;
@@ -70,15 +71,37 @@ describe('addTenant', () => {
     }]);
   });
 
-  it('addTenant_leavesTheAttemptInTheLedgerWhenItFails', async () => {
-    // Too long for the column: the database refuses the customer, after the entry was written.
-    const error = await refusedBy(addTenant(admin, { name: 'x'.repeat(201), kind: 'customer', contractStatus: 'active' }, actor, anchors));
-    expect(error).toBeInstanceOf(AdminError);
-    expect(error.message).toContain('Der Versuch steht in der Kette als Eintrag 1.');
-    // The message names the failure by name and code, never the text that was refused.
-    expect(error.message).not.toContain('xxxxxxxxxx');
-    expect(await admin.prisma.tenant.count({ where: { kind: 'customer' } })).toBe(0);
+  it('addTenant_storesWhatTheRuleMakesOfTheInput', async () => {
+    // What the operator typed, and what the rule of the page makes of it: the row and the entry carry the latter.
+    const result = await addTenant(admin, { name: '  Nordwerk GmbH  ', kind: 'customer', contractStatus: `  ${'x'.repeat(80)}  ` }, actor, anchors);
+    expect(result).toMatchObject({ ledgerSeq: 1n, name: 'Nordwerk GmbH', contractStatus: 'x'.repeat(64) });
+    expect(await admin.prisma.tenant.findMany({ where: { kind: 'customer' } }))
+      .toMatchObject([{ id: result.tenantId, name: 'Nordwerk GmbH', contract_status: 'x'.repeat(64) }]);
+    const { rows } = await admin.pool.query<{ nutzlast: unknown }>('SELECT nutzlast FROM public.ledger_entry');
+    expect(rows[0].nutzlast).toMatchObject({
+      tenant: { id: result.tenantId, name: 'Nordwerk GmbH', kind: 'customer', contract_status: 'x'.repeat(64) },
+    });
     expect(await verifyLedger(admin.pool)).toEqual({ ok: true, checked: 1 });
+  });
+
+  it('addTenant_fallsBackToTheActiveStatusWithoutOne', async () => {
+    const result = await addTenant(admin, { name: 'Haus Nord', kind: 'customer' }, actor, anchors);
+    expect(result.contractStatus).toBe('active');
+    expect(await admin.prisma.tenant.findUnique({ where: { id: result.tenantId } })).toMatchObject({ contract_status: 'active' });
+  });
+
+  it('addTenant_refusesWhatThePageRefusesBeforeItWritesTheEntry', async () => {
+    // Too long for the column, and a control character: the page refuses both, and so does the command line —
+    // before the entry, so that a tenant nobody may make leaves no trace in the chain.
+    for (const name of ['x'.repeat(201), 'Müller\u0007 GmbH', '   ']) {
+      const error = await refusedBy(addTenant(admin, { name, kind: 'customer', contractStatus: 'active' }, actor, anchors));
+      expect(error).toBeInstanceOf(AdminError);
+      expect(error.message).toBe(TENANT_NAME_SENTENCE);
+      // The message names the rule, never the text that was refused.
+      expect(error.message).not.toContain('xxxxxxxxxx');
+    }
+    expect(await admin.prisma.tenant.count({ where: { kind: 'customer' } })).toBe(0);
+    expect((await admin.pool.query('SELECT seq FROM public.ledger_entry')).rowCount).toBe(0);
   });
 
   it('addTenant_refusesASecondInternalCustomer', async () => {

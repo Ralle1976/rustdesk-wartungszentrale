@@ -18,7 +18,7 @@ type Command =
   | { name: 'device_lock'; rustdeskId: string; uuidPrefix: string; by: string }
   | { name: 'device_unlock'; rustdeskId: string; uuidPrefix: string; by: string }
   | { name: 'device_unassign'; rustdeskId: string; uuidPrefix: string; by: string }
-  | { name: 'tenant_add'; tenantName: string; kind: TenantKind; status: string; by: string }
+  | { name: 'tenant_add'; tenantName: string; kind: TenantKind; status: string | undefined; by: string }
   | { name: 'connection_list'; rustdeskId: string; limit: number; page: number }
   | { name: 'anchor_create' }
   | { name: 'person_bootstrap'; personName: string }
@@ -58,10 +58,14 @@ Steuerzeichen); der Name und das Konto des Betriebssystems stehen in der Protoko
 Einen internen Kunden gibt es genau einmal, die Migration hat ihn angelegt. connection list zeigt 100 Zeilen je
 Seite, höchstens 1000, und zwar die ältesten zuerst; die Weboberfläche zeigt unter /sitzungen die neuesten zuerst.
 anchor create prüft zuerst die ganze Kette und hängt dann ihren aktuellen Kopf an die Datei
-des Kettenstands. person bootstrap legt den Eigentümer an, einmalig; person add eine weitere Person (admin,
+des Kettenstands. tenant add legt den Kunden mit denselben Regeln an wie die Seite /geraete: Der Name wird
+getrimmt und muss 1 bis 200 Zeichen ohne Steuerzeichen haben, der Vertragsstatus wird getrimmt und auf 64 Zeichen
+gekürzt, ohne --status gilt active; ein abgelehnter Name schreibt keinen Eintrag in die Kette.
+person bootstrap legt den Eigentümer an, einmalig; person add eine weitere Person (admin,
 technician, auditor oder observer), getragen von der Person aus --by. Beide drucken ein Einrichtungswort, das 15 Minuten
 gilt und einmal auf /einrichtung eingegeben wird. device lock und person lock gelten auch, wenn die Weboberfläche
-ausgefallen ist (Ausfallplan, Fall 1 und Fall 4); person unlock braucht einen Passkey, device unlock einen Kunden.`;
+ausgefallen ist (Ausfallplan, Fall 1 und Fall 4); person unlock braucht einen Passkey, eine SSO-Verknüpfung oder
+ein offenes Einrichtungswort aus person passkey-reset, device unlock einen Kunden.`;
 
 // The message of parseArgs is English and has changed between versions of Node. Only the option is taken from it.
 function describeParseError(error: unknown): string {
@@ -132,7 +136,8 @@ function readCommand(argv: string[]): Command {
       needs(1);
       const kind = values.kind;
       if (kind !== 'customer' && kind !== 'internal') throw new UsageError('--kind customer oder --kind internal angeben');
-      return { name: 'tenant_add', tenantName: positional[0], kind, status: values.status ?? 'active', by: by() };
+      // The status goes as it was given: the rule of the tenant (tenantRule.ts) cuts it and falls back to active.
+      return { name: 'tenant_add', tenantName: positional[0], kind, status: values.status, by: by() };
     }
     case 'connection list':
       allow('device', 'limit', 'page');

@@ -6,6 +6,7 @@ import { describeFailure } from '../../lib/failure';
 import { appendLedger, type AnchorSource } from '../ledger/ledger';
 import { UNASSIGN_GUARD_SENTENCE, deviceHasConnectionEvidence, unassignStateSentence, unassignVerdict } from '../devices/unassignRule';
 import { lockSentence, lockVerdict } from './lockRule';
+import { TENANT_NAME_SENTENCE, tenantContractStatus, tenantNameVerdict } from './tenantRule';
 import type { TenantKind } from './identity';
 import type { DeviceRecord } from './store';
 
@@ -30,13 +31,18 @@ async function findTenant(prisma: PrismaClient, nameOrId: string) {
 }
 
 // The ledger entry comes first: nothing is changed without an entry before it. Fails the change after it,
-// the entry stays as the record of the attempt, and a second call appends an entry of its own.
+// the entry stays as the record of the attempt, and a second call appends an entry of its own. What the rule of
+// the page refuses is refused before the entry: a tenant the page would not make leaves no trace.
 export async function addTenant(
   db: AdminDb,
-  args: { name: string; kind: TenantKind; contractStatus: string },
+  args: { name: string; kind: TenantKind; contractStatus?: string },
   actor: Actor,
   anchors: AnchorSource,
-): Promise<{ ledgerSeq: bigint; tenantId: string }> {
+): Promise<{ ledgerSeq: bigint; tenantId: string; name: string; contractStatus: string }> {
+  const verdict = tenantNameVerdict(args.name);
+  if (!verdict.ok) throw new AdminError(TENANT_NAME_SENTENCE);
+  const { name } = verdict;
+  const contractStatus = tenantContractStatus(args.contractStatus);
   if (args.kind === 'internal') {
     // The migration creates the one internal customer. A second one would split the devices of the owner.
     const internal = await db.prisma.tenant.findFirst({ where: { kind: 'internal' } });
@@ -49,18 +55,18 @@ export async function addTenant(
     kind: 'ADMIN',
     payload: {
       type: 'tenant_add',
-      tenant: { id: tenantId, name: args.name, kind: args.kind, contract_status: args.contractStatus },
+      tenant: { id: tenantId, name, kind: args.kind, contract_status: contractStatus },
       by: actor.by,
       os_user: actor.osUser,
     },
   }, anchors);
   try {
-    await db.prisma.tenant.create({ data: { id: tenantId, name: args.name, kind: args.kind, contract_status: args.contractStatus } });
+    await db.prisma.tenant.create({ data: { id: tenantId, name, kind: args.kind, contract_status: contractStatus } });
   } catch (error) {
     // Name and code of the failure only: its message can quote the name.
     throw new AdminError(`Der Kunde wurde nicht gespeichert (${describeFailure(error)}). Der Versuch steht in der Kette als Eintrag ${entry.seq}.`);
   }
-  return { ledgerSeq: entry.seq, tenantId };
+  return { ledgerSeq: entry.seq, tenantId, name, contractStatus };
 }
 
 // The devices of a RustDesk ID: those whose UUID begins with the given prefix, and all of them. A state narrows

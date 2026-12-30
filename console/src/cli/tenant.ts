@@ -4,11 +4,12 @@ import type { AnchorSource } from '../features/ledger/ledger';
 
 export async function tenantAdd(
   db: AdminDb,
-  command: { tenantName: string; kind: TenantKind; status: string },
+  command: { tenantName: string; kind: TenantKind; status: string | undefined },
   actor: Actor,
   anchors: AnchorSource,
 ): Promise<string> {
   const args = { name: command.tenantName, kind: command.kind, contractStatus: command.status };
-  const { ledgerSeq, tenantId } = await addTenant(db, args, actor, anchors);
-  return `Kunde ${command.tenantName} angelegt (${command.kind}, Kennung ${tenantId}). Eintrag ${ledgerSeq} in der Protokollkette.`;
+  // The answer names what was stored, not what was typed: the rule trims the name and cuts the status.
+  const { ledgerSeq, tenantId, name, contractStatus } = await addTenant(db, args, actor, anchors);
+  return `Kunde ${name} angelegt (${command.kind}, Vertragsstatus ${contractStatus}, Kennung ${tenantId}). Eintrag ${ledgerSeq} in der Protokollkette.`;
 }

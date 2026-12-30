@@ -123,6 +123,28 @@ AGPL-3.0-Kerne (RustDesk Client & Server) stehen in
 
 #### Konsole (`console/`, Apache-2.0)
 
+- **`tenant add` der Kommandozeile legte Mandanten an, die die Seite
+  `/geraete` nicht anlegen kann**: Der Name wurde ungetrimmt gespeichert,
+  Steuerzeichen und Namen über 200 Zeichen kamen in Zeile, Ketteneintrag und
+  Geräte-Export, der Vertragsstatus blieb ungetrimmt, ungekürzt oder leer
+  (`--status ""`), und ein zu langer Name hinterließ einen `tenant_add`-Eintrag
+  in der Kette, obwohl das Speichern danach scheiterte. Die Regel steht jetzt in
+  `src/features/devices/tenantRule.ts` und wird von beiden Wegen geteilt: Name
+  getrimmt, 1 bis 200 Zeichen, keine Steuerzeichen; Vertragsstatus getrimmt, ohne
+  Angabe `active`, höchstens 64 Zeichen. Die Kommandozeile verweigert vor dem
+  Ketteneintrag und nennt in ihrer Antwort den Vertragsstatus, den sie
+  gespeichert hat. Neue Tests: `src/features/devices/tenantRule.test.ts`,
+  `tests/db/mandanten-cli.db.test.ts`.
+- **Die Hilfe der Kommandozeile erklärte den Notfallweg für unmöglich**: Der
+  Aufruftext nannte für `person unlock` nur den Passkey, obwohl die Regel auch
+  eine SSO-Verknüpfung oder ein offenes Einrichtungswort aus `person passkey-reset`
+  gelten lässt — genau der Weg, den `docs/ausfallplan.md` (Fall 4) beschreibt.
+  Der Aufruftext nennt jetzt alle drei Wege und die Regeln von `tenant add`.
+- **`console/README.md` behauptete, die Kommandozeile kenne die Personenbefehle
+  nicht**: Die Zeile nennt jetzt die Seite `/benutzer` und die Kommandozeile
+  (`person lock`, `person unlock`, `person passkey-reset`) mit der gemeinsamen
+  Regel und dem Verweis auf den Ausfallplan.
+
 - **Ein Domain-Login konnte eine gerade entzogene Verknüpfung noch passieren**:
   Entziehung und SSO-Callback liefen ohne gemeinsame Sperre. Ein Callback, der
   die Verknüpfung vor der Entziehung gelesen hatte, öffnete seine Sitzung,
