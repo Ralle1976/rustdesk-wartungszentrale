@@ -36,6 +36,12 @@ services:
       TZ: Europe/Berlin
     volumes:
       - console-anchor:/var/lib/wartung-anchor:ro
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/api/health/ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     labels:
       - traefik.enable=true
       - traefik.http.routers.wartung-console.rule=Host(`${CONSOLE_HOST}`) || Host(`${DEVICE_API_HOST:?set DEVICE_API_HOST in .env}`) || Host(`${DEVICE_API_HOST_INTERN:-${DEVICE_API_HOST}}`)
