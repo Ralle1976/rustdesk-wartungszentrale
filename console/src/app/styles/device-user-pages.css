@@ -320,6 +320,26 @@
   }
 }
 
+/* Every control is a touch target.
+   On narrow screens up to 1180px wide or 500px high (e.g. 820x1180, 852x393 phones),
+   all controls must be at least 44px (2.75rem) touch targets. */
+@media (max-width: 1180px), (max-height: 500px) {
+  .devices-page button,
+  .devices-page .btn,
+  .devices-page input,
+  .devices-page select,
+  .users-page button,
+  .users-page .btn,
+  .users-page input,
+  .users-page select {
+    min-height: 2.75rem;
+  }
+  .folder-item {
+    min-height: 2.75rem;
+    padding: 0.45rem 0.6rem;
+  }
+}
+
 /* Die Schnellfilter-Leiste der Geräte-Seite: Suche und Status-Filter nebeneinander. */
 .device-toolbar {
   display: flex;

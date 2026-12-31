@@ -64,6 +64,21 @@ describe('the filter of the device list', () => {
     expect(matchesDeviceFilter(candidate, filter({ search: 'berlin', zone: 'intern', status: 'offline' }))).toBe(false);
     expect(matchesDeviceFilter(candidate, filter({ search: 'berlin', zone: 'kunden', status: 'online' }))).toBe(false);
   });
+
+  it('deviceFilter_filtersByTenantIdAndGroupIdWithoutConflatingThem', () => {
+    const customerGrouped = device({ tenantId: 't-1', tenantKind: 'customer', groupId: 'g-1' });
+    const customerOtherGroup = device({ tenantId: 't-1', tenantKind: 'customer', groupId: 'g-2' });
+    const internalUngrouped = device({ zone: 'intern', tenantId: 't-int', tenantKind: 'internal', groupId: null });
+    const internalGrouped = device({ zone: 'intern', tenantId: 't-int', tenantKind: 'internal', groupId: 'g-int' });
+
+    expect(matchesDeviceFilter(customerGrouped, filter({ tenantId: 't-1' }))).toBe(true);
+    expect(matchesDeviceFilter(customerGrouped, filter({ tenantId: 't-2' }))).toBe(false);
+    expect(matchesDeviceFilter(customerGrouped, filter({ tenantId: 't-1', groupId: 'g-1' }))).toBe(true);
+    expect(matchesDeviceFilter(customerOtherGroup, filter({ tenantId: 't-1', groupId: 'g-1' }))).toBe(false);
+    expect(matchesDeviceFilter(internalUngrouped, filter({ groupId: '__internal__' }))).toBe(true);
+    expect(matchesDeviceFilter(internalGrouped, filter({ groupId: '__internal__' }))).toBe(false);
+    expect(matchesDeviceFilter(customerGrouped, filter({ groupId: '__internal__' }))).toBe(false);
+  });
 });
 
 describe('the state of a device in one word', () => {

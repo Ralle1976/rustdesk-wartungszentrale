@@ -4,7 +4,13 @@ import type { AdminDeviceRow } from '../admin/devices';
 // a file never holds other rows and other words than the list it belongs to.
 export type DeviceStatusFilter = 'all' | 'online' | 'pending' | 'offline' | 'disabled';
 export type DeviceZoneFilter = 'all' | 'kunden' | 'intern';
-export type DeviceFilter = { search: string; zone: DeviceZoneFilter; status: DeviceStatusFilter };
+export type DeviceFilter = {
+  search: string;
+  zone: DeviceZoneFilter;
+  status: DeviceStatusFilter;
+  tenantId?: string | null;
+  groupId?: string | null;
+};
 
 export const EMPTY_DEVICE_FILTER: DeviceFilter = { search: '', zone: 'all', status: 'all' };
 
@@ -40,6 +46,12 @@ const SEARCH_FIELDS: readonly (keyof AdminDeviceRow)[] = [
 export function matchesDeviceFilter(device: AdminDeviceRow, filter: DeviceFilter): boolean {
   if (filter.zone !== 'all' && device.zone !== filter.zone) return false;
   if (!matchesStatus(device, filter.status)) return false;
+  if (filter.tenantId && device.tenantId !== filter.tenantId) return false;
+  if (filter.groupId === '__internal__') {
+    if (device.tenantKind !== 'internal' || device.groupId !== null) return false;
+  } else if (filter.groupId && device.groupId !== filter.groupId) {
+    return false;
+  }
   const q = filter.search.trim().toLowerCase();
   if (q === '') return true;
   const hay = SEARCH_FIELDS.map((field) => device[field]).filter(Boolean).join(' ').toLowerCase();

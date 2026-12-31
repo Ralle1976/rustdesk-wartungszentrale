@@ -79,11 +79,13 @@ test('geraete_detailReadsOneDeviceExactly', async ({ browser }) => {
 
   // The two identifiers under their own names, each copiable: the console id of the row, and the UUID the
   // client reported (the same value the export writes in its column of that name).
+  // The two identifiers were moved from 'Faktenzeile' to 'Gerätedaten' (AT-W6-14/19).
   const facts = page.getByRole('region', { name: 'Faktenzeile' });
-  await expect(facts.getByText(device.id, { exact: true })).toBeVisible();
-  await expect(facts.getByText(DEVICE.uuid, { exact: true })).toBeVisible();
   await expect(facts).toContainText('Erstkontakt');
   await expect(facts).toContainText('Letzter Heartbeat');
+  const deviceData = page.getByRole('region', { name: 'Gerätedaten' });
+  await expect(deviceData.getByText(device.id, { exact: true })).toBeVisible();
+  await expect(deviceData.getByText(DEVICE.uuid, { exact: true })).toBeVisible();
 
   // The administrative history: the entry of the assignment, with the effect line of the pure rule (AT-W6-15/26).
   const history = page.getByRole('region', { name: 'Verwaltungsverlauf' });

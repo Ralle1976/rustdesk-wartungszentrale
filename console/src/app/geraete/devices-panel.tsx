@@ -56,22 +56,23 @@ export function DevicesPanel({ initialData, canManage, mayUseDesk, canExport, ac
   const batch = useBatchRun({ actorName, reload, readDevices: () => data.devices, setListMessage });
   const unassign = useUnassignRun({ reload, setListMessage });
 
-  const filteredDevices = useMemo(() => {
-    const current: { search: string; zone: 'all' | 'kunden' | 'intern'; status: DeviceStatusFilter } = {
+  const activeFilter = useMemo(() => {
+    const selectedGroupObj = selectedGroup !== '__all__' && selectedGroup !== '__internal__'
+      ? groups.find((g) => g.id === selectedGroup)
+      : undefined;
+    return {
       search,
-      zone: 'all',
+      zone: 'all' as const,
       status: statusFilter,
+      tenantId: selectedGroupObj?.tenantId ?? null,
+      groupId: selectedGroup === '__all__' ? null : selectedGroup,
     };
-    let list = data.devices.filter((device) => matchesDeviceFilter(device, current));
-    if (selectedGroup === '__internal__') {
-      list = list.filter((d) => d.tenantKind === 'internal' && !d.groupId);
-    } else if (selectedGroup === '__all__') {
-      // alles anzeigen
-    } else {
-      list = list.filter((d) => d.groupId === selectedGroup);
-    }
-    return list;
-  }, [data.devices, search, statusFilter, selectedGroup]);
+  }, [search, statusFilter, selectedGroup, groups]);
+
+  const filteredDevices = useMemo(
+    () => data.devices.filter((device) => matchesDeviceFilter(device, activeFilter)),
+    [data.devices, activeFilter],
+  );
 
   const focusStateButton = useFocusWhenReady();
 
@@ -153,7 +154,7 @@ export function DevicesPanel({ initialData, canManage, mayUseDesk, canExport, ac
     setExportMessage(null);
     setExporting(format);
     try {
-      const seq = await exportDevices(format, { search, zone: 'all', status: statusFilter });
+      const seq = await exportDevices(format, activeFilter);
       setExportMessage({
         kind: 'notice',
         text: `Gerätebestand als ${format.toUpperCase()}-Datei exportiert und als Eintrag #${seq} protokolliert.`,

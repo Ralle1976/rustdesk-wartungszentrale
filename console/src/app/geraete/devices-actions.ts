@@ -12,6 +12,8 @@ export async function exportDevices(format: 'csv' | 'json', filter: DeviceFilter
       search: filter.search.trim(),
       zone: filter.zone,
       status: filter.status,
+      ...(filter.tenantId ? { tenantId: filter.tenantId } : {}),
+      ...(filter.groupId ? { groupId: filter.groupId } : {}),
     }),
   });
   if (!res.ok) {

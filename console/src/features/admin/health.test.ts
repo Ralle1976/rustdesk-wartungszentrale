@@ -193,6 +193,7 @@ describe('GET /api/health', () => {
     state.cookie = null;
     const response = await health(request());
     expect(response.status).toBe(401);
+    expect(response.headers.get('cache-control')).toBe('no-store');
     expect(await response.json()).toEqual({ error: NOT_SIGNED_IN });
     expect(db.asked).toEqual([]);
   });
@@ -216,6 +217,34 @@ describe('GET /api/health', () => {
     const text = await response.text();
     expect(JSON.parse(text)).toMatchObject({ ok: false, database: { ok: false, error: 'database unreachable' } });
     for (const inside of INSIDE) expect(text).not.toContain(inside);
+  });
+
+  it('returns503WithoutInternalsWhenDbFailsDuringSessionLookupWith64HexCookie', async () => {
+    const db = database();
+    const failingCtx = {
+      pool: db.pool,
+      anchors: noAnchors(),
+      prisma: {
+        console_session: {
+          findUnique: async () => {
+            throw unreachable();
+          },
+          update: async () => {
+            throw unreachable();
+          },
+        },
+      },
+    } as unknown as Context;
+    state.ctx = failingCtx;
+    state.cookie = `${COOKIE}=${'b'.repeat(64)}`;
+    const response = await health(request());
+    expect(response.status).toBe(503);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    const body = (await response.json()) as Record<string, unknown>;
+    expect(body).toEqual({ ok: false, error: 'service_unavailable' });
+    expect(body).not.toHaveProperty('database');
+    expect(body).not.toHaveProperty('ledger');
+    expect(db.asked).toEqual([]);
   });
 });
 
