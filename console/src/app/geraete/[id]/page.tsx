@@ -64,9 +64,11 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         <nav aria-label="Weg" className="breadcrumb">
           <Link href="/geraete">Geräte</Link>
           <span aria-hidden="true">/</span>
-          <Link href={`/geraete?tenant=${device.tenant?.id ?? ''}`}>
-            {device.tenant?.name ?? 'Kein Mandant'}
-          </Link>
+          {device.tenant ? (
+            <Link href={`/geraete?tenant=${device.tenant.id}`}>{device.tenant.name}</Link>
+          ) : (
+            <span>Kein Mandant</span>
+          )}
           {device.group ? (
             <>
               <span aria-hidden="true">/</span>
@@ -183,16 +185,6 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                 </span>
               </label>
             ) : null}
-          </div>
-          <div className="filter-bar">
-            <label>
-              Konsole-ID
-              <code className="devices-ident">{device.id}</code>
-            </label>
-            <label>
-              Geräte-UUID
-              <code className="devices-ident">{device.deviceUuid}</code>
-            </label>
           </div>
           <div className="inline-actions">
             <Link href={sessionsLink}>Sitzungen</Link>

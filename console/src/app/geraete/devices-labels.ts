@@ -1,20 +1,5 @@
 import type { AdminDeviceRow } from '../../features/admin/devices';
-import { deviceZoneLabel, type DeviceStatusFilter, type DeviceZoneFilter } from '../../features/devices/deviceList';
-
-// The values are the zones as the devices carry them; the words are the ones the list shows.
-export const ZONE_FILTERS: readonly { value: DeviceZoneFilter; label: string }[] = [
-  { value: 'all', label: 'Alle Zonen' },
-  { value: 'kunden', label: 'Kunden-Zone' },
-  { value: 'intern', label: 'Interne Zone' },
-];
-
-export const STATUS_FILTERS: readonly { value: DeviceStatusFilter; label: string }[] = [
-  { value: 'all', label: 'Alle Status' },
-  { value: 'online', label: 'Online' },
-  { value: 'pending', label: 'Wartend' },
-  { value: 'offline', label: 'Offline / Inaktiv' },
-  { value: 'disabled', label: 'Gesperrt' },
-];
+import { deviceZoneLabel } from '../../features/devices/deviceList';
 
 export function statusBadge(device: Pick<AdminDeviceRow, 'state' | 'onlineStatus'>): { className: string; label: string } {
   if (device.state === 'pending') return { className: 'pill pill-warn', label: '◐ Wartend' };

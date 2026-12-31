@@ -320,7 +320,7 @@
   }
 }
 
-/* Die Schnellfilter-Leiste der Geräte-Seite: Suche und Status-Filter nebeneinander. */
+/* Die Schnellfilter-Leiste der Geräte-Seite: Suche, Mandant und Status-Filter nebeneinander. */
 .device-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -466,6 +466,14 @@
   overflow-wrap: anywhere;
 }
 
+/* System und Version nebeneinander: ohne den Abstand klebt der eine Text am anderen. */
+.device-os-version {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.5rem;
+}
+
 .btn-copy {
   display: inline-flex;
   align-items: center;
@@ -479,6 +487,20 @@
   color: var(--text-primary);
   cursor: pointer;
   font-size: 0.8rem;
+}
+
+/* Touch: die Kopier-Schaltfläche und die Editier-Felder einer Zeile bleiben auch auf einem Tablet im Hochformat
+   (820px) und einem Phone im Querformat (852x393) so hoch, dass ein Finger sie trifft. */
+@media (max-width: 1180px), (max-height: 500px) {
+  .btn-copy {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .device-edit input,
+  .device-edit select {
+    min-height: 44px;
+  }
 }
 
 .btn-copy:hover {

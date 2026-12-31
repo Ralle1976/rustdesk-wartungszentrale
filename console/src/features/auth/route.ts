@@ -28,7 +28,7 @@ const NOT_NOW = 'Das hat nicht geklappt. Bitte später erneut versuchen.';
 const failed = (error: unknown): Response => {
   // Name and code only: the message of an error can quote what a browser sent.
   console.error(`console route failed: ${describeFailure(error)}`);
-  return Response.json({ error: NOT_NOW }, { status: 503, headers: { 'Retry-After': '10' } });
+  return Response.json({ error: NOT_NOW }, { status: 503, headers: { 'Retry-After': '10', 'cache-control': 'no-store' } });
 };
 
 // Every route of the console that answers JSON goes through here: the set of the process, and the same answers for a
@@ -47,13 +47,19 @@ export async function handle(
   try {
     return await run(ctx);
   } catch (error) {
+    // Every answer of this wrapper is dynamic: a refusal, a limit and a failure alike must never be cached.
     if (error instanceof RateLimited) {
       return Response.json(
         { error: 'Zu viele Versuche. Bitte später erneut versuchen.' },
-        { status: 429, headers: { 'Retry-After': String(error.retryAfterSeconds) } },
+        { status: 429, headers: { 'Retry-After': String(error.retryAfterSeconds), 'cache-control': 'no-store' } },
       );
     }
-    if (error instanceof Refused) return Response.json(error.code === null ? { error: error.message } : { error: error.message, code: error.code }, { status: error.status });
+    if (error instanceof Refused) {
+      return Response.json(
+        error.code === null ? { error: error.message } : { error: error.message, code: error.code },
+        { status: error.status, headers: { 'cache-control': 'no-store' } },
+      );
+    }
     return failed(error);
   }
 }

@@ -1,15 +1,16 @@
 'use client';
 import { messageOf, passkeyFlow } from '../../components/passkey';
 
-// Posts an admin JSON mutation; if the server requests 5-minute WebAuthn re-authentication
-// (code === 'confirmation_required'), prompts the Passkey step-up flow and retries once automatically.
-export async function postAdminAction<T = Record<string, unknown>>(
+// A JSON mutation of the admin routes; if the server asks for a 5-minute WebAuthn re-authentication
+// (code === 'confirmation_required'), the Passkey step-up flow runs and the mutation is repeated once.
+async function adminAction<T>(
+  method: 'POST' | 'PATCH',
   url: string,
   payload: Record<string, unknown>,
 ): Promise<T> {
   const send = () =>
     fetch(url, {
-      method: 'POST',
+      method,
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(payload),
     });
@@ -39,3 +40,15 @@ export async function postAdminAction<T = Record<string, unknown>>(
   }
   return body as T;
 }
+
+// Posts an admin JSON mutation.
+export const postAdminAction = <T = Record<string, unknown>>(
+  url: string,
+  payload: Record<string, unknown>,
+): Promise<T> => adminAction<T>('POST', url, payload);
+
+// The same for a route that takes the change as a PATCH (the metadata of a device).
+export const patchAdminAction = <T = Record<string, unknown>>(
+  url: string,
+  payload: Record<string, unknown>,
+): Promise<T> => adminAction<T>('PATCH', url, payload);

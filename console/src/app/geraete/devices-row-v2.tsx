@@ -6,6 +6,7 @@ import type { AdminDeviceRow } from '../../features/admin/devices';
 import { lockVerdict } from '../../features/devices/lockRule';
 import { unassignVerdict } from '../../features/devices/unassignRule';
 import { RowConfirm } from '../../components/row-confirm';
+import { formatPageTime } from '../../lib/pageTime';
 import { deviceName, statusBadge, unassignQuestion } from './devices-labels';
 import { actionButtonId, unassignButtonId } from './devices-row';
 
@@ -60,6 +61,13 @@ export function DevicesRowV2({
   const [notes, setNotes] = useState(device.notes ?? '');
   const [rowTenantId, setRowTenantId] = useState<string>('');
   const showActions = mayUseDesk || canManage;
+  // The sessions of this device, named with the whole identity triple: the ID alone would list every device that
+  // carries the ID.
+  const sessionsHref = `/sitzungen?${new URLSearchParams({
+    device: device.rustdeskId,
+    uuid: device.deviceUuid,
+    zone: device.zone,
+  })}`;
 
   const copyId = (): void => {
     navigator.clipboard.writeText(device.rustdeskId).catch(() => undefined);
@@ -92,8 +100,10 @@ export function DevicesRowV2({
           </div>
           {device.alias ? <div className="device-alias">Alias: {device.alias}</div> : null}
           <div className="device-facts">
-            {device.os ? <span>{device.os}</span> : null}
-            {device.clientVersion ? <span className="device-nowrap">RustDesk {device.clientVersion}</span> : null}
+            <span className="device-os-version">
+              {device.os ? <span>{device.os}</span> : null}
+              {device.clientVersion ? <span className="device-nowrap">RustDesk {device.clientVersion}</span> : null}
+            </span>
             {device.username ? <div className="device-nowrap">Angemeldet: {device.username}</div> : null}
           </div>
           {canManage ? (
@@ -138,7 +148,9 @@ export function DevicesRowV2({
       </td>
       <td role="cell" data-label="RustDesk-ID">
         <div className="device-id">
-          <span className="device-id-value">{device.rustdeskId}</span>
+          <Link href={sessionsHref} className="device-id-value" title="Die Sitzungen dieses Geräts">
+            {device.rustdeskId}
+          </Link>
           <button
             type="button"
             className="btn-copy"
@@ -186,10 +198,10 @@ export function DevicesRowV2({
       <td role="cell" data-label="OS &amp; Version">
         <div className="device-nowrap">
           {device.os || device.clientVersion ? (
-            <>
+            <span className="device-os-version">
               {device.os ? <span>{device.os}</span> : null}
               {device.clientVersion ? <span className="device-nowrap">RustDesk {device.clientVersion}</span> : null}
-            </>
+            </span>
           ) : (
             <span className="device-muted">—</span>
           )}
@@ -200,7 +212,7 @@ export function DevicesRowV2({
       </td>
       <td role="cell" data-label="Heartbeat">
         <div className={device.lastSeenAt ? 'device-primary' : 'device-muted'}>
-          {device.lastSeenAt ? new Date(device.lastSeenAt).toLocaleString('de-DE') : 'Noch keine Meldung'}
+          {device.lastSeenAt ? formatPageTime(device.lastSeenAt) : 'Noch keine Meldung'}
         </div>
       </td>
       {showActions ? (

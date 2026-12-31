@@ -1,6 +1,15 @@
 import type { Pool } from 'pg';
-import type { AnchorSource } from '../ledger/ledger';
-import { newestWithin, readHead } from '../ledger/ledger';
+import type { Anchor, AnchorComparison } from '../ledger/anchor';
+import type { AnchorSource, LedgerHead } from '../ledger/ledger';
+import {
+  AnchorMissingError,
+  AnchorViolationError,
+  LedgerDamagedError,
+  compareAgainstHead,
+  isDamagedChain,
+  newestWithin,
+  readHead,
+} from '../ledger/ledger';
 import { describeFailure } from '../../lib/failure';
 
 export type HealthStatus = {
@@ -15,12 +24,48 @@ export type HealthStatus = {
 const report = (error: unknown, step: string): void =>
   console.error(`console health check failed, ${step}: ${describeFailure(error)}`);
 
-// The health of the console: database reachable, the ledger readable, and whether an anchor exists.
-// The anchor is optional — its absence does not make the console unhealthy, it only means the chain is not
-// yet anchored (stage 2A: nothing may be appended to a non-empty chain without one).
+// The state of the chain against the newest anchor. Three states make every write fail: a damaged chain, a chain
+// with entries but no anchor, a chain that does not match its anchor. Each of them is found with a constant number
+// of lookups — the head, the newest anchor and the entry at its number. The chain is never read through.
+const faultOf = async (
+  ctx: Pick<{ pool: Pool; anchors: AnchorSource }, 'pool' | 'anchors'>,
+  head: LedgerHead,
+  newest: Anchor | null,
+): Promise<string | undefined> => {
+  if (isDamagedChain(head)) {
+    report(new LedgerDamagedError(head.seq, head.count), 'ledger damaged');
+    return 'ledger damaged';
+  }
+  if (!newest) {
+    // Entries without an anchor: an append would be refused for the same reason.
+    if (head.count > 0) {
+      report(new AnchorMissingError(head.seq), 'anchor missing');
+      return 'anchor missing';
+    }
+    return undefined;
+  }
+  let comparison: AnchorComparison;
+  try {
+    comparison = await compareAgainstHead(ctx.pool, newest, head);
+  } catch (error) {
+    report(error, 'anchor unreadable');
+    return 'anchor unreadable';
+  }
+  if (comparison === 'ok') return undefined;
+  // Behind the anchor (a restored database) or a changed entry at its number: the chain is not the vouched one.
+  report(new AnchorViolationError(comparison, newest.seq, head.seq), 'anchor mismatch');
+  return 'anchor mismatch';
+};
+
+// The health of the console: the database reachable, the ledger readable, and the chain in a state in which the
+// writes still work. The anchor is optional on the empty chain — its absence only means that the chain is not yet
+// anchored (stage 2A: nothing may be appended to a chain with entries and without an anchor).
 export async function readHealth(
   ctx: Pick<{ pool: Pool; anchors: AnchorSource }, 'pool' | 'anchors'>,
 ): Promise<HealthStatus> {
+  const checkedAt = new Date().toISOString();
+  const empty: HealthStatus['ledger'] = { headSeq: '0', headHash: '', totalEntries: 0, anchorSeq: null };
+
   try {
     await ctx.pool.query<{ readonly 1: number }>('SELECT 1 AS "1"');
   } catch (error) {
@@ -29,43 +74,40 @@ export async function readHealth(
     return {
       ok: false,
       database: { ok: false, error: 'database unreachable' },
-      ledger: { headSeq: '0', headHash: '', totalEntries: 0, anchorSeq: null, error: 'ledger unreadable' },
-      checkedAt: new Date().toISOString(),
+      ledger: { ...empty, error: 'ledger unreadable' },
+      checkedAt,
     };
   }
 
-  let headSeq = '0';
-  let headHash = '';
-  let totalEntries = 0;
-  let anchorSeq: string | null = null;
-  let ledgerError: string | undefined;
+  let head: LedgerHead;
   try {
-    const head = await readHead(ctx.pool);
-    headSeq = head.seq.toString();
-    headHash = head.hash;
-    totalEntries = head.count;
-    try {
-      const anchor = await newestWithin(ctx.anchors);
-      anchorSeq = anchor ? anchor.seq.toString() : null;
-    } catch (error) {
-      ledgerError = 'anchor unreadable';
-      report(error, ledgerError);
-    }
+    head = await readHead(ctx.pool);
   } catch (error) {
-    ledgerError = 'ledger unreadable';
-    report(error, ledgerError);
+    report(error, 'ledger unreadable');
+    return { ok: false, database: { ok: true }, ledger: { ...empty, error: 'ledger unreadable' }, checkedAt };
   }
 
+  let ledger: HealthStatus['ledger'] = {
+    headSeq: head.seq.toString(),
+    headHash: head.hash,
+    totalEntries: head.count,
+    anchorSeq: null,
+  };
+
+  let newest: Anchor | null;
+  try {
+    newest = await newestWithin(ctx.anchors);
+  } catch (error) {
+    report(error, 'anchor unreadable');
+    return { ok: false, database: { ok: true }, ledger: { ...ledger, error: 'anchor unreadable' }, checkedAt };
+  }
+  ledger = { ...ledger, anchorSeq: newest ? newest.seq.toString() : null };
+
+  const fault = await faultOf(ctx, head, newest);
   return {
-    ok: ledgerError === undefined,
+    ok: fault === undefined,
     database: { ok: true },
-    ledger: {
-      headSeq,
-      headHash,
-      totalEntries,
-      anchorSeq,
-      ...(ledgerError ? { error: ledgerError } : {}),
-    },
-    checkedAt: new Date().toISOString(),
+    ledger: fault === undefined ? ledger : { ...ledger, error: fault },
+    checkedAt,
   };
 }

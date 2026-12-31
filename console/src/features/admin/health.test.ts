@@ -4,9 +4,10 @@ import { type Pool } from 'pg';
 import type { Context } from '../auth/context';
 import type { AnchorSource } from '../ledger/ledger';
 import { ANCHOR_TIMEOUT_MS } from '../ledger/ledger';
-import { GENESIS_HASH } from '../ledger/chain';
-import { NOT_SIGNED_IN } from '../auth/route';
+import { GENESIS_HASH, entryHash } from '../ledger/chain';
+import { NOT_SIGNED_IN, Refused, handle } from '../auth/route';
 import { COOKIE } from '../auth/sessions';
+import { RateLimited } from '../devices/limit';
 import { GET as health } from '../../app/api/health/route';
 import { GET as ping } from '../../app/api/health/ping/route';
 import { readHealth } from './health';
@@ -29,42 +30,56 @@ const unreachable = (): Error => {
   const error = new Error(`connect ECONNREFUSED 192.0.2.10:5432 (${SOCKET})`);
   return Object.assign(error, { code: 'ECONNREFUSED' });
 };
+// What Prisma throws when it cannot reach the database: the code names the cause, the message names the address.
+const prismaUnreachable = (): Error =>
+  Object.assign(new Error(`Can't reach database server at 192.0.2.10:5432 (${SOCKET})`), {
+    name: 'PrismaClientKnownRequestError',
+    code: 'P1001',
+  });
 const unreadable = (): Error => new Error(`EACCES: permission denied, open '${ANCHOR_FILE}'`);
-
-// The database behind the health. It answers the probe and the head of the ledger as the real one does (an empty
-// chain), or throws what it was told to on either. The statements are kept, to see which ones were asked.
-type Head = { seq: string | null; hash: string | null; count: string };
-type DatabaseOptions = { fail?: { probe?: unknown; head?: unknown }; head?: Head };
-function database(opts: DatabaseOptions = {}) {
-  const asked: string[] = [];
-  const query = async (text: string) => {
-    asked.push(text);
-    if (text.includes('ledger_counter')) {
-      if (opts.fail?.head !== undefined) throw opts.fail.head;
-      return { rows: [opts.head ?? { seq: null, hash: null, count: '0' }] };
-    }
-    if (opts.fail?.probe !== undefined) throw opts.fail.probe;
-    return { rows: [{ '1': 1 }] };
-  };
-  return { pool: { query } as unknown as Pool, asked };
-}
-
-// An anchor source stands in as its one function. A broken one rejects only when it is asked, so a test that never
-// gets that far leaves no rejected promise behind.
-const anchorsOf = (newest: AnchorSource['newest']): AnchorSource => ({ newest });
-const noAnchors = () => anchorsOf(async () => null);
-const anchorAtOne = () =>
-  anchorsOf(async () => ({ seq: 1n, hash: 'abc', count: 1, createdAt: '2026-12-01T10:00:00Z' }));
-const brokenAnchors = (error: unknown = new Error('anchor file broken')): AnchorSource =>
-  anchorsOf(() => Promise.reject(error));
-const hangingAnchors = (): AnchorSource => anchorsOf(() => new Promise<never>(() => {}));
 
 // The session of the signed-in person: one live session, found by the hash of its token.
 const TOKEN = 'a'.repeat(64);
 const TOKEN_HASH = createHash('sha256').update(TOKEN, 'utf8').digest('hex');
-// The set of the process for a route: the database behind the health, the model of the table of the sessions, the
-// anchors.
-function contextFor(db: ReturnType<typeof database>, anchors: AnchorSource): Context {
+
+// One entry of the chain with the hash it has. An anchor must fit the entry at its number, so the anchor and the
+// row at that number carry the same hash.
+const PAYLOAD = '{"geraet":"kunde-1"}';
+const ENTRY_HASH = entryHash(1n, GENESIS_HASH, 'SESSION', PAYLOAD);
+const ENTRY_ROW = { seq: '1', hash: ENTRY_HASH, hash_vorgaenger: GENESIS_HASH, art: 'SESSION', nutzlast_canonical: PAYLOAD };
+// A second entry with the same number and another hash: the anchor at that number no longer fits it.
+const OTHER_HASH = entryHash(1n, GENESIS_HASH, 'SESSION', '{"geraet":"kunde-2"}');
+const OTHER_ROW = { seq: '1', hash: OTHER_HASH, hash_vorgaenger: GENESIS_HASH, art: 'SESSION', nutzlast_canonical: '{"geraet":"kunde-2"}' };
+// The head of a chain with one entry: one row, and the last entry has the number 1.
+const HEALTHY_HEAD = { seq: '1', hash: ENTRY_HASH, count: '1' };
+
+// The database behind the health. The pool and the table of the sessions live in the same PostgreSQL: with it down,
+// both fail, and the lookup of the session throws first. The pool answers the probe, the head of the ledger and the
+// entry at the number of the anchor as the real one does. The statements are kept, to see which ones were asked.
+type Head = { seq: string | null; hash: string | null; count: string };
+type Row = { seq: string; hash: string; hash_vorgaenger: string; art: string; nutzlast_canonical: string };
+type DatabaseOptions = {
+  fail?: { probe?: unknown; head?: unknown; entry?: unknown; session?: unknown };
+  head?: Head;
+  entry?: Row | null;
+  down?: boolean;
+};
+function database(opts: DatabaseOptions = {}) {
+  const asked: string[] = [];
+  const query = async (text: string) => {
+    asked.push(text);
+    if (opts.down) throw unreachable();
+    if (text.includes('ledger_counter')) {
+      if (opts.fail?.head !== undefined) throw opts.fail.head;
+      return { rows: [opts.head ?? { seq: null, hash: null, count: '0' }] };
+    }
+    if (text.includes('FROM public.ledger_entry WHERE seq = $1')) {
+      if (opts.fail?.entry !== undefined) throw opts.fail.entry;
+      return { rows: opts.entry ? [opts.entry] : [] };
+    }
+    if (opts.fail?.probe !== undefined) throw opts.fail.probe;
+    return { rows: [{ '1': 1 }] };
+  };
   const now = new Date();
   const session = {
     id: 'session-1', person_id: 'person-1', token_hash: TOKEN_HASH, user_agent: null,
@@ -73,12 +88,33 @@ function contextFor(db: ReturnType<typeof database>, anchors: AnchorSource): Con
   };
   const prisma = {
     console_session: {
-      findUnique: async ({ where }: { where: { token_hash: string } }) =>
-        where.token_hash === TOKEN_HASH ? session : null,
+      findUnique: async ({ where }: { where: { token_hash: string } }) => {
+        if (opts.down) throw prismaUnreachable();
+        if (opts.fail?.session !== undefined) throw opts.fail.session;
+        return where.token_hash === TOKEN_HASH ? session : null;
+      },
       update: async () => session,
     },
   };
-  return { pool: db.pool, prisma, anchors } as unknown as Context;
+  return { pool: { query } as unknown as Pool, prisma, asked };
+}
+
+// An anchor source stands in as its one function. A broken one rejects only when it is asked, so a test that never
+// gets that far leaves no rejected promise behind.
+const anchorsOf = (newest: AnchorSource['newest']): AnchorSource => ({ newest });
+const noAnchors = () => anchorsOf(async () => null);
+// The anchor of the healthy chain: it vouches for the entry at its number.
+const anchorAtOne = () => anchorsOf(async () => ({ seq: 1n, hash: ENTRY_HASH, count: 1, createdAt: '2026-12-01T10:00:00Z' }));
+// An anchor of a chain that has one entry more: the chain ended before it (a restored database).
+const anchorAtTwo = () => anchorsOf(async () => ({ seq: 2n, hash: entryHash(2n, ENTRY_HASH, 'SESSION', PAYLOAD), count: 2, createdAt: '2026-12-01T10:00:00Z' }));
+const brokenAnchors = (error: unknown = new Error('anchor file broken')): AnchorSource =>
+  anchorsOf(() => Promise.reject(error));
+const hangingAnchors = (): AnchorSource => anchorsOf(() => new Promise<never>(() => {}));
+
+// The set of the process for a route: the database behind the health, the model of the table of the sessions, the
+// anchors.
+function contextFor(db: ReturnType<typeof database>, anchors: AnchorSource): Context {
+  return { pool: db.pool, prisma: db.prisma, anchors } as unknown as Context;
 }
 
 beforeEach(() => {
@@ -95,10 +131,11 @@ afterEach(() => {
 
 describe('readHealth', () => {
   it('reportsEverythingHealthyWhenDbAndLedgerAndAnchorAreFine', async () => {
-    const health = await readHealth({ pool: database().pool, anchors: anchorAtOne() });
+    const db = database({ head: HEALTHY_HEAD, entry: ENTRY_ROW });
+    const health = await readHealth({ pool: db.pool, anchors: anchorAtOne() });
     expect(health.ok).toBe(true);
     expect(health.database).toEqual({ ok: true });
-    expect(health.ledger).toEqual({ headSeq: '0', headHash: GENESIS_HASH, totalEntries: 0, anchorSeq: '1' });
+    expect(health.ledger).toEqual({ headSeq: '1', headHash: ENTRY_HASH, totalEntries: 1, anchorSeq: '1' });
     expect(typeof health.checkedAt).toBe('string');
   });
 
@@ -143,11 +180,19 @@ describe('readHealth', () => {
     expect(health.ledger.error).toBe('anchor unreadable');
   });
 
-  it('returnsNonZeroHeadWhenDatabaseHasEntries', async () => {
-    const db = database({ head: { seq: '42', hash: 'deadbeef', count: '42' } });
-    const health = await readHealth({ pool: db.pool, anchors: noAnchors() });
-    expect(health.ledger).toEqual({ headSeq: '42', headHash: 'deadbeef', totalEntries: 42, anchorSeq: null });
+  it('readsTheHeadOfAChainWithEntries', async () => {
+    const db = database({ head: HEALTHY_HEAD, entry: ENTRY_ROW });
+    const health = await readHealth({ pool: db.pool, anchors: anchorAtOne() });
+    expect(health.ledger).toEqual({ headSeq: '1', headHash: ENTRY_HASH, totalEntries: 1, anchorSeq: '1' });
     expect(health.ok).toBe(true);
+  });
+
+  it('asksTheDatabaseForTheHeadAndTheEntryAtTheAnchorOnly', async () => {
+    const db = database({ head: HEALTHY_HEAD, entry: ENTRY_ROW });
+    await readHealth({ pool: db.pool, anchors: anchorAtOne() });
+    // The probe, the head and the entry at the number of the anchor: nothing that grows with the chain.
+    expect(db.asked).toHaveLength(3);
+    expect(db.asked.filter((text) => text.includes('WHERE seq = $1'))).toHaveLength(1);
   });
 
   it('stopsWaitingForAnAnchorSourceThatHangs', async () => {
@@ -163,6 +208,51 @@ describe('readHealth', () => {
     }
   });
 
+  it('marksTheChainDamagedWhenTheRowsDoNotMatchTheLastNumber', async () => {
+    // Three entries, two rows: one was deleted behind the trigger, and nothing is appended any more.
+    const db = database({ head: { seq: '3', hash: ENTRY_HASH, count: '2' } });
+    const health = await readHealth({ pool: db.pool, anchors: anchorAtOne() });
+    expect(health.ok).toBe(false);
+    expect(health.database).toEqual({ ok: true });
+    expect(health.ledger.error).toBe('ledger damaged');
+  });
+
+  it('marksTheChainDamagedWhenTheCounterRowIsMissing', async () => {
+    // Without a row in public.ledger_counter the counter reads zero rows while the chain has entries.
+    const db = database({ head: { seq: '3', hash: ENTRY_HASH, count: '0' } });
+    const health = await readHealth({ pool: db.pool, anchors: anchorAtOne() });
+    expect(health.ok).toBe(false);
+    expect(health.ledger.error).toBe('ledger damaged');
+  });
+
+  it('marksTheAnchorMissingWhenTheChainHasEntriesAndNoAnchor', async () => {
+    const db = database({ head: HEALTHY_HEAD, entry: ENTRY_ROW });
+    const health = await readHealth({ pool: db.pool, anchors: noAnchors() });
+    expect(health.ok).toBe(false);
+    expect(health.database).toEqual({ ok: true });
+    expect(health.ledger.error).toBe('anchor missing');
+    expect(health.ledger.anchorSeq).toBeNull();
+  });
+
+  it('marksTheAnchorMismatchWhenTheChainEndedBeforeItsAnchor', async () => {
+    // A restored database: the chain ends before the anchor that vouched for it.
+    const db = database({ head: HEALTHY_HEAD, entry: ENTRY_ROW });
+    const health = await readHealth({ pool: db.pool, anchors: anchorAtTwo() });
+    expect(health.ok).toBe(false);
+    expect(health.database).toEqual({ ok: true });
+    expect(health.ledger.error).toBe('anchor mismatch');
+    expect(health.ledger.anchorSeq).toBe('2');
+  });
+
+  it('marksTheAnchorMismatchWhenTheEntryAtItsNumberChanged', async () => {
+    // Another entry stands at the number of the anchor.
+    const db = database({ head: { seq: '1', hash: OTHER_HASH, count: '1' }, entry: OTHER_ROW });
+    const health = await readHealth({ pool: db.pool, anchors: anchorAtOne() });
+    expect(health.ok).toBe(false);
+    expect(health.database).toEqual({ ok: true });
+    expect(health.ledger.error).toBe('anchor mismatch');
+  });
+
   it('namesAFailedStepInFixedWordsAndKeepsTheCauseToTheLogOfTheServer', async () => {
     // The second row throws no Error at all, only text with the path of the socket in it.
     const cases: [DatabaseOptions, AnchorSource, string | undefined, string | undefined][] = [
@@ -170,6 +260,9 @@ describe('readHealth', () => {
       [{ fail: { probe: SOCKET } }, noAnchors(), 'database unreachable', 'ledger unreadable'],
       [{ fail: { head: unreachable() } }, noAnchors(), undefined, 'ledger unreadable'],
       [{}, brokenAnchors(unreadable()), undefined, 'anchor unreadable'],
+      [{ head: { seq: '3', hash: ENTRY_HASH, count: '2' } }, anchorAtOne(), undefined, 'ledger damaged'],
+      [{ head: HEALTHY_HEAD }, noAnchors(), undefined, 'anchor missing'],
+      [{ head: HEALTHY_HEAD, entry: ENTRY_ROW }, anchorAtTwo(), undefined, 'anchor mismatch'],
     ];
     for (const [opts, anchors, databaseError, ledgerError] of cases) {
       const health = await readHealth({ pool: database(opts).pool, anchors });
@@ -179,7 +272,9 @@ describe('readHealth', () => {
     // The cause is where the operator looks for it, as name and code: its message stays out of the log as well.
     const logged = vi.mocked(console.error).mock.calls.map(([line]) => line).join('\n');
     expect(logged).toContain('ECONNREFUSED');
-    for (const step of ['database unreachable', 'ledger unreadable', 'anchor unreadable']) expect(logged).toContain(step);
+    for (const step of ['database unreachable', 'ledger unreadable', 'anchor unreadable', 'ledger damaged', 'anchor missing', 'anchor mismatch']) {
+      expect(logged).toContain(step);
+    }
     for (const inside of INSIDE) expect(logged).not.toContain(inside);
   });
 });
@@ -193,17 +288,22 @@ describe('GET /api/health', () => {
     state.cookie = null;
     const response = await health(request());
     expect(response.status).toBe(401);
-    expect(await response.json()).toEqual({ error: NOT_SIGNED_IN });
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    const text = await response.text();
+    expect(JSON.parse(text)).toEqual({ error: NOT_SIGNED_IN });
     expect(db.asked).toEqual([]);
+    // Nothing of the chain reaches a caller without a session.
+    for (const key of ['headSeq', 'headHash', 'anchorSeq', 'totalEntries']) expect(text).not.toContain(key);
   });
 
   it('answersTheHealthOfASignedInPersonAndForbidsCaching', async () => {
-    state.ctx = contextFor(database(), anchorAtOne());
+    const db = database({ head: HEALTHY_HEAD, entry: ENTRY_ROW });
+    state.ctx = contextFor(db, anchorAtOne());
     const response = await health(request());
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('no-store');
     expect(await response.json()).toMatchObject({
-      ok: true, database: { ok: true }, ledger: { headSeq: '0', totalEntries: 0, anchorSeq: '1' },
+      ok: true, database: { ok: true }, ledger: { headSeq: '1', totalEntries: 1, anchorSeq: '1' },
     });
   });
 
@@ -216,6 +316,68 @@ describe('GET /api/health', () => {
     const text = await response.text();
     expect(JSON.parse(text)).toMatchObject({ ok: false, database: { ok: false, error: 'database unreachable' } });
     for (const inside of INSIDE) expect(text).not.toContain(inside);
+  });
+
+  it('answersTheDocumentedStatusWhenTheDatabaseIsDownBeforeTheSession', async () => {
+    // The session is looked up first and fails first: the state of the chain must still be named.
+    const db = database({ down: true });
+    state.ctx = contextFor(db, noAnchors());
+    const response = await health(request());
+    expect(response.status).toBe(503);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    const text = await response.text();
+    expect(JSON.parse(text)).toMatchObject({
+      ok: false,
+      database: { ok: false, error: 'database unreachable' },
+      ledger: { headSeq: '0', headHash: '', totalEntries: 0, anchorSeq: null, error: 'ledger unreadable' },
+    });
+    for (const inside of INSIDE) expect(text).not.toContain(inside);
+  });
+
+  it('answersTheGenericFailureWhenTheSessionFailsAndTheDatabaseAnswers', async () => {
+    // The database is there, the session is not readable: the failure of the route is the honest answer.
+    const db = database({ fail: { session: prismaUnreachable() } });
+    state.ctx = contextFor(db, anchorAtOne());
+    const response = await health(request());
+    expect(response.status).toBe(503);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    const text = await response.text();
+    expect(JSON.parse(text)).not.toHaveProperty('ledger');
+    for (const inside of INSIDE) expect(text).not.toContain(inside);
+  });
+
+  it('answers503WhenTheChainIsDamaged', async () => {
+    const db = database({ head: { seq: '3', hash: ENTRY_HASH, count: '2' } });
+    state.ctx = contextFor(db, anchorAtOne());
+    const response = await health(request());
+    expect(response.status).toBe(503);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(await response.json()).toMatchObject({ ok: false, ledger: { error: 'ledger damaged' } });
+  });
+});
+
+describe('handle', () => {
+  const request = () => new Request('https://console.test/api/health');
+  const ctx = {} as Context;
+
+  it('neverLetsARefusalALimitOrAFailureBeCached', async () => {
+    const refused = await handle(request(), async () => {
+      throw new Refused(NOT_SIGNED_IN, 401);
+    }, async () => ctx);
+    expect(refused.status).toBe(401);
+    expect(refused.headers.get('cache-control')).toBe('no-store');
+
+    const limited = await handle(request(), async () => {
+      throw new RateLimited(30);
+    }, async () => ctx);
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get('cache-control')).toBe('no-store');
+
+    const failed = await handle(request(), async () => {
+      throw new Error('something broke');
+    }, async () => ctx);
+    expect(failed.status).toBe(503);
+    expect(failed.headers.get('cache-control')).toBe('no-store');
   });
 });
 

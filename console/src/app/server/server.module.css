@@ -6,9 +6,15 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* A server name or a setting is looked for as one word: it never breaks in the middle. */
+/* A server name or a setting is looked for as one word: it never breaks in the middle. The address of a server is
+   the one value that is longer than its column on a tablet; there it breaks inside its own box, instead of standing
+   over the edge of the page, which cuts it off. */
 .nowrap {
   white-space: nowrap;
+}
+
+.rows dd > span.nowrap {
+  white-space: normal;
 }
 
 /* The title takes the room that is left and wraps its own subtitle: the actions stay top right. */
@@ -247,14 +253,6 @@
 }
 
 @media (max-width: 720px) {
-  /* The action row is the rule of page.css. Touch: no control of this page under 44px. */
-  /* The classes of the shared sheets stand in :global: written plain, the module looks for classes of its own
-     and the links styled as buttons stay short. */
-  :global(.panel-header) .btn,
-  .copyBox button {
-    min-height: 44px;
-  }
-
   /* Two groups in a row: four are wider than the box of a phone. */
   .copyGroups {
     grid-template-columns: repeat(2, max-content);
@@ -266,5 +264,17 @@
 
   .figures {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Touch: no control of this page under 44px — not only on a narrow phone: a tablet in portrait (820x1180) and a
+   phone in landscape (852x393) are touched with a finger as well. The desktop (1180px and more) stays as it is. */
+@media (max-width: 1180px), (max-height: 500px) {
+  /* The classes of the shared sheets stand in :global: written plain, the module looks for classes of its own
+     and the links styled as buttons stay short. */
+  :global(.panel-header) :global(.btn),
+  .copyBox button {
+    min-height: 44px;
+    min-width: 44px;
   }
 }

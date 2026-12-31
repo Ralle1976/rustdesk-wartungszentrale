@@ -38,7 +38,7 @@ ihr Status für die Release-Vorbereitung:
 | 7 | EXE-Namenslogik (Stub `…-Setup.exe` vs. Outputs `…-Arbeitsplatz/-Server.exe`) unerklärt | **behoben**: Fußnote im README |
 | 8 | winget-/scoop-Entwürfe mit Null-Prüfsummen | **offen, bewusst**: wird beim Tagging gesetzt |
 | 9 | E2E (10 Playwright-Specs) läuft in keinem automatischen Tor | **offen**: manuell `npm --prefix console run test:e2e` |
-| 10 | Console-Container hat keinen eigenen Healthcheck (nur Postgres hat einen) | **umgesetzt, Live-Verifikation steht aus**: Compose-Probe gegen das öffentliche `/api/health/ping`; der Integritäts-Status `/api/health` liegt hinter der Anmeldung |
+| 10 | Console-Container hat keinen eigenen Healthcheck (nur Postgres hat einen) | **umgesetzt, Live-Verifikation steht aus**: Compose-Probe gegen das öffentliche `/api/health/ping`; der Integritäts-Status `/api/health` liegt hinter der Anmeldung und antwortet bei einem Ausfall der Datenbank, einer beschädigten Kette, einem fehlenden oder abweichenden Anker mit `503` und `ok: false` (feste Worte, keine Ursache in der Antwort) |
 | 11 | `test-linux-installer` prüft gegen simulierte Werkzeuge | **offen**: Lauf auf echter Hardware steht aus (bekannte Grenze) |
 
 ---

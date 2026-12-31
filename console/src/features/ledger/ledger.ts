@@ -120,8 +120,15 @@ export class AnchorViolationError extends Error {
   }
 }
 
+// With gapless numbering from 1 the number of rows equals the number of the last entry. Anything
+// else means that a row was deleted or added behind the trigger. A missing counter row reads as
+// zero rows while the chain has entries: that is damage as well, and nothing is appended on it.
+export function isDamagedChain(head: LedgerHead): boolean {
+  return BigInt(head.count) !== head.seq;
+}
+
 const refuseDamagedChain = (head: LedgerHead): void => {
-  if (head.count > 0 && BigInt(head.count) !== head.seq) throw new LedgerDamagedError(head.seq, head.count);
+  if (isDamagedChain(head)) throw new LedgerDamagedError(head.seq, head.count);
 };
 
 // The source must answer in time, in an append, in a new anchor and in the health check: one that hangs would hold
@@ -167,7 +174,7 @@ export async function checkAnchor(db: Queryable, anchor: Anchor): Promise<Anchor
 
 // The comparison, once the caller has the head: an append reads it under the lock anyway, and a second reading
 // per append bought nothing. An anchor on the empty chain is valid whatever the head says (compareAnchor).
-async function compareAgainstHead(db: Queryable, anchor: Anchor, head: LedgerHead): Promise<AnchorComparison> {
+export async function compareAgainstHead(db: Queryable, anchor: Anchor, head: LedgerHead): Promise<AnchorComparison> {
   if (!isAnchor(anchor)) throw new TypeError('invalid anchor');
   if (anchor.seq === 0n) return 'ok';
   const { rows } = await query<EntryRow>(db, `SELECT ${ENTRY_COLUMNS} FROM public.ledger_entry WHERE seq = $1`, [anchor.seq.toString()]);

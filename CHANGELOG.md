@@ -137,6 +137,74 @@ AGPL-3.0-Kerne (RustDesk Client & Server) stehen in
 
 #### Konsole (`console/`, Apache-2.0)
 
+- **Der Integritäts-Status meldete den Ausfall der Datenbank nicht**:
+  `GET /api/health` prüfte die Anmeldung, bevor es den Zustand der Kette las,
+  und die Anmeldung steht in derselben Datenbank wie die Kette. Fiel PostgreSQL
+  aus, kam zuerst der Fehler der Sitzungstabelle, und die Seite antwortete mit
+  einer allgemeinen Ablehnung (`503 {"error": …}`) — ohne Zustand, ohne
+  `cache-control: no-store` und ohne die Zeile `console health check failed,
+  database unreachable` im Log. Der dokumentierte und getestete Weg
+  (`ok: false`, `database.error: database unreachable`,
+  `ledger.error: ledger unreadable`) war damit unerreichbar; die Prüfung im
+  Test sah ihn nicht, weil sie die Tabelle der Sitzungen im Speicher nachahmte,
+  während die Datenbank getrennt davon fehlschlug. Jetzt liest die Route den
+  Zustand auch dann, wenn die Anmeldung an der Datenbank scheitert, und
+  antwortet mit dem geordneten 503; eine Anfrage ohne Sitzung bleibt eine 401
+  und fragt die Datenbank gar nicht. Alle Antworten des gemeinsamen Rahmens
+  (`handle`) tragen `cache-control: no-store`, auch die 401, die 429 und die 503.
+- **Der Integritäts-Status war grün auf einer beschädigten oder zurückgespielten
+  Kette**: `readHealth()` las nur den Kettenkopf und den neuesten Anker und
+  antwortete `200 ok: true` — auch wenn die Kette hinter dem Anker stand (eine
+  zurückgespielte Datenbank), der Anker nicht zur Kette passte, die Kette
+  beschädigt war oder eine Kette mit Einträgen keinen Anker hatte. In allen
+  diesen Zuständen scheitert jeder Schreibvorgang mit 503, die Antwort des
+  Statuses behauptete das Gegenteil. Jetzt prüft der Status die Invarianten
+  mit einer konstanten Zahl von Abfragen (Kopf, Anker, der Eintrag an seiner
+  Nummer — die Kette wird nie durchgelesen): `ledger damaged` (die Zahl der
+  Zeilen passt nicht zur Nummer des letzten Eintrags, auch nicht, wenn die
+  Zählerzeile fehlt), `anchor missing` (Einträge ohne Anker) und
+  `anchor mismatch` (der Anker steht hinter dem Kopf oder passt nicht zur
+  Kette) antworten mit `ok: false` und 503. Der Wortlaut bleibt fest, die
+  Ursache steht als Name und Code im Log.
+- **Die Geräteliste lud die Gruppen nie**: der Ordnerbaum „Firmen & Gruppen“
+  und die Gruppenauswahl jeder Zeile blieben leer, obwohl die Gruppen in
+  PostgreSQL standen — die Seite las sie nicht, und „Aktualisieren“ las sie
+  ebenfalls nicht. Jetzt kommen die Gruppen mit der Seite (`initialGroups`),
+  der Browser liest sie nach der ersten Darstellung erneut, und die Auswahl
+  einer Zeile bietet nur die Gruppen des eigenen Mandanten (eine Gruppe eines
+  anderen Mandanten wurde vom Server mit 400 abgewiesen). Das Setzen einer
+  Gruppe geht nun über den Step-up mit Passkey wie jeder andere kritische
+  Schritt; vorher bekam die Seite nach fünf Minuten eine nackte 403 statt des
+  Passkey-Dialogs. „Keine Gruppe“ nimmt die Gruppe wirklich vom Gerät (eine
+  `null`-Gruppe kam als „unverändert“ an), die Spaltenzahl des Leerzustands
+  passt zur Tabelle, und der Weg von der Geräteseite führt in die Liste des
+  Mandanten oder der Gruppe (`?tenant=`, `?group=`). Neuer E2E-Test:
+  `e2e/18-geraete-gruppen.spec.ts`.
+- **Vier Playwright-Specs schlagen fehl**: die RustDesk-ID der Geräteliste war
+  kein Link mehr auf die Sitzungen des Geräts (obwohl `console/README.md` das
+  beschreibt), der Zähler neben „Geräte“ in der Navigation machte aus dem
+  zugänglichen Namen „Geräte 1“, ein Spec suchte noch die Namen der
+  Navigation vor V2.1, und ein Spec prüfte den Zähler „Alle Firmen (1)“ in der
+  gemeinsamen Wegwerf-Datenbank, in der schon die Geräte der früheren Specs
+  lagen. Die RustDesk-ID ist wieder ein Link (mit dem ganzen Tripel aus ID,
+  UUID und Zone), der Zähler ist als `aria-hidden` außerhalb des zugänglichen
+  Namens, die Specs nennen die aktuellen Namen und prüfen den Zustand, den
+  sie selbst hergestellt haben.
+- **Die Geräteliste zeigte die falsche Zeit und klebende Texte**: der letzte
+  Heartbeat stand in der Zone des Browsers (im UTC-Container eine Stunde
+  zurück) statt in der Zone der Seite (`formatPageTime`), zwischen System und
+  RustDesk-Version fehlte der Abstand („Windows 11 ProRustDesk 1.5.3“), die
+  Geräteseite zeigte Konsole-ID und Geräte-UUID doppelt, und die Aktionen der
+  V2.1 (etwa `group_add`) standen im Audit-Log roh statt auf Deutsch. Die
+  Zeit steht jetzt in der Zone der Seite, die Texte stehen mit Abstand
+  nebeneinander, die doppelten Kennungen sind einmal, und jede Aktion der
+  Kette hat einen deutschen Text. Auf der Server-Seite stand die Adresse
+  eines Servers am Rand des Tablet-Bildes (820px) und wurde abgeschnitten —
+  sie bricht jetzt in ihrer eigenen Spalte um. Auf einem Tablet im Hochformat
+  (820px) und einem Phone im Querformat (852x393) waren die Bedienelemente
+  unter 44px hoch (32px, 38px) — die Regeln gelten dort jetzt wie auf dem
+  Phone, ohne dass sich das Raster des Desktops ändert.
+
 - **`tenant add` der Kommandozeile legte Mandanten an, die die Seite
   `/geraete` nicht anlegen kann**: Der Name wurde ungetrimmt gespeichert,
   Steuerzeichen und Namen über 200 Zeichen kamen in Zeile, Ketteneintrag und

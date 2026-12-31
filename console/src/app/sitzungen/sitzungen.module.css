@@ -132,10 +132,17 @@
   .rows tbody td.empty-state {
     padding: 1rem 0;
   }
+}
 
-  /* Touch: no control of this page under 44px. */
-  .pager button {
+/* Touch: no control of this page under 44px — not only on a narrow phone: a tablet in portrait (820x1180) and a
+   phone in landscape (852x393) are touched with a finger as well. The desktop (1180px and more) stays as it is. */
+@media (max-width: 1180px), (max-height: 500px) {
+  .page button,
+  .page :global(.btn),
+  .page input,
+  .page select {
     min-height: 44px;
+    min-width: 44px;
   }
 }
 

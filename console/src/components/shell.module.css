@@ -1,8 +1,8 @@
 /* The frame of the pages behind the sign-in and of the public pages. The look of the larger screens stands in the
    style sheets under app/styles. Here stands what a phone gets, up to 720px: the header takes one line, so that the
-   title of a page stays near the top, the six ways on stand behind the button "Menü", and what a thumb has to
-   hit is at least 44px tall. From the width at which the sidebar lies flat, 960px, up to a phone the ways on are
-   chips in as many lines as they need. */
+   title of a page stays near the top and the six ways on stand behind the button "Menü". What a thumb has to hit is
+   at least 44px tall, from the width of a tablet down. From the width at which the sidebar lies flat, 960px, up to
+   a phone the ways on are chips in as many lines as they need. */
 
 /* The ways on stay behind this button wherever the sidebar lies flat; up to 720px it opens the list. */
 .sidebar .menuToggle {
@@ -80,6 +80,24 @@
   }
 }
 
+/* Touch: what a thumb has to hit is at least 44px tall and wide — not only on a narrow phone: a tablet in portrait
+   (820x1180) and a phone in landscape (852x393) are touched with a finger as well. The desktop (1180px and more)
+   stays as it is. */
+@media (max-width: 1180px), (max-height: 500px) {
+  .header :global(.studio-brand),
+  .header :global(.studio-userbar) > button,
+  .header :global(.studio-userbar) > :global(.pill),
+  .card button,
+  .card :global(.btn),
+  .card :global(.auth-links) a,
+  .card input,
+  .card select,
+  .card textarea {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+}
+
 @media (max-width: 720px) {
   /* The line under the name of the product needs the width of the whole card on a phone: it moves under the mark
      instead of breaking into two lines and pushing the heading down. */
@@ -113,18 +131,6 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
-  }
-
-  .header :global(.studio-brand),
-  .header :global(.studio-userbar) > button,
-  .header :global(.studio-userbar) > :global(.pill),
-  .card button,
-  .card :global(.btn),
-  .card :global(.auth-links) a,
-  .card input,
-  .card select,
-  .card textarea {
-    min-height: 2.75rem;
   }
 
   /* The last thing in a card is a control of 44px with about 21px of text in its middle. With the whole distance

@@ -30,7 +30,8 @@ export function PATCH(request: Request): Promise<Response> {
       const deviceId = textField(body, 'deviceId', 64);
       const alias = body.alias === undefined || body.alias === null ? undefined : String(body.alias);
       const notes = body.notes === undefined || body.notes === null ? undefined : String(body.notes);
-      const groupId = body.groupId === undefined || body.groupId === null ? undefined : String(body.groupId);
+      // A group that is null is taken off the device; a group that is not named at all stays as it is.
+      const groupId = body.groupId === undefined ? undefined : body.groupId === null ? null : String(body.groupId);
       const result = await updateDeviceMeta(ctx, me, { deviceId, alias, notes, groupId });
       return Response.json({ ok: true, ...result });
     }

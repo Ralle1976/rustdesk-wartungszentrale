@@ -43,7 +43,9 @@ function OnlineBadge() {
 
   if (count === null) return null;
   return (
-    <span className={styles.onlineBadge} title={`${count} Gerät${count === 1 ? '' : 'e'} online`}>
+    // The counter is for the eye: hidden from the screen readers, it must not become a part of the name of the link,
+    // whose name is the name of the page.
+    <span className={styles.onlineBadge} aria-hidden="true" title={`${count} Gerät${count === 1 ? '' : 'e'} online`}>
       {count}
     </span>
   );

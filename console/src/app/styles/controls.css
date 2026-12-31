@@ -89,6 +89,14 @@ button:disabled {
   font-size: 0.8rem;
 }
 
+/* Touch: kein Bedienelement unter 44px. Auf einem Tablet im Hochformat (820px) und einem Phone im Querformat
+   (852x393) ist der Finger zu groß für 32px; der Desktop (1280px und mehr) bleibt, wie er ist. */
+@media (max-width: 1180px), (max-height: 500px) {
+  .btn-sm {
+    min-height: 44px;
+  }
+}
+
 .btn-block {
   width: 100%;
 }

@@ -259,7 +259,18 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  /* Touch: no control of this page under 44px. */
+  .blockList summary {
+    padding-block: 0.8rem;
+  }
+}
+
+/* Touch: no control of this page under 44px — also on a tablet in portrait (820px) and a phone in landscape
+   (852x393), where the width rule above does not reach. */
+@media (max-width: 1180px), (max-height: 500px) {
+  :global(.panel-header) .filterToggle {
+    min-height: 44px;
+  }
+
   .filterGrid label input,
   .filterGrid label select,
   .filterActions button,
@@ -270,6 +281,5 @@
 
   .blockList summary {
     min-height: 44px;
-    padding-block: 0.8rem;
   }
 }

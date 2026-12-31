@@ -10,12 +10,13 @@ import {
 
 // Every action the ledger writers store, as they write it (features/**, src/cli).
 const STORED_ACTIONS = [
-  'tenant_add', 'device_assign', 'device_enable', 'device_disable',
+  'tenant_add', 'device_assign', 'device_unassign', 'device_enable', 'device_disable', 'device_meta',
+  'group_add', 'group_rename', 'group_delete',
   'person_add', 'person_enable', 'person_disable', 'person_role_change',
   'passkey_add', 'passkey_reset', 'recovery_codes_created', 'recovery',
   'hardware_key_exception', 'audit_export', 'session_export', 'device_export',
   'sso_login_denied', 'sso_person_provisioned', 'sso_login', 'sso_link_revoke', 'sso_link_restore',
-  'connection', 'file', 'alarm',
+  'connection', 'file', 'alarm', 'heartbeat',
 ];
 
 const person = { id: 'p1', name: 'Anna Beispiel', role: 'admin' };

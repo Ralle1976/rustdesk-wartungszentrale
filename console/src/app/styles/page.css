@@ -67,6 +67,14 @@
   }
 }
 
+/* Touch: die Knöpfe der Kopfzeile bleiben auch auf einem Tablet im Hochformat (820px) und einem Phone im
+   Querformat (852x393) so hoch, dass ein Finger sie trifft. Nur die Zielgröße, nicht das Raster darüber. */
+@media (max-width: 1180px), (max-height: 500px) {
+  .page-header .page-actions > * {
+    min-height: 44px;
+  }
+}
+
 /* A word joined by hyphens does not break (joinedPieces.ts gives the pieces): the line ends before it or after it. */
 .keep-together {
   white-space: nowrap;

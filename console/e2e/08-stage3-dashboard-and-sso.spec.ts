@@ -131,9 +131,9 @@ test('stage3_enterpriseDashboardRbacAuditAndVisualProof', async ({ browser }) =>
   await menu.click();
   await expect(menu).toHaveAttribute('aria-expanded', 'true');
   await expect(wayList.getByRole('link')).toHaveCount(7);
-  await expect(wayList.getByRole('link', { name: 'Übersicht' })).toBeVisible();
+  await expect(wayList.getByRole('link', { name: 'Geräte' })).toBeVisible();
   await shoot(adminPage, DASHBOARD_DIR, 'geraete-menue', SHELL);
-  await wayList.getByRole('link', { name: 'Audit-Log' }).click();
+  await wayList.getByRole('link', { name: 'Berichte & Audit-Log' }).click();
   await adminPage.waitForURL('**/audit');
   await expect(adminPage.getByRole('heading', { level: 1, name: 'Audit-Log' })).toBeVisible();
   await expect(adminPage.getByRole('button', { name: /^Menü/ })).toHaveAttribute('aria-expanded', 'false');

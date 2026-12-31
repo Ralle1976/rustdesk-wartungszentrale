@@ -13,7 +13,7 @@ export function kindName(kind: string): string {
   return KIND_NAMES[kind] ?? kind;
 }
 
-// One name for every action the ledger writers store (devices, persons, auth, sso, the exports). An action
+// One name for every action the ledger writers store (devices, groups, persons, auth, sso, the exports). An action
 // that is not listed keeps its stored name: an entry must never read as if it were something else.
 const ACTION_NAMES: Record<string, string> = {
   tenant_add: 'Mandant angelegt',
@@ -21,6 +21,10 @@ const ACTION_NAMES: Record<string, string> = {
   device_unassign: 'Zuordnung zurückgenommen',
   device_enable: 'Gerät freigegeben',
   device_disable: 'Gerät gesperrt',
+  device_meta: 'Gerät bearbeitet',
+  group_add: 'Gruppe angelegt',
+  group_rename: 'Gruppe umbenannt',
+  group_delete: 'Gruppe gelöscht',
   person_add: 'Person angelegt',
   person_enable: 'Person freigeschaltet',
   person_disable: 'Person gesperrt',
@@ -41,6 +45,7 @@ const ACTION_NAMES: Record<string, string> = {
   connection: 'Fernverbindung',
   file: 'Dateiübertragung gemeldet',
   alarm: 'Alarm gemeldet',
+  heartbeat: 'Adresse geändert',
   // What the query writes when an entry stores no action of its own.
   admin: 'Verwaltung',
   session: 'Fernwartung',

@@ -9,7 +9,7 @@ import {
   plugInKey,
   registerWithWord,
 } from './harness';
-import { ensureProofDirs, shoot } from './proof';
+import { shoot } from './proof';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mkdirSync } from 'node:fs';
@@ -21,10 +21,27 @@ export function ensureV21Dirs(): void {
   mkdirSync(join(V21_DIR, 'mobile'), { recursive: true });
 }
 
+// The tenant and the group of this spec: the tree of the page names them. The run shares its database with the
+// other specs, whose devices and groups stand in the same tree.
+const TENANT = 'V21 Kunde';
+const GROUP = 'V21 Gruppe';
+
 test.describe('V2.1 Admin-First Live-Schaltzentrale', () => {
   test.beforeAll(async ({ browser }) => {
     ensureV21Dirs();
     await ensureOwner(browser);
+    // The tenant and the group are made once for the whole file: a second one of the same name would stand twice in
+    // the tree of the page.
+    await asApp(async (client) => {
+      const tenant = await client.query(
+        "INSERT INTO tenant (kind, name, contract_status) VALUES ('customer', $1, 'active') RETURNING id",
+        [TENANT],
+      );
+      await client.query('INSERT INTO device_group (tenant_id, name, sort_order) VALUES ($1, $2, 0)', [
+        tenant.rows[0].id,
+        GROUP,
+      ]);
+    });
   });
 
   const DEVICE_ID = '420100001';
@@ -35,9 +52,11 @@ test.describe('V2.1 Admin-First Live-Schaltzentrale', () => {
     await deviceMessage('/api/sysinfo', { id, uuid, hostname, os: 'Windows 11' });
     await asApp((client) =>
       client.query(
-        `WITH t AS (INSERT INTO tenant (kind, name, contract_status) VALUES ('customer', 'V21 Kunde', 'active') RETURNING id)
-         UPDATE device SET state = 'active', tenant_id = (SELECT id FROM t) WHERE rustdesk_id = $1`,
-        [id],
+        `UPDATE device SET state = 'active',
+           tenant_id = (SELECT id FROM tenant WHERE kind = 'customer' AND name = $1),
+           group_id = (SELECT id FROM device_group WHERE name = $2)
+         WHERE rustdesk_id = $3`,
+        [TENANT, GROUP, id],
       ),
     );
   };
@@ -57,25 +76,31 @@ test.describe('V2.1 Admin-First Live-Schaltzentrale', () => {
     await page.goto(`${WITH_RULE}/geraete`);
     await expect(page.getByRole('heading', { level: 1, name: 'Geräte', exact: true })).toBeVisible();
 
-    // Der Ordnerbaum zeigt die Firma und das Gerät.
-    await expect(page.getByRole('button', { name: 'Alle Firmen (1)' })).toBeVisible();
+    // Der Ordnerbaum zeigt die Firma und das Gerät. Die Zahl der Wurzel zählt alle Geräte der Datenbank des
+    // Laufs, die die Spezifikationen teilen; die Gruppe dieser Spezifikation zählt ihre eigenen Geräte.
+    const tree = page.locator('.device-folder-tree');
+    await expect(tree.getByRole('button', { name: /^Alle Firmen \(\d+\)$/ })).toBeVisible();
+    await expect(tree.getByRole('button', { name: /^V21 Gruppe \([1-9]\d*\)$/ })).toBeVisible();
+
+    // Die Zeile des Geräts dieser Spezifikation: die Liste zeigt alle Geräte der Datenbank des Laufs.
+    const row = page.locator('tr', { hasText: DEVICE_ID });
 
     // Die rustdesk://-Verbindung steht für ein aktives Gerät (wenn online).
-    const connectLink = page.getByRole('link', { name: 'Verbinden' });
+    const connectLink = row.getByRole('link', { name: 'Verbinden' });
     if (await connectLink.isVisible()) {
       await expect(connectLink).toHaveAttribute('href', `rustdesk://${DEVICE_ID}`);
     }
 
     // Die Kopier-Schaltfläche steht neben der ID.
-    await expect(page.getByRole('button', { name: `ID ${DEVICE_ID} kopieren` })).toBeVisible();
+    await expect(row.getByRole('button', { name: `ID ${DEVICE_ID} kopieren` })).toBeVisible();
 
     // Alias und Notiz bearbeiten.
-    const aliasInput = page.getByLabel('Alias').first();
+    const aliasInput = row.getByLabel('Alias');
     await aliasInput.click();
     await aliasInput.fill('Büro-PC');
     await aliasInput.blur();
 
-    const notizInput = page.getByLabel('Notiz').first();
+    const notizInput = row.getByLabel('Notiz');
     await notizInput.click();
     await notizInput.fill('Wartung am Freitag');
     await notizInput.blur();
@@ -83,7 +108,7 @@ test.describe('V2.1 Admin-First Live-Schaltzentrale', () => {
     await expect(page.getByRole('status')).toContainText('wurde aktualisiert');
 
     // Auf die Detailseite klicken.
-    await page.getByRole('link', { name: 'V21-RECHNER' }).first().click();
+    await row.getByRole('link', { name: 'V21-RECHNER' }).click();
     await expect(page.getByRole('heading', { name: 'V21-RECHNER' })).toBeVisible();
 
     // Breadcrumb auf der Detailseite.
