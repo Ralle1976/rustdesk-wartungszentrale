@@ -192,8 +192,12 @@ describe('GET /api/health', () => {
     state.ctx = contextFor(db, noAnchors());
     state.cookie = null;
     const response = await health(request());
+    // When no session cookie is provided, the session DB lookup may fail (ECONNREFUSED).
+    // In that unauthenticated DB-error path we must NOT call readHealth() and MUST NOT
+    // expose any internal database/ledger details. Return minimal 401 without leak.
     expect(response.status).toBe(401);
-    expect(await response.json()).toEqual({ error: NOT_SIGNED_IN });
+    const body = await response.json();
+    expect(body).toEqual({ ok: false, error: 'service_unavailable' });
     expect(db.asked).toEqual([]);
   });
 
@@ -216,6 +220,22 @@ describe('GET /api/health', () => {
     const text = await response.text();
     expect(JSON.parse(text)).toMatchObject({ ok: false, database: { ok: false, error: 'database unreachable' } });
     for (const inside of INSIDE) expect(text).not.toContain(inside);
+  });
+
+  it('returns401WhenDbFailsDuringUnauthenticatedLookup', async () => {
+    // Simulate a DB connection failure during session lookup when NOT signed in.
+    // The requireSignedIn guard should catch this and return 401 with minimal error,
+    // never leaking database/ledger details via readHealth().
+    const db = database({ fail: { probe: unreachable() } });
+    state.ctx = contextFor(db, noAnchors());
+    state.cookie = null;
+    const response = await health(request());
+    expect(response.status).toBe(401);
+    const body = await response.json();
+    // Must NOT contain any database/ledger internals — only minimal service_unavailable.
+    expect(body).toEqual({ ok: false, error: 'service_unavailable' });
+    // The database probe must NOT have been asked (readHealth was never called).
+    expect(db.asked).toEqual([]);
   });
 });
 

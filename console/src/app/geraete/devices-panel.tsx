@@ -153,7 +153,16 @@ export function DevicesPanel({ initialData, canManage, mayUseDesk, canExport, ac
     setExportMessage(null);
     setExporting(format);
     try {
-      const seq = await exportDevices(format, { search, zone: 'all', status: statusFilter });
+      // Leite den aktiven Mandanten-Filter (tenantId / zone) aus dem Devices-Panel weiter,
+      // damit CSV/JSON exakt den gefilterten Bestand exportieren wie in der Liste angezeigt.
+      const exportZone: 'all' | 'kunden' | 'intern' = selectedGroup === '__internal__'
+        ? 'intern'
+        : selectedGroup === '__all__'
+          ? 'all'
+          : data.tenants.find((t) => t.id === selectedGroup)?.kind === 'customer'
+            ? 'kunden'
+            : 'intern';
+      const seq = await exportDevices(format, { search, zone: exportZone, status: statusFilter });
       setExportMessage({
         kind: 'notice',
         text: `Gerätebestand als ${format.toUpperCase()}-Datei exportiert und als Eintrag #${seq} protokolliert.`,
